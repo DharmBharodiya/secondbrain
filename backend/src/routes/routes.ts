@@ -78,7 +78,9 @@ router.post("/signin", async (req, res) => {
         .json({ message: "Username and password are required" });
     }
 
-    const verifiedUser = await UserModel.findOne({ username: username });
+    const verifiedUser = await UserModel.findOne({ username: username }).select(
+      "+password",
+    );
 
     if (!verifiedUser) {
       return res.status(401).json({ message: "Invalid credentials" });
@@ -263,7 +265,7 @@ router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
-  });
+  }).select("_id username sharedQuote").lean();
 
   return res.status(200).json({ user: userInfo });
 });
@@ -571,9 +573,18 @@ router.get("/brain/:shareId", async (req, res) => {
         sharing: "public",
       });
 
-      const shareQuote = await UserModel.findOne({
-        _id: brain.userId,
-      });
+      const owner = await UserModel.findById(brain.userId)
+        .select("username sharedQuote")
+        .lean();
+
+      if (!owner) {
+        return res.status(404).json({ message: "Sorry! No such brains." });
+      }
+
+      const shareQuote = {
+        username: owner.username,
+        sharedQuote: owner.sharedQuote,
+      };
 
       return res.json({ content: content, shareQuote });
     } else {
@@ -847,7 +858,7 @@ router.put(
       return res.json({ message: "Old or New Password is empty." });
     }
 
-    const findUser = await UserModel.findById(userId);
+    const findUser = await UserModel.findById(userId).select("+password");
     if (!findUser) {
       return res.json({ message: "No user found to update password for." });
     }
