@@ -51,14 +51,14 @@ describe("S07 authentication and user rate limits", () => {
     const second = await createUser("second-user");
     for (let i = 0; i < 60; i++) {
       await api.post("/api/v1/content").set("Authorization", first.token)
-        .send({ title: "Test content", sharing: "private" }).expect(201);
+        .send({ title: "Test content", type: "default", sharing: "private" }).expect(201);
     }
     const response = await api.post("/api/v1/content").set("Authorization", first.token)
       .send({ title: "Blocked content" }).expect(429);
     expect(response.body.error.code).toBe("rate_limited");
     expect(await models.ContentModel.countDocuments({ userId: first.user._id })).toBe(60);
     await api.post("/api/v1/content").set("Authorization", second.token)
-      .send({ title: "Second user's content" }).expect(201);
+      .send({ title: "Second user's content", type: "default" }).expect(201);
   });
 
   it("requires authentication before applying per-user limits", async () => {

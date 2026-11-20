@@ -113,15 +113,14 @@ router.post("/signin", signinLimiter, async (req, res) => {
 });
 
 const contentSchema = z.object({
-  title: z.string().min(3, "Please give proper title."),
-  link: z
-    .string()
-    .transform((val) => (val === "" ? undefined : val))
-    .pipe(z.string().url().optional()),
-  type: z.string(),
-  notes: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  imageUrl: z.string(),
+  title: z.string().trim().min(1).max(200),
+  type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
+  link: z.preprocess((value) => value === "" ? undefined : value,
+    z.url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol)).optional()),
+  notes: z.string().max(5000).optional(),
+  tags: z.preprocess((value) => typeof value === "string" ? value.split(",") : value,
+    z.array(z.string().trim().min(1).max(40)).max(20).optional()),
+  sharing: z.enum(["public", "private"]).default("private"),
 });
 
 router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
@@ -170,6 +169,7 @@ router.post(
   async (req: CustomRequest, res: Response, next) => {
     try {
       const userId = req.id;
+      const { title, link, type, notes, tags, sharing } = contentSchema.parse(req.body);
       const file = req.file; // the req.file here is populated my multer
       let fileUrl = null;
       if (file) {
@@ -181,25 +181,9 @@ router.post(
         fileUrl = fileUploadRes.secure_url;
       }
 
-      // const { title, link, type, notes, tags } = contentSchema.parse({
-      //   ...req.body,
-      //   imageUrl: fileUrl || "",
-      // });
-
-      const { title, link, type, notes, tags, sharing } = req.body;
-
       let tagIds: mongoose.Types.ObjectId[] = [];
 
-      // Handle tags - convert to array if it's a string
-      let tagsArray = tags;
-      if (typeof tags === "string") {
-        tagsArray = tags
-          .split(",")
-          .map((tag: string) => tag.trim())
-          .filter((tag: string) => tag !== "");
-      } else if (!Array.isArray(tags)) {
-        tagsArray = [];
-      }
+      const tagsArray = tags ?? [];
 
       if (tagsArray && tagsArray.length > 0) {
         for (let tagname of tagsArray) {
@@ -345,13 +329,7 @@ router.delete(
   },
 );
 
-const contentUpdateSchema = z.object({
-  title: z.string().min(3, "Please give proper title.").optional(),
-  link: z.url().optional(),
-  type: z.string().optional(),
-  notes: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-});
+const contentUpdateSchema = contentSchema.partial();
 
 router.put(
   "/content/:contentId",
@@ -361,7 +339,7 @@ router.put(
       const userId = req.id;
       const contentId = req.params.contentId as string;
 
-      const { title, link, tags, type, notes } = contentUpdateSchema.parse(
+      const { title, link, tags, type, notes, sharing } = contentUpdateSchema.parse(
         req.body,
       );
 
@@ -384,6 +362,7 @@ router.put(
       if (link !== undefined) updateData.link = link;
       if (tags !== undefined) updateData.tags = tagIds;
       if (notes !== undefined) updateData.notes = notes;
+      if (sharing !== undefined) updateData.sharing = sharing;
 
       const result = await ContentModel.updateOne(
         {
