@@ -819,24 +819,40 @@ Instructions:
   }
 });
 
+const commentSchema = z.object({
+  comment: z.string().trim().min(1).max(1000),
+});
+
+function getEnabledBoardByShareId(shareId: string) {
+  return LinkModel.findOne({ hash: shareId, share: true });
+}
+
 router.post(
   "/comments/:shareId",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
     const userId = req.id;
     const shareId = req.params.shareId as string;
-    const userComment = req.body.comment;
 
-    if (!shareId || !userId) {
-      return res.json({ message: "Please provide shareId or userId" });
+    if (!userId) {
+      return res.status(401).json({ message: "Authentication required." });
     }
 
-    if (!userComment) {
-      return res.json({ message: "Please enter a comment to publish." });
+    const board = await getEnabledBoardByShareId(shareId);
+    if (!board) {
+      return res.status(404).json({ message: "Board not found." });
+    }
+
+    const parsed = commentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Invalid comment.",
+        errors: parsed.error.issues,
+      });
     }
 
     const createComment = await CommentModel.create({
-      comment: userComment,
+      comment: parsed.data.comment,
       userId,
       shareId,
     });
@@ -847,17 +863,17 @@ router.post(
 
 router.get(
   "/comments/:shareId",
-  AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
     const shareId = req.params.shareId as string;
 
-    if (!shareId) {
-      return res.json({ message: "Shareid not provided" });
+    const board = await getEnabledBoardByShareId(shareId);
+    if (!board) {
+      return res.status(404).json({ message: "Board not found." });
     }
 
     const getComments = await CommentModel.find({
       shareId: shareId,
-    });
+    }).sort({ createdAt: 1 });
 
     return res.json({ message: "Comments fetched.", comments: getComments });
   },

@@ -154,3 +154,68 @@ describe("S02 owner-only stars", () => {
     await api.post(`/api/v1/star/${new mongoose.Types.ObjectId()}`).expect(401);
   });
 });
+
+describe("S08 board comments", () => {
+  it("allows logged-out reads on an enabled board in createdAt ascending order", async () => {
+    const { user } = await createUser();
+    await models.LinkModel.create({ userId: user._id, hash: "enabled", share: true });
+    await models.CommentModel.insertMany([
+      { shareId: "enabled", userId: user._id, comment: "Later", createdAt: new Date("2026-01-02") },
+      { shareId: "other-board", userId: user._id, comment: "Other", createdAt: new Date("2025-01-01") },
+      { shareId: "enabled", userId: user._id, comment: "Earlier", createdAt: new Date("2026-01-01") },
+    ]);
+    const response = await api.get("/api/v1/comments/enabled").expect(200);
+    expect(response.body.comments.map((comment: { comment: string }) => comment.comment))
+      .toEqual(["Earlier", "Later"]);
+  });
+
+  it.each([
+    ["missing", "get"], ["disabled", "get"],
+    ["missing", "post"], ["disabled", "post"],
+  ] as const)("returns 404 for a %s board on %s", async (board, method) => {
+    const { user, token } = await createUser();
+    if (board === "disabled") {
+      await models.LinkModel.create({ userId: user._id, hash: board, share: false });
+    }
+    await models.CommentModel.create({ shareId: board, userId: user._id, comment: "Hidden comment" });
+    if (method === "get") {
+      await api.get(`/api/v1/comments/${board}`).expect(404);
+    } else {
+      await api.post(`/api/v1/comments/${board}`).set("Authorization", token)
+        .send({ comment: "Should not be stored" }).expect(404);
+      expect(await models.CommentModel.countDocuments({ shareId: board })).toBe(1);
+    }
+  });
+
+  it("still requires login to post on an enabled board", async () => {
+    const { user } = await createUser();
+    await models.LinkModel.create({ userId: user._id, hash: "enabled", share: true });
+    await api.post("/api/v1/comments/enabled").send({ comment: "A comment" }).expect(401);
+    expect(await models.CommentModel.countDocuments()).toBe(0);
+  });
+
+  it.each([
+    ["empty", ""], ["whitespace", "   "], ["1001 characters", "x".repeat(1001)],
+    ["null", null], ["number", 42], ["missing", undefined],
+  ])("returns 400 for a %s comment without storing it", async (_label, comment) => {
+    const { user, token } = await createUser();
+    await models.LinkModel.create({ userId: user._id, hash: "enabled", share: true });
+    await api.post("/api/v1/comments/enabled").set("Authorization", token)
+      .send({ comment }).expect(400);
+    expect(await models.CommentModel.countDocuments()).toBe(0);
+  });
+
+  it.each([
+    ["one character", "x", "x"],
+    ["1000 characters", "x".repeat(1000), "x".repeat(1000)],
+    ["trimmed text", "  A comment  ", "A comment"],
+  ])("stores a valid %s comment", async (_label, comment, expected) => {
+    const { user, token } = await createUser();
+    await models.LinkModel.create({ userId: user._id, hash: "enabled", share: true });
+    await api.post("/api/v1/comments/enabled").set("Authorization", token)
+      .send({ comment }).expect(200);
+    const stored = await models.CommentModel.findOne({ shareId: "enabled" });
+    expect(stored?.comment).toBe(expected);
+    expect(stored?.userId?.toString()).toBe(user._id.toString());
+  });
+});
