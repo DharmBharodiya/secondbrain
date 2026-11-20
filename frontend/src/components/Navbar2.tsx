@@ -29,6 +29,7 @@ const Navbar2 = ({
   const { theme } = useContext(AuthContext);
 
   useEffect(() => {
+    const element = scrollElement?.current;
     const handleScroll = () => {
       if (scrollElement?.current) {
         setScrolled(scrollElement.current.scrollTop > 20);
@@ -37,10 +38,9 @@ const Navbar2 = ({
       }
     };
 
-    if (scrollElement?.current) {
-      scrollElement.current.addEventListener("scroll", handleScroll);
-      return () =>
-        scrollElement.current?.removeEventListener("scroll", handleScroll);
+    if (element) {
+      element.addEventListener("scroll", handleScroll);
+      return () => element.removeEventListener("scroll", handleScroll);
     } else {
       window.addEventListener("scroll", handleScroll);
       return () => window.removeEventListener("scroll", handleScroll);

@@ -93,9 +93,9 @@ const EditContent = ({
           onContentAdded();
         }
       }
-    } catch (e: any) {
-      console.log("Error:", e.message);
-      setMessage(e.message || "Failed to update content");
+    } catch (e: unknown) {
+      console.log("Error:", (e instanceof Error ? e.message : ""));
+      setMessage((e instanceof Error ? e.message : "") || "Failed to update content");
     }
   };
 

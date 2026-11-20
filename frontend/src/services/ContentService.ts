@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- This module exports API service functions. */
 import { authFetch } from "./authFetch";
 import { BACKEND_URL } from "../config/config";
 

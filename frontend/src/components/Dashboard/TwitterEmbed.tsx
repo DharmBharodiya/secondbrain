@@ -26,14 +26,14 @@ const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
 
   useEffect(() => {
     const renderTweet = () => {
-      if ((window as any).twttr?.widgets) {
-        (window as any).twttr.widgets.load(containerRef.current);
+      if (window.twttr?.widgets) {
+        window.twttr.widgets.load(containerRef.current);
         // Wait a moment for the iframe to inject, then calculate scale
         setTimeout(updateScale, 500);
       }
     };
 
-    if (!(window as any).twttr) {
+    if (!window.twttr) {
       const script = document.createElement("script");
       script.src = "https://platform.twitter.com/widgets.js";
       script.async = true;

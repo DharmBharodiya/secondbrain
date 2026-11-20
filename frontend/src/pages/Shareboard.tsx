@@ -33,21 +33,14 @@ type userType = {
 };
 
 const ShareBoard = () => {
-  const [userContent, setUserContent] = useState<UserContent[]>();
   const { shareId } = useParams();
   const { theme } = useContext(AuthContext);
-  const [userData, setUserData] = useState<userType>();
   const [commentsOpen, setCommentsOpen] = useState(false);
 
   const { data: result, refetch } = useShareBoard(shareId);
 
-  // Move state update to useEffect to prevent infinite loop
-  useEffect(() => {
-    if (result) {
-      setUserContent(result.content);
-      setUserData(result.shareQuote);
-    }
-  }, [result]);
+  const userContent = result?.content as UserContent[] | undefined;
+  const userData = result?.shareQuote as userType | undefined;
 
   useEffect(() => {
     refetch();

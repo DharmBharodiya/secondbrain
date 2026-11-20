@@ -9,8 +9,8 @@ const InstagramImage = ({ url }: InstagramImageOnlyProps) => {
 
   useEffect(() => {
     // Force Instagram to process the embed when the component mounts
-    if ((window as any).instgrm) {
-      (window as any).instgrm.Embeds.process();
+    if (window.instgrm) {
+      window.instgrm.Embeds.process();
     } else {
       const script = document.createElement("script");
       script.src = "//www.instagram.com/embed.js";

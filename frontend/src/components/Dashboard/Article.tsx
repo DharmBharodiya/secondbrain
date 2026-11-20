@@ -3,7 +3,7 @@ import quoteBottom from "../../assets/images/quotes-2.png";
 import { useContext } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 
-const Article = ({ content }: any) => {
+const Article = ({ content }: { content: { title: string } }) => {
   const { theme } = useContext(AuthContext);
 
   return (

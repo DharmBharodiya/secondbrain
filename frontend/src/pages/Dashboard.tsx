@@ -60,7 +60,7 @@ type UserContent = {
 };
 
 const Dashboard = () => {
-  const [username, setUsername] = useState("");
+  const [usernameEdit, setUsernameEdit] = useState<{ source: unknown; username: string }>();
   const [search, setSearch] = useState("");
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -85,12 +85,9 @@ const Dashboard = () => {
   const { data: starredContent = [] } = useFetchStarredContent(token);
   const shareBrainMutation = useSetSharedBoard();
 
-  // Update username when user details are fetched
-  useEffect(() => {
-    if (UserDetails?.user?.username) {
-      setUsername(UserDetails.user.username);
-    }
-  }, [UserDetails]);
+  const username = usernameEdit && usernameEdit.source === UserDetails
+    ? usernameEdit.username : UserDetails?.user?.username ?? "";
+  const setUsername = (username: string) => setUsernameEdit({ source: UserDetails, username });
 
   // Filter out null values from starred content (deleted items)
   const displayContent = useMemo(() => {
@@ -114,7 +111,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     setStarredOpened(false);
-  }, []);
+  }, [setStarredOpened]);
 
   useEffect(() => {
     console.log("Starred Content: ", starredContent);

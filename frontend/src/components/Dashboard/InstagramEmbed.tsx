@@ -7,9 +7,9 @@ interface InstagramEmbedProps {
 const InstagramEmbed = ({ url }: InstagramEmbedProps) => {
   useEffect(() => {
     // 1. Check if the Instagram window object exists
-    if ((window as any).instgrm) {
+    if (window.instgrm) {
       // 2. Force Instagram to scan the DOM for the new blockquote
-      (window as any).instgrm.Embeds.process();
+      window.instgrm.Embeds.process();
     } else {
       // 3. If the script isn't loaded yet, add it to the body
       const script = document.createElement("script");
