@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, vi } from "vitest";
-import express from "express";
 import request from "supertest";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -34,17 +33,16 @@ const mongo = await MongoMemoryServer.create({
   instance: { dbName: "archive_security_test" },
 });
 
-process.env.MONGODB_URI = mongo.getUri();
+process.env.MONGODB_URI = mongo.getUri("archive_security_test");
 process.env.JWT_SECRET_USER = testSecret;
 
-export const models = await import("../src/db.js");
-const { router } = await import("../src/routes/routes.js");
-await mongoose.connection.asPromise();
+const { connectDb, ...models } = await import("../src/db.js");
+export { models };
+const { buildApp } = await import("../src/app.js");
+await connectDb();
 await Promise.all(Object.values(models).map((model) => model.init()));
 
-export const app = express();
-app.use(express.json());
-app.use("/api/v1", router);
+export const app = buildApp();
 export const api = request(app);
 
 beforeEach(async () => {

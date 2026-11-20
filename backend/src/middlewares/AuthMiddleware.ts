@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
 
-const JWT_SECRET = process.env.JWT_SECRET_USER || "thisisactuallyasecret";
 
 export interface CustomRequest extends Request {
   id?: string;
@@ -19,7 +19,7 @@ export function AuthMiddleware(
   }
 
   try {
-    const decodedData = jwt.verify(token, JWT_SECRET) as { id: string };
+    const decodedData = jwt.verify(token, env.JWT_SECRET) as { id: string };
     req.id = decodedData.id;
     next();
   } catch (error) {

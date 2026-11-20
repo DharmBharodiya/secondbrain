@@ -19,8 +19,8 @@ import upload from "../middlewares/UploadFile.js";
 import { UploadFile } from "../utils/UploadFile.js";
 import bodyParser from "body-parser";
 import { model } from "../config/gemini.js";
+import { env } from "../config/env.js";
 
-const JWT_SECRET = process.env.JWT_SECRET_USER || "thisisactuallyasecret";
 
 const router = express.Router();
 
@@ -92,7 +92,7 @@ router.post("/signin", async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: verifiedUser._id.toString() }, JWT_SECRET);
+    const token = jwt.sign({ id: verifiedUser._id.toString() }, env.JWT_SECRET);
 
     res.status(200).json({ message: "Signed In Successfully.", token: token });
   } catch (e) {

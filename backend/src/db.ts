@@ -1,13 +1,10 @@
 import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
-import dotenv from "dotenv";
+import { env } from "./config/env.js";
 
-dotenv.config();
-
-mongoose
-  .connect(process.env.MONGODB_URI || "")
-  .then(() => console.log("Database connected."))
-  .catch((err) => console.log("Error in DB: " + err));
+export function connectDb(uri = env.MONGODB_URI) {
+  return mongoose.connect(uri);
+}
 
 const UserSchema = new Schema({
   username: {
