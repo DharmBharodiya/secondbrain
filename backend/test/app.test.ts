@@ -25,4 +25,15 @@ describe("O02 app boundary", () => {
       .set("Origin", "https://unconfigured.example");
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
+  it("allows preflight from a second origin in the comma-separated allowlist", async () => {
+    const response = await api.options("/api/v1/content")
+      .set("Origin", "https://archive.example")
+      .set("Access-Control-Request-Method", "POST").expect(204);
+    expect(response.headers["access-control-allow-origin"]).toBe("https://archive.example");
+  });
+  it("does not allow an origin that merely starts with an allowed origin", async () => {
+    const response = await api.get("/api/v1/does-not-exist")
+      .set("Origin", "http://localhost:5173.evil.example");
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
 });

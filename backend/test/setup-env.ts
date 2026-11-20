@@ -7,7 +7,7 @@ Object.assign(process.env, {
   API_KEY: "test-key",
   API_SECRET: "synthetic-api-secret",
   GEMINI_API_KEY: "synthetic-gemini-key",
-  CORS_ORIGINS: "http://localhost:5173",
+  CORS_ORIGINS: "http://localhost:5173,https://archive.example",
   PUBLIC_APP_URL: "http://localhost:5173",
   BCRYPT_COST: "4",
 });
