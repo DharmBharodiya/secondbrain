@@ -26,6 +26,7 @@ describe("O02/S03 validated configuration", () => {
     expect(parsed).toMatchObject({
       NODE_ENV: "development", PORT: 8000, BCRYPT_COST: 12,
       JWT_TTL: "7d", UPLOAD_MAX_BYTES: 10 * 1024 * 1024,
+      TRUST_PROXY: false,
       CORS_ORIGINS: ["http://localhost:5173", "https://archive.example"],
     });
   });
@@ -41,6 +42,7 @@ describe("O02/S03 validated configuration", () => {
     ["BCRYPT_COST", "3"], ["JWT_TTL", "forever"],
     ["UPLOAD_MAX_BYTES", "0"], ["CORS_ORIGINS", "not-an-origin"],
     ["PUBLIC_APP_URL", "not-a-url"],
+    ["TRUST_PROXY", "maybe"],
   ])("rejects an invalid %s while reporting keys only", async (key, value) => {
     const { loadEnv } = await import("../src/config/env.js");
     try {
@@ -49,5 +51,10 @@ describe("O02/S03 validated configuration", () => {
     } catch (error) {
       expect((error as Error).message).toBe(`Invalid environment variables: ${key}`);
     }
+  });
+
+  it("parses an explicitly enabled trust proxy setting", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv({ ...valid, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
   });
 });

@@ -21,6 +21,7 @@ import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
+import { signinLimiter, signupLimiter, chatLimiter, contentLimiter } from "../middlewares/rateLimits.js";
 
 
 const router = express.Router();
@@ -37,7 +38,7 @@ const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-router.post("/signup", async (req, res) => {
+router.post("/signup", signupLimiter, async (req, res) => {
   try {
     const { username, password, sharedQuote } = authSchema.parse(req.body);
 
@@ -64,7 +65,7 @@ router.post("/signup", async (req, res) => {
   }
 });
 
-router.post("/signin", async (req, res) => {
+router.post("/signin", signinLimiter, async (req, res) => {
   // const JWT_SECRET = process.env.JWT_SECRET_USER;
 
   // if (!JWT_SECRET) {
@@ -162,6 +163,7 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
 router.post(
   "/content",
   AuthMiddleware,
+  contentLimiter,
   upload.single("file"),
   async (req: CustomRequest, res: Response) => {
     try {
@@ -667,7 +669,7 @@ router.get(
   },
 );
 
-router.post("/chat-ai", AuthMiddleware, async (req: CustomRequest, res) => {
+router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res) => {
   const userId = req.id;
   try {
     const { question } = req.body;

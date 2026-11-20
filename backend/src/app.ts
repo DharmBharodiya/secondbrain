@@ -8,6 +8,7 @@ import { router } from "./routes/routes.js";
 
 export function buildApp() {
   const app = express();
+  app.set("trust proxy", env.TRUST_PROXY);
   app.use(cors({ origin: [...env.CORS_ORIGINS] }));
   app.use(express.json({ limit: "100kb" }));
   app.use("/api/v1", router);
