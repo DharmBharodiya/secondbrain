@@ -19,6 +19,8 @@ import { UploadFile } from "../utils/UploadFile.js";
 import bodyParser from "body-parser";
 import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
+import { hashPassword } from "../utils/passwords.js";
+import { env } from "../config/env.js";
 
 
 const router = express.Router();
@@ -45,7 +47,7 @@ router.post("/signup", async (req, res) => {
       return res.status(400).json({ message: "The user already exists." });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await hashPassword(password);
 
     await UserModel.create({
       username: username,
@@ -89,6 +91,11 @@ router.post("/signin", async (req, res) => {
 
     if (!passwordMatch) {
       return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    if (bcrypt.getRounds(verifiedUser.password) < env.BCRYPT_COST) {
+      verifiedUser.password = await hashPassword(password);
+      await verifiedUser.save();
     }
 
     const token = signToken(verifiedUser._id.toString(), verifiedUser.tokenVersion);
@@ -866,7 +873,7 @@ router.put(
     const comparePass = await bcrypt.compare(oldPassword, findUser.password);
 
     if (comparePass) {
-      const hashPass = await bcrypt.hash(newPassword, 3);
+      const hashPass = await hashPassword(newPassword);
       const updatedUser = await UserModel.findByIdAndUpdate(userId, {
         $set: {
           password: hashPass,
