@@ -630,10 +630,10 @@ router.post(
 router.get(
   "/content/search/:querySearch",
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
       const userId = req.id;
-      const querySearch = req.params.querySearch as string;
+      const querySearch = z.string().min(1).max(100).parse(req.params.querySearch);
 
       if (!querySearch) {
         return res.json({ message: "Please enter something to be searched." });
@@ -641,12 +641,12 @@ router.get(
 
       const results = await ContentModel.find({
         userId: new mongoose.Types.ObjectId(userId),
-        title: { $regex: querySearch, $options: "i" },
+        title: { $regex: querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" },
       }).limit(20);
 
       res.json({ searchResults: results });
     } catch (e) {
-      console.log("Error: " + e);
+      next(e);
     }
   },
 );
