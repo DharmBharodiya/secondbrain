@@ -50,19 +50,20 @@ const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
   return (
     <div
       ref={wrapperRef}
-      className="w-full flex justify-center items-start overflow-visible"
+      className="w-full flex justify-center items-start"
       style={{
-        height: "fit-content",
-        maxWidth: "100%",
+        display: "flex",
+        justifyContent: "center",
+        width: "100%",
       }}
     >
       <div
         ref={containerRef}
         style={{
+          width: "100%",
+          maxWidth: scale < 1 ? "250px" : "600px",
           transform: `scale(${scale})`,
           transformOrigin: "top center",
-          width: scale < 1 ? "250px" : "100%",
-          maxWidth: "100%",
           transition: "transform 0.2s ease-out",
           boxSizing: "border-box",
         }}

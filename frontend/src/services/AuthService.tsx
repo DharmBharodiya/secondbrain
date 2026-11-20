@@ -3,12 +3,18 @@ import { BACKEND_URL } from "../config/config";
 type AuthServiceProps = {
   username: string;
   password: string;
+  sharedQuote: string;
 };
 
-export async function SignupService({ username, password }: AuthServiceProps) {
+export async function SignupService({
+  username,
+  password,
+  sharedQuote,
+}: AuthServiceProps) {
   const data = {
     username,
     password,
+    sharedQuote,
   };
 
   const res = await fetch(BACKEND_URL + "/signup", {
@@ -21,7 +27,11 @@ export async function SignupService({ username, password }: AuthServiceProps) {
 
   const message = await res.json();
 
-  return message.message;
+  if (!res.ok) {
+    throw new Error(message.message || "Signup failed");
+  }
+
+  return message;
 }
 
 export async function LoginService({ username, password }: AuthServiceProps) {
@@ -39,6 +49,10 @@ export async function LoginService({ username, password }: AuthServiceProps) {
   });
 
   const result = await res.json();
+
+  if (!res.ok) {
+    throw new Error(result.message || "Login failed");
+  }
 
   // Return the full result - let the component handle success/error
   return result;

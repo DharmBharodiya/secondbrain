@@ -24,18 +24,20 @@ const SignupPage = () => {
       { username, password, sharedQuote },
       {
         onSuccess: (result) => {
-          if (result) {
-            setMessage(result);
-            console.log("Signup Successful.");
-            setTimeout(() => {
-              navigate("/login");
-            }, 1000);
-          } else {
-            setMessage(result);
-            console.log("Error");
-          }
+          setMessage(
+            result.message || "Signup successful! Redirecting to login...",
+          );
+          console.log("Signup Successful.");
+          setTimeout(() => {
+            navigate("/login");
+          }, 1000);
         },
         onError: (err) => {
+          const errorMessage =
+            err instanceof Error
+              ? err.message
+              : "Signup failed. Please try again.";
+          setMessage(errorMessage);
           console.log("Signup Error: ", err);
         },
       },
