@@ -3,6 +3,7 @@ import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import { ZodError } from "zod";
+import multer from "multer";
 import { env } from "./config/env.js";
 import { router } from "./routes/routes.js";
 
@@ -17,7 +18,12 @@ export function buildApp() {
   });
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
-    if (error instanceof ZodError) {
+    if (error instanceof multer.MulterError) {
+      const tooLarge = error.code === "LIMIT_FILE_SIZE";
+      res.status(tooLarge ? 413 : 400).json({ error: {
+        code: tooLarge ? "file_too_large" : "invalid_upload", message: "Upload rejected.",
+      }, message: "Upload rejected." });
+    } else if (error instanceof ZodError) {
       res.status(400).json({ error: { code: "validation", fields: error.issues } });
     } else if (error instanceof mongoose.Error.CastError) {
       res.status(400).json({ error: { code: "validation", message: "Invalid identifier." } });

@@ -8,6 +8,7 @@ const envSchema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/[^/]+\/.+/),
   JWT_SECRET: z.string().min(32),
   CLOUD_NAME: z.string().min(1),
+  CLOUDINARY_FOLDER: z.string().trim().min(1).default("archive"),
   API_KEY: z.string().min(1),
   API_SECRET: z.string().min(1),
   GEMINI_API_KEY: z.string().min(1),

@@ -14,7 +14,9 @@ import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
 import { generateHash } from "../utils/utils.js";
 import * as z from "zod";
-import upload from "../middlewares/UploadFile.js";
+import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
+import multer from "multer";
+import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
 import bodyParser from "body-parser";
 import { model } from "../config/gemini.js";
@@ -165,12 +167,16 @@ router.post(
   AuthMiddleware,
   contentLimiter,
   upload.single("file"),
-  async (req: CustomRequest, res: Response) => {
+  async (req: CustomRequest, res: Response, next) => {
     try {
       const userId = req.id;
       const file = req.file; // the req.file here is populated my multer
       let fileUrl = null;
       if (file) {
+        const detected = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
+        if (req.body.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
+          throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
+        }
         const fileUploadRes: any = await UploadFile(file.buffer);
         fileUrl = fileUploadRes.secure_url;
       }
@@ -222,10 +228,7 @@ router.post(
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
-      if (e instanceof z.ZodError) {
-        return res.status(400).json({ message: e.issues });
-      }
-      res.status(500).json({ message: "Server error" });
+      next(e);
     }
   },
 );
