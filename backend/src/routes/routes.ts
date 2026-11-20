@@ -493,26 +493,6 @@ const shareSchema = z.boolean();
 //   }
 // });
 
-router.put(
-  "/seed",
-  AuthMiddleware,
-  async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
-
-    const updateContent = await ContentModel.updateMany(
-      {
-        userId: new mongoose.Types.ObjectId(userId),
-      },
-      {
-        $set: {
-          sharing: "public",
-        },
-      },
-    );
-    res.json({ message: "seeded" });
-  },
-);
-
 router.post(
   "/brain/share",
   AuthMiddleware,
@@ -680,20 +660,6 @@ router.get(
     }
   },
 );
-
-router.get("/chat", async (req: CustomRequest, res) => {
-  try {
-    const result = await model.generateContent("explain react in simple terms");
-    const response = await result.response;
-
-    res.json({
-      answer: response.text(),
-    });
-  } catch (e) {
-    console.log("chat error: ", e);
-    res.json({ message: "cannot find answer" });
-  }
-});
 
 router.post("/chat-ai", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = req.id;

@@ -219,3 +219,22 @@ describe("S08 board comments", () => {
     expect(stored?.userId?.toString()).toBe(user._id.toString());
   });
 });
+
+describe("S07/S14 removed demo routes", () => {
+  it.each([false, true])("GET /chat returns 404 (logged in: %s) without calling Gemini", async (loggedIn) => {
+    const { model } = await import("../src/config/gemini.js");
+    const pending = api.get("/api/v1/chat");
+    if (loggedIn) pending.set("Authorization", (await createUser()).token);
+    await pending.expect(404);
+    expect(model.generateContent).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("PUT /seed returns 404 (logged in: %s) without changing content", async (loggedIn) => {
+    const { user, token } = await createUser();
+    const content = await createContent(user._id, "private");
+    const pending = api.put("/api/v1/seed");
+    if (loggedIn) pending.set("Authorization", token);
+    await pending.expect(404);
+    expect((await models.ContentModel.findById(content._id))?.sharing).toBe("private");
+  });
+});
