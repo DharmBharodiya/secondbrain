@@ -1,8 +1,12 @@
+import { authFetch } from "./authFetch";
 import { BACKEND_URL } from "../config/config";
 
-type AuthServiceProps = {
+export type LoginInput = {
   username: string;
   password: string;
+};
+
+export type SignupInput = LoginInput & {
   sharedQuote: string;
 };
 
@@ -10,14 +14,14 @@ export async function SignupService({
   username,
   password,
   sharedQuote,
-}: AuthServiceProps) {
+}: SignupInput) {
   const data = {
     username,
     password,
     sharedQuote,
   };
 
-  const res = await fetch(BACKEND_URL + "/signup", {
+  const res = await authFetch(BACKEND_URL + "/signup", {
     headers: {
       "Content-Type": "application/json",
     },
@@ -34,13 +38,13 @@ export async function SignupService({
   return message;
 }
 
-export async function LoginService({ username, password }: AuthServiceProps) {
+export async function LoginService({ username, password }: LoginInput) {
   const data = {
     username,
     password,
   };
 
-  const res = await fetch(BACKEND_URL + "/signin", {
+  const res = await authFetch(BACKEND_URL + "/signin", {
     headers: {
       "Content-Type": "application/json",
     },
@@ -59,9 +63,8 @@ export async function LoginService({ username, password }: AuthServiceProps) {
 }
 
 export async function UserFetchService(token: string) {
-  console.log("Token:", token);
 
-  const result = await fetch(BACKEND_URL + "/user", {
+  const result = await authFetch(BACKEND_URL + "/user", {
     headers: {
       authorization: token,
     },
@@ -69,18 +72,15 @@ export async function UserFetchService(token: string) {
   });
 
   const data = await result.json();
-  console.log("data:" + JSON.stringify(data));
 
   return data;
 }
 
 export async function SharedUserService(userId: string) {
-  console.log("userId: ", userId);
-  const result = await fetch(BACKEND_URL + "/brain/user/" + userId, {
+  const result = await authFetch(BACKEND_URL + "/brain/user/" + userId, {
     method: "GET",
   });
 
   const data = await result.json();
-  console.log("fetched user: ", data);
   return data.user;
 }

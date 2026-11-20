@@ -1,7 +1,9 @@
+/* eslint-disable react-refresh/only-export-components -- This module exports API service functions. */
+import { authFetch } from "./authFetch";
 import { BACKEND_URL } from "../config/config";
 
 export async function FetchContentService(token: string) {
-  const result = await fetch(BACKEND_URL + "/content", {
+  const result = await authFetch(BACKEND_URL + "/content", {
     headers: {
       Authorization: token,
     },
@@ -22,7 +24,7 @@ export async function UploadContentService({
   token,
   formData,
 }: UploadContentProps) {
-  const result = await fetch(BACKEND_URL + "/content", {
+  const result = await authFetch(BACKEND_URL + "/content", {
     headers: {
       Authorization: token,
     },
@@ -64,18 +66,14 @@ export async function UpdateContentService(
   data: UpdateContentProps,
 ) {
   // Filter out empty values to avoid validation errors
-  const filteredData: any = {};
+  const filteredData: UpdateContentProps = {};
   if (data.title?.trim()) filteredData.title = data.title.trim();
   if (data.link?.trim()) filteredData.link = data.link.trim();
   if (data.type?.trim()) filteredData.type = data.type.trim();
   if (data.notes?.trim()) filteredData.notes = data.notes.trim();
   if (data.tags && data.tags.length > 0) filteredData.tags = data.tags;
 
-  console.log(
-    `ContentId: ${contentId} - token ${token} - data ${JSON.stringify(filteredData)}`,
-  );
-
-  const res = await fetch(BACKEND_URL + `/content/${contentId}`, {
+  const res = await authFetch(BACKEND_URL + `/content/${contentId}`, {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",
@@ -123,7 +121,7 @@ export async function DeleteContentService({
   token,
   contentId,
 }: DeleteContentProps) {
-  const result = await fetch(BACKEND_URL + `/content/${contentId}`, {
+  const result = await authFetch(BACKEND_URL + `/content/${contentId}`, {
     headers: {
       Authorization: token,
     },
@@ -143,7 +141,7 @@ export async function SetSharedBrainService({
   token,
   shareValue,
 }: ShareContentProps) {
-  const res = await fetch(BACKEND_URL + "/brain/share", {
+  const res = await authFetch(BACKEND_URL + "/brain/share", {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",
@@ -153,24 +151,22 @@ export async function SetSharedBrainService({
   });
 
   const data = await res.json();
-  console.log("shared thingy called, data: ", data);
 
   return data;
 }
 
 export async function GetSharedContent(shareId: string | undefined) {
-  const res = await fetch(BACKEND_URL + `/brain/${shareId}`, {
+  const res = await authFetch(BACKEND_URL + `/brain/${shareId}`, {
     method: "GET",
   });
 
   const data = await res.json();
-  console.log("Shareboard data: ", data);
 
   return data;
 }
 
 export async function StarContent(contentId: string, token: string) {
-  const res = await fetch(BACKEND_URL + `/star/${contentId}`, {
+  const res = await authFetch(BACKEND_URL + `/star/${contentId}`, {
     method: "POST",
     headers: {
       Authorization: token,
@@ -183,7 +179,7 @@ export async function StarContent(contentId: string, token: string) {
 }
 
 export async function GetStarredContent(token: string) {
-  const res = await fetch(BACKEND_URL + "/star", {
+  const res = await authFetch(BACKEND_URL + "/star", {
     headers: {
       Authorization: token,
     },
@@ -192,16 +188,16 @@ export async function GetStarredContent(token: string) {
 
   const data = await res.json();
 
-  const theContent = data.starredPosts.map((post: any) => post.contentId);
+  const theContent = data.starredPosts.map((post: { contentId: {
+    _id: string; userId: string; type: string; title: string; tags: string[];
+    sharing: "public" | "private"; link: string; notes: string;
+    imageUrl: string; createdAt: string;
+  } }) => post.contentId);
   return theContent;
 }
 
 export async function UpdateUsername(newUsername: string, token: string) {
-  console.log(
-    "the stringify username: ",
-    JSON.stringify({ username: newUsername }),
-  );
-  const res = await fetch(BACKEND_URL + "/user", {
+  const res = await authFetch(BACKEND_URL + "/user", {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",
@@ -216,13 +212,12 @@ export async function UpdateUsername(newUsername: string, token: string) {
   }
 
   const data = await res.json();
-  console.log("Message on user update:", data);
 
   return data;
 }
 
 export async function ChatWithAI(token: string, question: string) {
-  const res = await fetch(BACKEND_URL + "/chat-ai", {
+  const res = await authFetch(BACKEND_URL + "/chat-ai", {
     method: "POST",
     body: JSON.stringify({ question }),
     headers: {
@@ -237,7 +232,7 @@ export async function ChatWithAI(token: string, question: string) {
 }
 
 export async function MakeContentPublic(token: string, contentId: string) {
-  const res = await fetch(BACKEND_URL + "/brain/make-public", {
+  const res = await authFetch(BACKEND_URL + "/brain/make-public", {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",
@@ -255,7 +250,7 @@ export async function postComment(
   shareId: string,
   comment: string,
 ) {
-  const res = await fetch(BACKEND_URL + `/comments/${shareId}`, {
+  const res = await authFetch(BACKEND_URL + `/comments/${shareId}`, {
     method: "POST",
     headers: {
       Authorization: token,
@@ -274,7 +269,7 @@ export async function postComment(
 }
 
 export async function fetchComments(token: string, shareId: string) {
-  const res = await fetch(BACKEND_URL + `/comments/${shareId}`, {
+  const res = await authFetch(BACKEND_URL + `/comments/${shareId}`, {
     method: "GET",
     headers: {
       Authorization: token,
@@ -295,7 +290,7 @@ export async function UpdatePassword(
   oldPassword: string,
   newPassword: string,
 ) {
-  const res = await fetch(BACKEND_URL + "/password", {
+  const res = await authFetch(BACKEND_URL + "/password", {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",
@@ -314,7 +309,7 @@ export async function UpdatePassword(
 }
 
 export async function UpdateSharedQuote(token: string, sharedQuote: string) {
-  const res = await fetch(BACKEND_URL + "/user/quote", {
+  const res = await authFetch(BACKEND_URL + "/user/quote", {
     headers: {
       Authorization: token,
       "Content-Type": "application/json",

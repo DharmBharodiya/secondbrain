@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { LoginInput } from "../services/AuthService";
 import {
   LoginService,
   SignupService,
@@ -35,14 +36,9 @@ export const useFetchSharedUser = (userId: string) => {
   });
 };
 
-type LoginProps = {
-  username: string;
-  password: string;
-};
-
 export const useLogin = () => {
   return useMutation({
-    mutationFn: (params: LoginProps) => LoginService(params),
+    mutationFn: (params: LoginInput) => LoginService(params),
   });
 };
 

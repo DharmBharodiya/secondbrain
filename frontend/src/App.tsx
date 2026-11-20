@@ -7,12 +7,22 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import PublicRoute from "./routes/PublicRoute";
 import ShareBoard from "./pages/Shareboard";
 import NotFound from "./pages/NotFound";
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
+import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { configureUnauthorized } from "./services/authFetch";
 import { AuthContext } from "./Context/AuthContext";
 import InfoPage from "./pages/InfoPage";
 
 function App() {
-  const { theme } = useContext(AuthContext);
+  const { theme, logOut } = useContext(AuthContext);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  useEffect(() => configureUnauthorized({
+    logOut,
+    clear: () => queryClient.clear(),
+    navigate: () => navigate("/login", { replace: true }),
+  }), [logOut, queryClient, navigate]);
 
   return (
     <div

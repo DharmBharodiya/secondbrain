@@ -16,7 +16,7 @@ const Settings = ({
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const { token, theme } = useContext(AuthContext);
+  const { token, theme, setToken } = useContext(AuthContext);
 
   const updateMutation = useUpdateUsername();
 
@@ -49,9 +49,9 @@ const Settings = ({
         setMessage(result.message || "Username updated successfully!");
         console.log("Result: ", result.message);
         setUsername(theUsername.trim());
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Display specific error messages
-        let errorMsg = error.message || "Failed to update username";
+        let errorMsg = (error instanceof Error ? error.message : "") || "Failed to update username";
 
         // Detect 500 error (username duplicate/already exists)
         if (errorMsg.includes("400")) {
@@ -75,8 +75,8 @@ const Settings = ({
         const result = await UpdateSharedQuote(token, sharedQuote.trim());
         setMessage(result.message || "Shared quote updated successfully!");
         setSharedQuote("");
-      } catch (error: any) {
-        setMessage(error.message || "Failed to update shared quote");
+      } catch (error: unknown) {
+        setMessage((error instanceof Error ? error.message : "") || "Failed to update shared quote");
         console.error("Update error:", error);
       }
     }
@@ -111,12 +111,14 @@ const Settings = ({
     if (token) {
       try {
         const result = await UpdatePassword(token, oldPassword, newPassword);
+        localStorage.setItem("token", result.token);
+        setToken(result.token);
         setMessage(result.message || "Password updated successfully!");
         setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
-      } catch (error: any) {
-        setMessage(error.message || "Failed to update password");
+      } catch (error: unknown) {
+        setMessage((error instanceof Error ? error.message : "") || "Failed to update password");
         console.error("Update error:", error);
       }
     }
