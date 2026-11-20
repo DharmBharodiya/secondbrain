@@ -9,7 +9,6 @@ import {
   StarModel,
   CommentModel,
 } from "../db.js";
-import jwt from "jsonwebtoken";
 import { AuthMiddleware } from "../middlewares/AuthMiddleware.js";
 import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
@@ -19,7 +18,7 @@ import upload from "../middlewares/UploadFile.js";
 import { UploadFile } from "../utils/UploadFile.js";
 import bodyParser from "body-parser";
 import { model } from "../config/gemini.js";
-import { env } from "../config/env.js";
+import { signToken } from "../utils/tokens.js";
 
 
 const router = express.Router();
@@ -92,7 +91,7 @@ router.post("/signin", async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: verifiedUser._id.toString() }, env.JWT_SECRET);
+    const token = signToken(verifiedUser._id.toString(), verifiedUser.tokenVersion);
 
     res.status(200).json({ message: "Signed In Successfully.", token: token });
   } catch (e) {
@@ -868,13 +867,21 @@ router.put(
 
     if (comparePass) {
       const hashPass = await bcrypt.hash(newPassword, 3);
-      await UserModel.findByIdAndUpdate(userId, {
+      const updatedUser = await UserModel.findByIdAndUpdate(userId, {
         $set: {
           password: hashPass,
         },
-      });
+        $inc: { tokenVersion: 1 },
+      }, { returnDocument: "after" });
 
-      return res.json({ message: "Password updated." });
+      if (!updatedUser) {
+        return res.status(401).json({ message: "User no longer exists." });
+      }
+
+      return res.json({
+        message: "Password updated.",
+        token: signToken(updatedUser._id.toString(), updatedUser.tokenVersion),
+      });
     } else {
       return res.status(401).json({ message: "Old password is incorrect." });
     }

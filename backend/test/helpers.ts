@@ -66,7 +66,8 @@ export async function createUser(username = "owner") {
     password: await bcrypt.hash(password, 4),
     sharedQuote: `${username}'s quote`,
   });
-  const token = jwt.sign({ id: user._id.toString() }, testSecret);
+  const token = jwt.sign({ sub: user._id.toString(), tv: user.tokenVersion }, testSecret,
+    { expiresIn: "7d", algorithm: "HS256" });
   return { user, token, password };
 }
 

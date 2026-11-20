@@ -20,6 +20,10 @@ const UserSchema = new Schema({
   sharedQuote: {
     type: String,
   },
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
 });
 
 const TagSchema = new Schema({
