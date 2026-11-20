@@ -24,9 +24,49 @@ afterEach(() => {
     }
   }
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("O02 startup ordering", () => {
+  it("prints config key names and rules without printing supplied values", async () => {
+    vi.stubEnv("JWT_SECRET_USER", "synthetic-short");
+    vi.stubEnv("PUBLIC_APP_URL", "synthetic-invalid-url");
+    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { startServer, reportStartupFailure } = await import("../src/server.js");
+    try { await startServer(); } catch (error) { reportStartupFailure(error); }
+    const printed = output.mock.calls.flat().join("\n");
+    expect(printed).toContain("config");
+    expect(printed).toContain("JWT_SECRET_USER: too short");
+    expect(printed).toContain("PUBLIC_APP_URL: invalid URL");
+    expect(printed.includes("synthetic-short")).toBe(false);
+    expect(printed.includes("synthetic-invalid-url")).toBe(false);
+  });
+
+  it("redacts DB URI credentials and prints the database name", async () => {
+    vi.stubEnv("MONGODB_URI", "mongodb://synthetic-user:synthetic-password@localhost/archive_dev");
+    mocks.connectDb.mockRejectedValue(new Error("Cannot connect to mongodb://synthetic-user:synthetic-password@localhost/archive_dev"));
+    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { startServer, reportStartupFailure } = await import("../src/server.js");
+    try { await startServer(); } catch (error) { reportStartupFailure(error); }
+    const printed = output.mock.calls.flat().join("\n");
+    expect(printed).toContain("database");
+    expect(printed).toContain("archive_dev");
+    expect(printed).toContain("Error: Cannot connect");
+    expect(printed.includes("synthetic-user")).toBe(false);
+    expect(printed.includes("synthetic-password")).toBe(false);
+  });
+
+  it.each(["production", "development"])("prints general error stacks only outside production (%s)", async (mode) => {
+    vi.stubEnv("NODE_ENV", mode);
+    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { reportStartupFailure } = await import("../src/server.js");
+    const error = new TypeError("Synthetic startup failure");
+    error.stack = "TypeError: Synthetic startup failure\n    at synthetic-frame";
+    reportStartupFailure(error);
+    const printed = output.mock.calls.flat().join("\n");
+    expect(printed).toContain("TypeError: Synthetic startup failure");
+    expect(printed.includes("synthetic-frame")).toBe(mode !== "production");
+  });
   it("loads dotenv once and waits for DB readiness before listening", async () => {
     let connected!: () => void;
     mocks.connectDb.mockReturnValue(new Promise<void>((resolve) => { connected = resolve; }));

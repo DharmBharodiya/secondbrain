@@ -28,7 +28,23 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (!parsed.success) {
     const keys = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
     // Never include input values or Zod's raw issues in a startup error.
-    throw new Error(`Invalid environment variables: ${keys.join(", ")}`);
+    const rules = parsed.error.issues.map((issue) => {
+      const schemaKey = String(issue.path[0]);
+      const key = schemaKey === "JWT_SECRET" && source.JWT_SECRET === undefined
+        ? "JWT_SECRET_USER" : schemaKey;
+      const rule = source[key] === undefined ? "missing (required)"
+        : issue.code === "too_small" ? "too short or below minimum"
+        : issue.code === "too_big" ? "above maximum"
+        : issue.code === "invalid_format" && "format" in issue && issue.format === "url" ? "invalid URL"
+        : schemaKey === "JWT_SECRET" ? "must contain at least 32 characters"
+        : schemaKey === "JWT_TTL" ? "expected a positive duration such as 7d"
+        : schemaKey === "MONGODB_URI" ? "expected a mongodb:// or mongodb+srv:// URI with a database name"
+        : "invalid type, format or allowed value";
+      return `${key}: ${rule}`;
+    });
+    throw Object.assign(new Error(`Invalid environment variables: ${keys.join(", ")}`), {
+      startupCategory: "config", rules,
+    });
   }
   return Object.freeze(parsed.data);
 }
