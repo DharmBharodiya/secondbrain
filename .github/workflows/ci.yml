@@ -1,0 +1,46 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MONGOMS_DISABLE_POSTINSTALL: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend
+        working-directory: backend
+        run: npm ci
+      - name: Restore test MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: backend/.cache/mongodb-binaries
+          key: ${{ runner.os }}-mongodb-${{ hashFiles('backend/package-lock.json') }}
+      - name: Check backend
+        working-directory: backend
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Check frontend
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
