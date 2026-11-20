@@ -27,7 +27,7 @@ const testSecret = "isolated-security-test-secret-at-least-32-characters";
 const mongo = await MongoMemoryServer.create({
   binary: {
     downloadDir: fileURLToPath(
-      new URL("../node_modules/.cache/mongodb-binaries/", import.meta.url),
+      new URL("../.cache/mongodb-binaries/", import.meta.url),
     ),
   },
   instance: { dbName: "archive_security_test" },
