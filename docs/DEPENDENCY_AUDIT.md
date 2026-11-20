@@ -27,3 +27,7 @@ An audit is a registry advisory snapshot, not a guarantee of security. Direct ve
 | `clsx`, `tailwind-merge` | Retained. `frontend/src/lib/utils.ts` imports both and calls `twMerge(clsx(inputs))`. |
 
 Backend `typescript` and the direct `@types/bcrypt`, `@types/cors`, `@types/express`, and `@types/jsonwebtoken` packages were moved into devDependencies. The other direct `@types` packages were already development dependencies.
+
+## Generated configuration check
+
+Vite 8.3.8's `resolveConfig({}, 'build')` initially selected `frontend/vite.config.js`. Comparing it with `resolveConfig({configFile: 'vite.config.ts'}, 'build')` showed identical plugin names and aliases. After deleting the generated `.js` and `.d.ts`, the default resolver selected `frontend/vite.config.ts`, and the frontend build passed. The config TypeScript project now uses `noEmit` so those files do not return. Build output and TypeScript build metadata remain local and gitignored; the previously tracked frontend `tsconfig.node.tsbuildinfo` was untracked.
