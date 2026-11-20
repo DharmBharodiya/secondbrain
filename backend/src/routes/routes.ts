@@ -28,6 +28,13 @@ import { signinLimiter, signupLimiter, chatLimiter, contentLimiter } from "../mi
 
 const router = express.Router();
 
+router.param("contentId", (_req, _res, next, value: string) => {
+  if (!mongoose.isObjectIdOrHexString(value)) {
+    return next(new mongoose.Error.CastError("ObjectId", value, "contentId"));
+  }
+  next();
+});
+
 // Zod schemas
 const authSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
@@ -116,9 +123,9 @@ const contentSchema = z.object({
   title: z.string().trim().min(1).max(200),
   type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
   link: z.preprocess((value) => value === "" ? undefined : value,
-    z.url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol)).optional()),
+    z.url().refine((value) => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").optional()),
   notes: z.string().max(5000).optional(),
-  tags: z.preprocess((value) => typeof value === "string" ? value.split(",") : value,
+  tags: z.preprocess((value) => typeof value === "string" ? (value === "" ? [] : value.split(",")) : value,
     z.array(z.string().trim().min(1).max(40)).max(20).optional()),
   sharing: z.enum(["public", "private"]).default("private"),
 });
@@ -308,7 +315,7 @@ router.get(
 router.delete(
   "/content/:contentId",
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
       const userId = req.id;
       const contentId = req.params.contentId as string;
@@ -324,17 +331,19 @@ router.delete(
         res.status(404).json({ message: "Content not found." });
       }
     } catch (e) {
-      res.status(500).json({ message: "Server error" });
+      next(e);
     }
   },
 );
 
-const contentUpdateSchema = contentSchema.partial();
+const contentUpdateSchema = contentSchema.partial().extend({
+  sharing: z.enum(["public", "private"]).optional(),
+});
 
 router.put(
   "/content/:contentId",
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
       const userId = req.id;
       const contentId = req.params.contentId as string;
@@ -380,10 +389,7 @@ router.put(
 
       res.json({ message: "Content updated successfully." });
     } catch (e) {
-      if (e instanceof z.ZodError) {
-        return res.status(400).json({ errors: e.issues });
-      }
-      res.status(500).json({ message: "Server error" });
+      next(e);
     }
   },
 );

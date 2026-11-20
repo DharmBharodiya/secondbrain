@@ -1,11 +1,15 @@
 import express from "express";
-import type { ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler, Response } from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import { ZodError } from "zod";
 import multer from "multer";
 import { env } from "./config/env.js";
 import { router } from "./routes/routes.js";
+
+function sendError(res: Response, status: number, code: string, message: string, fields?: unknown) {
+  return res.status(status).json({ error: { code, message, ...(fields === undefined ? {} : { fields }) }, message });
+}
 
 export function buildApp() {
   const app = express();
@@ -14,25 +18,23 @@ export function buildApp() {
   app.use(express.json({ limit: "100kb" }));
   app.use("/api/v1", router);
   app.use((_req, res) => {
-    res.status(404).json({ error: { code: "not_found", message: "Route not found." } });
+    sendError(res, 404, "not_found", "Route not found.");
   });
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
     if (error instanceof multer.MulterError) {
       const tooLarge = error.code === "LIMIT_FILE_SIZE";
-      res.status(tooLarge ? 413 : 400).json({ error: {
-        code: tooLarge ? "file_too_large" : "invalid_upload", message: "Upload rejected.",
-      }, message: "Upload rejected." });
+      sendError(res, tooLarge ? 413 : 400, tooLarge ? "file_too_large" : "invalid_upload", "Upload rejected.");
     } else if (error instanceof ZodError) {
-      res.status(400).json({ error: { code: "validation", fields: error.issues } });
+      sendError(res, 400, "validation", "Invalid request.", error.issues);
     } else if (error instanceof mongoose.Error.CastError) {
-      res.status(400).json({ error: { code: "validation", message: "Invalid identifier." } });
+      sendError(res, 400, "invalid_id", "Invalid identifier.");
     } else if (typeof error === "object" && error !== null && "status" in error && error.status === 413) {
-      res.status(413).json({ error: { code: "payload_too_large", message: "Request body is too large." } });
+      sendError(res, 413, "payload_too_large", "Request body is too large.");
     } else if (error instanceof SyntaxError) {
-      res.status(400).json({ error: { code: "validation", message: "Invalid JSON." } });
+      sendError(res, 400, "validation", "Invalid JSON.");
     } else {
-      res.status(500).json({ error: { code: "internal", message: "Server error." } });
+      sendError(res, 500, "internal", "Server error.");
     }
   };
   app.use(errorHandler);
