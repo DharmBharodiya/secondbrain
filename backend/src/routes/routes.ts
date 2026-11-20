@@ -18,7 +18,6 @@ import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
 import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
-import bodyParser from "body-parser";
 import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
