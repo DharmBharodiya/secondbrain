@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import mongoose from "mongoose";
 import { api, createContent, createUser, models } from "./helpers.js";
 
 function passwordKeys(value: unknown, path = "$"): string[] {
@@ -83,5 +84,73 @@ describe("S01 user serialization", () => {
       oldPassword: "wrong-password", newPassword: "changed-password",
     }).expect(401);
     await api.post("/api/v1/signin").send({ username: user.username, password }).expect(200);
+  });
+});
+
+describe("S02 owner-only stars", () => {
+  it.each(["private", "public"] as const)(
+    "rejects starring another user's %s item without storing a star",
+    async (sharing) => {
+      const owner = await createUser("owner");
+      const caller = await createUser("caller");
+      const content = await createContent(owner.user._id, sharing);
+      await api.post(`/api/v1/star/${content._id}`)
+        .set("Authorization", caller.token).expect(404);
+      expect(await models.StarModel.countDocuments()).toBe(0);
+    },
+  );
+
+  it("returns 400 for an invalid ObjectId without storing a star", async () => {
+    const { token } = await createUser();
+    await api.post("/api/v1/star/not-an-object-id").set("Authorization", token).expect(400);
+    expect(await models.StarModel.countDocuments()).toBe(0);
+  });
+
+  it("returns 404 for a nonexistent content ID without storing a star", async () => {
+    const { token } = await createUser();
+    await api.post(`/api/v1/star/${new mongoose.Types.ObjectId()}`)
+      .set("Authorization", token).expect(404);
+    expect(await models.StarModel.countDocuments()).toBe(0);
+  });
+
+  it("does not return directly inserted foreign or dangling stars", async () => {
+    const owner = await createUser("owner");
+    const caller = await createUser("caller");
+    const own = await createContent(caller.user._id);
+    const foreignPrivate = await createContent(owner.user._id, "private");
+    const foreignPublic = await createContent(owner.user._id, "public");
+    await models.StarModel.insertMany([
+      { userId: caller.user._id, contentId: own._id },
+      { userId: caller.user._id, contentId: foreignPrivate._id },
+      { userId: caller.user._id, contentId: foreignPublic._id },
+      { userId: caller.user._id, contentId: new mongoose.Types.ObjectId() },
+      { userId: owner.user._id, contentId: foreignPrivate._id },
+    ]);
+    const response = await api.get("/api/v1/star").set("Authorization", caller.token).expect(200);
+    expect(response.body.starredPosts.map((star: { contentId: { _id: string } | null }) =>
+      star.contentId?._id)).toEqual([own._id.toString()]);
+  });
+
+  it.each(["private", "public"] as const)(
+    "still stars and unstars the caller's own %s item",
+    async (sharing) => {
+      const { user, token } = await createUser();
+      const content = await createContent(user._id, sharing);
+      const starred = await api.post(`/api/v1/star/${content._id}`)
+        .set("Authorization", token).expect(200);
+      expect(starred.body.message).toBe("Starred.");
+      expect(await models.StarModel.countDocuments({ userId: user._id })).toBe(1);
+      const response = await api.get("/api/v1/star").set("Authorization", token).expect(200);
+      expect(response.body.starredPosts[0].contentId._id).toBe(content._id.toString());
+      const unstarred = await api.post(`/api/v1/star/${content._id}`)
+        .set("Authorization", token).expect(200);
+      expect(unstarred.body.message).toBe("Removed from starred");
+      expect(await models.StarModel.countDocuments()).toBe(0);
+    },
+  );
+
+  it("still requires login to read or change stars", async () => {
+    await api.get("/api/v1/star").expect(401);
+    await api.post(`/api/v1/star/${new mongoose.Types.ObjectId()}`).expect(401);
   });
 });

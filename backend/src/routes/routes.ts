@@ -229,6 +229,19 @@ router.post(
     const userId = req.id;
     const contentId = req.params.contentId as string;
 
+    if (!mongoose.isObjectIdOrHexString(contentId)) {
+      return res.status(400).json({ message: "Invalid content ID." });
+    }
+
+    const content = await ContentModel.findOne({
+      _id: new mongoose.Types.ObjectId(contentId),
+      userId: new mongoose.Types.ObjectId(userId),
+    }).select("_id");
+
+    if (!content) {
+      return res.status(404).json({ message: "Content not found." });
+    }
+
     const alreadyStarred = await StarModel.findOne({
       contentId: new mongoose.Types.ObjectId(contentId),
       userId: new mongoose.Types.ObjectId(userId),
@@ -253,9 +266,15 @@ router.post(
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = req.id;
 
-  const starredPosts = await StarModel.find({
+  const stars = await StarModel.find({
     userId: new mongoose.Types.ObjectId(userId),
-  }).populate("contentId");
+  }).populate<{
+    contentId: { userId?: mongoose.Types.ObjectId } | null;
+  }>("contentId");
+
+  const starredPosts = stars.filter(
+    (star) => star.contentId?.userId?.toString() === userId,
+  );
 
   res.json({ starredPosts });
 });
