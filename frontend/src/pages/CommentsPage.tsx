@@ -26,10 +26,10 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
   // Fetch comments on mount or when shareId changes
   useEffect(() => {
     const loadComments = async () => {
-      if (!token || !shareId) return;
+      if (!shareId) return;
       try {
         setLoading(true);
-        const data = await fetchComments(token, shareId);
+        const data = await fetchComments(token ?? "", shareId);
         setComments(data.comments || []);
         setError("");
       } catch (err) {
