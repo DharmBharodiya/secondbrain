@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { LoginInput } from "../services/AuthService";
 import type { ContentItem, ContentType } from "../api/types";
 import { patchContent, invalidateContent } from "../api/contentCache";
+import { updateProfile } from "../api/profileCache";
 import {
   LoginService,
   SignupService,
@@ -19,6 +20,7 @@ import {
   UpdateUsername,
   UploadContentService,
   MakeContentPublic,
+  UpdateSharedQuote,
 } from "../services/ContentService";
 
 //hook for fetching user information
@@ -170,15 +172,18 @@ type UsernameUpdate = {
 };
 
 export const useUpdateUsername = () => {
-  const queryClient = useQueryClient();
-
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: UsernameUpdate) =>
-      UpdateUsername(params.newUsername, params.token),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
-    },
+    mutationFn: (params: UsernameUpdate) => UpdateUsername(params.newUsername, params.token),
+    onSuccess: (_result, params) => updateProfile(client, params.token, { username: params.newUsername }),
+  });
+};
+
+export const useUpdateSharedQuote = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { token: string; sharedQuote: string }) => UpdateSharedQuote(params.token, params.sharedQuote),
+    onSuccess: (_result, params) => updateProfile(client, params.token, { sharedQuote: params.sharedQuote }),
   });
 };
 

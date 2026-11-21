@@ -1,15 +1,9 @@
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
-import { useUpdateUsername } from "../hooks/useContentQueries";
-import { UpdatePassword, UpdateSharedQuote } from "../services/ContentService";
+import { useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
+import { UpdatePassword } from "../services/ContentService";
 
-const Settings = ({
-  username,
-  setUsername,
-}: {
-  username: string;
-  setUsername: (value: string) => void;
-}) => {
+const Settings = ({ username }: { username: string }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
   const [sharedQuote, setSharedQuote] = useState("");
@@ -19,6 +13,7 @@ const Settings = ({
   const { token, theme, setToken } = useContext(AuthContext);
 
   const updateMutation = useUpdateUsername();
+  const quoteMutation = useUpdateSharedQuote();
 
   const handleUpdate = async () => {
     // Check if username is the same as current
@@ -48,7 +43,6 @@ const Settings = ({
 
         setMessage(result.message || "Username updated successfully!");
         console.log("Result: ", result.message);
-        setUsername(theUsername.trim());
       } catch (error: unknown) {
         // Display specific error messages
         let errorMsg = (error instanceof Error ? error.message : "") || "Failed to update username";
@@ -72,7 +66,7 @@ const Settings = ({
 
     if (token) {
       try {
-        const result = await UpdateSharedQuote(token, sharedQuote.trim());
+        const result = await quoteMutation.mutateAsync({ token, sharedQuote: sharedQuote.trim() });
         setMessage(result.message || "Shared quote updated successfully!");
         setSharedQuote("");
       } catch (error: unknown) {

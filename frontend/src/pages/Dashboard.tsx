@@ -61,7 +61,6 @@ type UserContent = {
 };
 
 const Dashboard = () => {
-  const [usernameEdit, setUsernameEdit] = useState<{ source: unknown; username: string }>();
   const [search, setSearch] = useState("");
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -95,9 +94,7 @@ const Dashboard = () => {
   const collectionError = contentQuery.isError || (starredOpened && starQuery.isError);
   const retryContent = () => { void contentQuery.refetch(); if (starredOpened) void starQuery.refetch(); };
 
-  const username = usernameEdit && usernameEdit.source === UserDetails
-    ? usernameEdit.username : UserDetails?.user?.username ?? "";
-  const setUsername = (username: string) => setUsernameEdit({ source: UserDetails, username });
+  const username = UserDetails?.user?.username ?? "";
 
   // Filter out null values from starred content (deleted items)
   const displayContent = useMemo(() => {
@@ -240,7 +237,7 @@ const Dashboard = () => {
         <div className="h-screen w-full flex flex-col flex-1">
           {settings ? (
             <div className="w-full flex items-center h-screen">
-              <Settings username={username} setUsername={setUsername} />
+              <Settings username={username} />
             </div>
           ) : (
             <div
