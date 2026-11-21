@@ -135,14 +135,13 @@ interface DeleteContentProps {
 }
 
 export const useDeleteContent = () => {
-  const queryClient = useQueryClient();
-
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (params: DeleteContentProps) => DeleteContentService(params),
-    onSuccess: () => {
-      // Invalidate queries to refresh dashboard
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
+    onSuccess: (_result, { token, contentId }) => {
+      client.setQueryData<ContentItem[]>(["userContent", token], items => items?.filter(item => item._id !== contentId));
+      client.setQueryData<ContentItem<string[]>[]>(["starredContent", token], items => items?.filter(item => item._id !== contentId));
+      void invalidateContent(client, token);
     },
   });
 };

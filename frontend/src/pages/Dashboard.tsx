@@ -325,7 +325,6 @@ const Dashboard = () => {
                     {selectedContent && (
                       <ContentCard
                         setcardopen={setContentCardOpen}
-                        fetchContentAgain={handleContentAdded}
                         content={selectedContent}
                       />
                     )}

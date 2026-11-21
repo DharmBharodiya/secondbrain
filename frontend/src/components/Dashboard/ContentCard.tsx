@@ -10,7 +10,6 @@ import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import ImageDisplay from "./ImageDisplay";
 import { useDeleteContent, useToggleVisibility } from "../../hooks/useContentQueries";
-import { useQueryClient } from "@tanstack/react-query";
 
 type UserContent = {
   content: {
@@ -35,7 +34,6 @@ type UserContent = {
     createdAt: string;
   };
   setcardopen: (value: boolean) => void;
-  fetchContentAgain: () => void;
 };
 
 type Content = {
@@ -68,7 +66,6 @@ type Tags = {
 const ContentCard = ({
   content,
   setcardopen,
-  fetchContentAgain,
 }: UserContent) => {
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
@@ -79,7 +76,6 @@ const ContentCard = ({
 
   const navigate = useNavigate();
 
-  const queryClient = useQueryClient();
 
   const getYouTubeId = (url: string): string | null => {
     // Regex covers:
@@ -98,24 +94,14 @@ const ContentCard = ({
   const deleteContentMutation = useDeleteContent();
 
   const handleDelete = async (content: Content) => {
-    // const deleteMessage = await DeleteContentService({
-    //   token,
-    //   contentId: content._id,
-    // });
-
-    if (token) {
-      deleteContentMutation.mutateAsync({
-        token,
-        contentId: content._id,
-      });
-
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
-
+    if (!token || deleteContentMutation.isPending) return;
+    setError("");
+    try {
+      await deleteContentMutation.mutateAsync({ token, contentId: content._id });
       setcardopen(false);
-      // setMessage(deleteMessage);
-      fetchContentAgain();
       navigate("/dashboard");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to delete content.");
     }
   };
 
@@ -237,6 +223,7 @@ const ContentCard = ({
           {content.link && <h1 className="text-sm text-orange-600">⬤</h1>}
           <button
             className="w-fit relative group ml-2 cursor-pointer"
+            disabled={deleteContentMutation.isPending}
             onClick={() => handleDelete(content)}
           >
             <Trash className="w-4 text-orange-600" />

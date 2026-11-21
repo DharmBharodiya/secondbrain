@@ -19,8 +19,12 @@ let content: ContentItem;
 let profile: { _id: string; username: string; sharedQuote: string };
 let failVisibility: ((error: Error) => void) | undefined;
 let failStar: ((error: Error) => void) | undefined;
+let failDelete: ((error: Error) => void) | undefined;
+let finishDelete: (() => void) | undefined;
+let deleted: boolean;
 beforeEach(() => {
   vi.clearAllMocks(); failVisibility = undefined; failStar = undefined;
+  failDelete = undefined; finishDelete = undefined; deleted = false;
   localStorage.setItem("token", "synthetic-token");
   content = { _id: "item", userId: "owner", title: "Original title", type: "default", link: "", notes: "Notes", tags: [], imageUrl: "", createdAt: "2026-01-01", sharing: "private" };
   profile = { _id: "owner", username: "Owner", sharedQuote: "Quote" };
@@ -30,7 +34,7 @@ beforeEach(() => {
   client.setQueryData(["user", "synthetic-token"], { user: profile });
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: false, path: null });
   vi.mocked(request).mockImplementation(async (path, options) => {
-    if (path === "/content" && !options?.method) return { contents: [content] };
+    if (path === "/content" && !options?.method) return { contents: deleted ? [] : [content] };
     if (path === "/star") return { starredPosts: [] };
     if (path === "/user" && !options?.method) return { user: profile };
     if ((path === "/user" || path === "/user/quote") && options?.method === "PUT") {
@@ -43,6 +47,10 @@ beforeEach(() => {
     }
     if (path === "/brain/make-public") return new Promise((_resolve, reject) => { failVisibility = reject; });
     if (path === "/star/item") return new Promise((_resolve, reject) => { failStar = reject; });
+    if (path === "/content/item" && options?.method === "DELETE") return new Promise((resolve, reject) => {
+      failDelete = reject;
+      finishDelete = () => { deleted = true; resolve({ message: "Deleted." }); };
+    });
     throw new Error(`Unexpected mock request: ${path}`);
   });
 });
@@ -117,4 +125,22 @@ it("an optimistic star toggle rolls back on an API error", async () => {
   await act(async () => failStar!(new ApiError(500, "internal", "Star failed")));
   await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("false"));
   expect((await screen.findByRole("alert")).textContent).toContain("Star failed");
+});
+it("failed deletion leaves the detail open with an error", async () => {
+  const { user, detail } = await openDetail();
+  await user.click(within(detail).getAllByRole("button")[0]);
+  expect(screen.getByRole("heading", { name: "Original title" })).toBeTruthy();
+  await waitFor(() => expect(failDelete).toBeDefined());
+  await act(async () => failDelete!(new ApiError(500, "internal", "Delete failed")));
+  expect(screen.getByRole("heading", { name: "Original title" })).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("Delete failed");
+});
+it("successful deletion closes the detail only after the API succeeds", async () => {
+  const { user, detail } = await openDetail();
+  await user.click(within(detail).getAllByRole("button")[0]);
+  expect(screen.getByRole("heading", { name: "Original title" })).toBeTruthy();
+  await waitFor(() => expect(finishDelete).toBeDefined());
+  await act(async () => finishDelete!());
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Original title" })).toBeNull());
+  expect(client.getQueryData<ContentItem[]>(["userContent", "synthetic-token"])).toEqual([]);
 });
