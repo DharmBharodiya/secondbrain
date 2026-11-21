@@ -4,7 +4,6 @@ import {
   LoginService,
   SignupService,
   UserFetchService,
-  SharedUserService,
 } from "../services/AuthService";
 import {
   DeleteContentService,
@@ -24,15 +23,6 @@ export const useFetchUser = (token: string) => {
     queryKey: ["user", token],
     queryFn: () => UserFetchService(token),
     enabled: !!token, //only run if token exists
-  });
-};
-
-//hook for fetching shared user information
-export const useFetchSharedUser = (userId: string) => {
-  return useQuery({
-    queryKey: ["sharedUser", userId],
-    queryFn: () => SharedUserService(userId),
-    enabled: !!userId,
   });
 };
 

@@ -10,7 +10,7 @@ import NotFound from "./pages/NotFound";
 import { useContext, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { configureUnauthorized } from "./services/authFetch";
+import { configureUnauthorized } from "./api/client";
 import { AuthContext } from "./Context/AuthContext";
 import InfoPage from "./pages/InfoPage";
 

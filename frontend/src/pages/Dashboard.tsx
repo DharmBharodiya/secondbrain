@@ -92,9 +92,8 @@ const Dashboard = () => {
   // Filter out null values from starred content (deleted items)
   const displayContent = useMemo(() => {
     let filtered = starredOpened
-      ? starredContent.filter(
-          (item: UserContent) => item !== null && item !== undefined,
-        )
+      ? starredContent.map(star => userContent.find(item => item._id === star._id))
+          .filter((item): item is typeof userContent[number] => item !== undefined)
       : userContent;
 
     // Filter by content type if a specific folder is selected
