@@ -153,15 +153,36 @@ type StarContent = {
 };
 
 export const useStarContent = () => {
-  const queryClient = useQueryClient();
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: StarContent) =>
-      StarContent(params.contentId, params.token),
-
-    onSuccess: () => {
-      // Invalidate queries to refresh dashboard
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
+    mutationKey: ["starToggle"],
+    mutationFn: (params: StarContent) => StarContent(params.contentId, params.token),
+    onMutate: async ({ token, contentId }) => {
+      const key = ["starredContent", token];
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<ContentItem<string[]>[]>(key);
+      const current = previous ?? [];
+      const existing = current.find(item => item._id === contentId);
+      const content = client.getQueryData<ContentItem[]>(["userContent", token])?.find(item => item._id === contentId);
+      if (existing) client.setQueryData(key, current.filter(item => item._id !== contentId));
+      else if (content) client.setQueryData(key, [...current, { ...content, tags: content.tags.map(tag => tag._id) }]);
+      return { previous };
+    },
+    onError: (_error, { token, contentId }, context) => {
+      const key = ["starredContent", token];
+      if (!client.getQueryState(key)) return;
+      const previous = context?.previous;
+      const original = previous?.find(item => item._id === contentId);
+      client.setQueryData<ContentItem<string[]>[]>(key, current => {
+        const items = (current ?? []).filter(item => item._id !== contentId);
+        if (original) items.splice(Math.min(previous!.indexOf(original), items.length), 0, original);
+        return items;
+      });
+    },
+    onSettled: (_data, _error, { token }) => {
+      if (client.isMutating({ mutationKey: ["starToggle"] }) === 1) {
+        return client.invalidateQueries({ queryKey: ["starredContent", token] });
+      }
     },
   });
 };

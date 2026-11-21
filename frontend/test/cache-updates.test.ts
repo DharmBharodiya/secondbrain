@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, Fragment, type ReactNode } from "react";
-import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -18,8 +18,9 @@ let client: QueryClient;
 let content: ContentItem;
 let profile: { _id: string; username: string; sharedQuote: string };
 let failVisibility: ((error: Error) => void) | undefined;
+let failStar: ((error: Error) => void) | undefined;
 beforeEach(() => {
-  vi.clearAllMocks(); failVisibility = undefined;
+  vi.clearAllMocks(); failVisibility = undefined; failStar = undefined;
   localStorage.setItem("token", "synthetic-token");
   content = { _id: "item", userId: "owner", title: "Original title", type: "default", link: "", notes: "Notes", tags: [], imageUrl: "", createdAt: "2026-01-01", sharing: "private" };
   profile = { _id: "owner", username: "Owner", sharedQuote: "Quote" };
@@ -41,6 +42,7 @@ beforeEach(() => {
       return { message: "Updated." };
     }
     if (path === "/brain/make-public") return new Promise((_resolve, reject) => { failVisibility = reject; });
+    if (path === "/star/item") return new Promise((_resolve, reject) => { failStar = reject; });
     throw new Error(`Unexpected mock request: ${path}`);
   });
 });
@@ -99,4 +101,20 @@ it("visibility updates both caches optimistically and rolls back on failure", as
   failVisibility!(new ApiError(500, "internal", "Visibility failed"));
   await waitFor(() => expect(within(detail).getByRole("button", { name: "private" })).toBeTruthy());
   expect(screen.getByRole("alert").textContent).toContain("Visibility failed");
+});
+it("star state follows updates to the starred query after mount", async () => {
+  mount();
+  const button = screen.getByText("★").closest("button")!;
+  await act(async () => { client.setQueryData(["starredContent", "synthetic-token"], [{ ...content, tags: [] }]); });
+  await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+});
+it("an optimistic star toggle rolls back on an API error", async () => {
+  const user = userEvent.setup(); mount();
+  const button = screen.getByText("★").closest("button")!;
+  await user.click(button);
+  await waitFor(() => expect(client.getQueryData<ContentItem<string[]>[]>(["starredContent", "synthetic-token"])?.some(item => item._id === content._id)).toBe(true));
+  await waitFor(() => expect(failStar).toBeDefined());
+  await act(async () => failStar!(new ApiError(500, "internal", "Star failed")));
+  await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("false"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Star failed");
 });

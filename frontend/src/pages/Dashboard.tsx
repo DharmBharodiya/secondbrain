@@ -439,7 +439,6 @@ const Dashboard = () => {
                         >
                           <StarComponent
                             contentId={content._id}
-                            starredContent={starredContent}
                           />
                         </div>
                         {content.link ? (
