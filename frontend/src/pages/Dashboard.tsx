@@ -66,7 +66,7 @@ const Dashboard = () => {
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const [contentCardOpen, setContentCardOpen] = useState(false);
-  const [selectedContent, setSelectedContent] = useState<UserContent>();
+  const [selectedContentId, setSelectedContentId] = useState<string>();
   const [shareMessage, setShareMessage] = useState("");
   const [settings, setSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -84,6 +84,10 @@ const Dashboard = () => {
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
   const starQuery = useFetchStarredContent(token);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
+  const selectedContent = useMemo(() => {
+    const item = userContent.find(item => item._id === selectedContentId) ?? starredContent.find(item => item._id === selectedContentId);
+    return item && { ...item, tags: item.tags.map(tag => typeof tag === "string" ? { _id: tag, title: tag } : tag) };
+  }, [userContent, starredContent, selectedContentId]);
   const shareBrainMutation = useSetSharedBoard();
   const sharingQuery = useBoardSharing(token);
   const sharing = sharingQuery.data;
@@ -350,7 +354,7 @@ const Dashboard = () => {
                       key={content._id}
                       className="break-inside-avoid relative group mb-2.5 w-full max-h-fit"
                       onClick={() => {
-                        setSelectedContent(content);
+                        setSelectedContentId(content._id);
                         console.log("SelectedContent:", content);
                         setContentCardOpen(true);
                       }}

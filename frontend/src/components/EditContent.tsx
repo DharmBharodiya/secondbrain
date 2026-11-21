@@ -1,5 +1,4 @@
 import { useContext, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { AuthContext } from "../Context/AuthContext";
 import { Link, X } from "lucide-react";
 import whiteLogo from "../assets/images/white-logo.PNG";
@@ -28,7 +27,6 @@ const EditContent = ({
   const [message, setMessage] = useState("");
 
   const editContentMutation = useUpdateContent();
-  const queryClient = useQueryClient();
 
   const tagsSorted = () => {
     const newTags = tags
@@ -73,9 +71,6 @@ const EditContent = ({
 
         setMessage(result);
 
-        // Invalidate queries to refresh dashboard
-        queryClient.invalidateQueries({ queryKey: ["userContent"] });
-        queryClient.invalidateQueries({ queryKey: ["starredContent"] });
 
         // Reset form fields
         setTitle("");

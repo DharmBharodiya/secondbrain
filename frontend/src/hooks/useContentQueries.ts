@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { LoginInput } from "../services/AuthService";
+import type { ContentItem, ContentType } from "../api/types";
+import { patchContent, invalidateContent } from "../api/contentCache";
 import {
   LoginService,
   SignupService,
@@ -16,6 +18,7 @@ import {
   UpdateContentService,
   UpdateUsername,
   UploadContentService,
+  MakeContentPublic,
 } from "../services/ContentService";
 
 //hook for fetching user information
@@ -87,9 +90,40 @@ interface UpdateContentParams {
 }
 
 export const useUpdateContent = () => {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (params: UpdateContentParams) =>
       UpdateContentService(params.contentId, params.token, params.data),
+    onSuccess: (_result, params) => {
+      const patch: Partial<Omit<ContentItem, "tags">> = {};
+      if (params.data.title?.trim()) patch.title = params.data.title.trim();
+      if (params.data.link?.trim()) patch.link = params.data.link.trim();
+      if (params.data.notes?.trim()) patch.notes = params.data.notes.trim();
+      if (params.data.type?.trim()) patch.type = params.data.type.trim() as ContentType;
+      patchContent(client, params.token, params.contentId, patch);
+      return invalidateContent(client, params.token);
+    },
+  });
+};
+
+export const useToggleVisibility = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { token: string; contentId: string }) => MakeContentPublic(params.token, params.contentId),
+    onMutate: async ({ token, contentId }) => {
+      await Promise.all([client.cancelQueries({ queryKey: ["userContent", token] }), client.cancelQueries({ queryKey: ["starredContent", token] })]);
+      const library = client.getQueryData<ContentItem[]>(["userContent", token]);
+      const stars = client.getQueryData<ContentItem<string[]>[]>(["starredContent", token]);
+      const item = library?.find(item => item._id === contentId) ?? stars?.find(item => item._id === contentId);
+      if (item) patchContent(client, token, contentId, { sharing: item.sharing === "public" ? "private" : "public" });
+      return { library, stars };
+    },
+    onError: (_error, { token }, previous) => {
+      if (previous?.library) client.setQueryData(["userContent", token], previous.library);
+      if (previous?.stars) client.setQueryData(["starredContent", token], previous.stars);
+    },
+    onSuccess: (sharing, params) => patchContent(client, params.token, params.contentId, { sharing }),
+    onSettled: (_data, _error, params) => invalidateContent(client, params.token),
   });
 };
 

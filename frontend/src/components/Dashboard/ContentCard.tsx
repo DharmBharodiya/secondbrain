@@ -1,5 +1,4 @@
 import { useContext, useState } from "react";
-import { MakeContentPublic } from "../../services/ContentService";
 import Article from "./Article";
 import InstagramImage from "./InstagramImage";
 import SpotifyBanner from "./Spotify";
@@ -10,7 +9,7 @@ import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import ImageDisplay from "./ImageDisplay";
-import { useDeleteContent } from "../../hooks/useContentQueries";
+import { useDeleteContent, useToggleVisibility } from "../../hooks/useContentQueries";
 import { useQueryClient } from "@tanstack/react-query";
 
 type UserContent = {
@@ -74,7 +73,9 @@ const ContentCard = ({
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
-  const [pubOrPriv, setPubOrPriv] = useState(content.sharing);
+  const pubOrPriv = content.sharing;
+  const visibility = useToggleVisibility();
+  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
@@ -129,21 +130,10 @@ const ContentCard = ({
   };
 
   const handlePublic = async (contentId: string) => {
-    if (pubOrPriv === "public") {
-      setPubOrPriv("private");
-    } else if (pubOrPriv === "private") {
-      setPubOrPriv("public");
-    }
-
-    if (token) {
-      const resultMessage = await MakeContentPublic(token, contentId);
-
-      console.log("Public message: ", resultMessage);
-      // Update state based on actual API response
-      if (resultMessage) {
-        setPubOrPriv(resultMessage);
-      }
-    }
+    if (!token) return;
+    setError("");
+    try { await visibility.mutateAsync({ token, contentId }); }
+    catch (error) { setError(error instanceof Error ? error.message : "Unable to update visibility."); }
   };
 
   const { theme } = useContext(AuthContext);
@@ -151,6 +141,7 @@ const ContentCard = ({
     <div
       className={`${theme === "dark" ? "text-black" : "text-black"} w-full px-4 py-4 rounded-2xl bg-white grid grid-cols-2`}
     >
+      {error && <p role="alert">{error}</p>}
       {contentFormOpen && (
         <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50000 w-full">
           <div
@@ -254,6 +245,7 @@ const ContentCard = ({
           <h1 className="text-sm text-orange-600 ml-2">⬤</h1>
           <button
             className="w-fit relative group ml-2 cursor-pointer"
+            disabled={visibility.isPending}
             onClick={() => handlePublic(content._id)}
           >
             <h1 className="text-orange-500">{pubOrPriv}</h1>
