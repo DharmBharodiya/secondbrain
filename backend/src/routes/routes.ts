@@ -610,10 +610,10 @@ router.get(
   },
 );
 
-router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res) => {
+router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res, next) => {
   const userId = req.id;
   try {
-    const { question } = req.body;
+    const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
 
     const userContent = await ContentModel.find({
       userId: new mongoose.Types.ObjectId(userId),
@@ -720,17 +720,12 @@ Instructions:
 
     // 7. Send response
     res.json({ answer });
-  } catch (e: any) {
-    console.error("Chat error:", e);
-
-    // Handle service unavailability
-    if (e.status === 503) {
-      return res.status(503).json({
-        error: "AI service is currently busy. Please try again in a moment.",
-      });
+  } catch (error: unknown) {
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 503) {
+      const message = "AI service is currently busy. Please try again in a moment.";
+      return res.status(503).json({ error: { code: "provider_busy", message }, message });
     }
-
-    res.status(500).json({ error: "Something went wrong" });
+    next(error);
   }
 });
 

@@ -1,4 +1,5 @@
-import { useContext, useState } from "react";
+import { ApiError } from "../api/client";
+import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { ChatWithAI } from "../services/ContentService";
 import ReactMarkdown from "react-markdown";
@@ -14,20 +15,35 @@ const ChatPage = () => {
 
   const { token, theme } = useContext(AuthContext);
 
+  const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
   const handleQuestionSubmit = async () => {
-    if (question.trim() === "") return;
-
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    if (!question.trim() || !token || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const submitted = question.trim();
+    setMessages(prev => [...prev, { role: "user", content: submitted }]);
+    setError("");
     setLoading(true);
-    if (token) {
-      const data = await ChatWithAI(token, question);
-
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: data.answer },
-      ]);
-      setLoading(false);
-      setQuestion("");
+    try {
+      const data = await ChatWithAI(token, submitted, controller.signal);
+      if (!controller.signal.aborted) {
+        setMessages(prev => [...prev, { role: "assistant", content: data.answer }]);
+        setQuestion("");
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setError(error instanceof ApiError && (error.status === 429 || error.code === "rate_limited")
+          ? "Too many requests. Please try again later."
+          : error instanceof ApiError && error.status === 503 ? "The AI service is busy. Please try again shortly."
+          : error instanceof ApiError && error.status === 0 ? "Network error. Check your connection and try again."
+          : "Unable to get an answer. Please try again.");
+      }
+    } finally {
+      if (pending.current === controller) pending.current = null;
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -65,7 +81,7 @@ const ChatPage = () => {
             key={index}
             className={`${msg.role === "user" ? "justify-end" : "justify-start"} flex`}
           >
-            <h1
+            <div
               className={`${msg.role === "user" ? "bg-orange-500 text-white p-3 rounded-bl-md" : "bg-orange-300 p-3 text-black rounded-br-md"} max-w-[80%] text-sm rounded-tr-md rounded-tl-md whitespace-pre-wrap wrap-break-word`}
             >
               <ReactMarkdown
@@ -78,7 +94,7 @@ const ChatPage = () => {
               >
                 {msg.content}
               </ReactMarkdown>
-            </h1>
+            </div>
           </div>
         ))}
         {loading && (
@@ -89,17 +105,20 @@ const ChatPage = () => {
           </div>
         )}
       </div>
+      {error && <p role="alert">{error}</p>}
       <div className="flex gap-2">
         <input
           type="text"
           placeholder="Enter your question..."
           className={`outline-none border-orange-500 border-2 px-3 py-2 rounded-md flex-1 text-sm ${theme === "dark" ? "bg-gray-900 text-white" : "bg-white text-black"}`}
+          disabled={loading || !token}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyPress={(e) => e.key === "Enter" && handleQuestionSubmit()}
         />
         <button
           className="bg-orange-500 px-4 py-2 cursor-pointer rounded-md text-white font-bold hover:bg-orange-600 transition-colors"
+          disabled={loading || !token}
           onClick={handleQuestionSubmit}
         >
           Ask
