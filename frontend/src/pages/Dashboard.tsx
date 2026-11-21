@@ -81,9 +81,14 @@ const Dashboard = () => {
   const { theme, starredOpened, setStarredOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
-  const { data: userContent = [] } = useFetchUserContent(token);
-  const { data: starredContent = [] } = useFetchStarredContent(token);
+  const contentQuery = useFetchUserContent(token);
+  const userContent = contentQuery.data ?? [];
+  const starQuery = useFetchStarredContent(token);
+  const starredContent = starQuery.data ?? [];
   const shareBrainMutation = useSetSharedBoard();
+  const collectionPending = contentQuery.isPending || (starredOpened && starQuery.isPending);
+  const collectionError = contentQuery.isError || (starredOpened && starQuery.isError);
+  const retryContent = () => { void contentQuery.refetch(); if (starredOpened) void starQuery.refetch(); };
 
   const username = usernameEdit && usernameEdit.source === UserDetails
     ? usernameEdit.username : UserDetails?.user?.username ?? "";
@@ -359,7 +364,11 @@ const Dashboard = () => {
                 whileInView="show"
                 viewport={{ once: true, amount: 0.2 }}
               >
-                {searchUserContent && searchUserContent.length > 0 ? (
+                {collectionError ? (
+                  <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
+                ) : collectionPending ? (
+                  <p role="status">Loading your collection...</p>
+                ) : searchUserContent && searchUserContent.length > 0 ? (
                   searchUserContent.map((content: UserContent) => (
                     <motion.div
                       variants={item}
@@ -470,7 +479,7 @@ const Dashboard = () => {
                   ))
                 ) : (
                   <p className="font-advercase text-xl">
-                    {folders !== "all"
+                    {search.trim() ? "No search results. Try another search." : folders !== "all"
                       ? `No ${folders} posts yet`
                       : "No links yet. Start building your archive"}
                   </p>

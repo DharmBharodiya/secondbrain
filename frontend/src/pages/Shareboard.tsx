@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { ApiError } from "../api/client";
+import { useContext, useState } from "react";
 import { useParams } from "react-router";
 import SpotifyBanner from "../components/Dashboard/Spotify";
 import YouTubeBanner from "../components/Dashboard/YoutubeBanner";
@@ -37,14 +38,12 @@ const ShareBoard = () => {
   const { theme } = useContext(AuthContext);
   const [commentsOpen, setCommentsOpen] = useState(false);
 
-  const { data: result, refetch } = useShareBoard(shareId);
+  const { data: result, isPending, isError, error, refetch } = useShareBoard(shareId);
 
   const userContent = result?.content as UserContent[] | undefined;
   const userData = result?.shareQuote as userType | undefined;
 
-  useEffect(() => {
-    refetch();
-  }, [shareId, refetch]);
+
 
   const getYouTubeId = (url: string): string | null => {
     // Regex covers:
@@ -123,7 +122,13 @@ const ShareBoard = () => {
         )}
 
         <div className="w-full flex justify-center items-center px-4 md:px-6 pb-8 md:pb-12">
-          {userContent && userContent.length > 0 ? (
+          {isError ? (
+            <div role="alert">
+              <p>{error instanceof ApiError && error.status === 403 ? "This board is private."
+                : error instanceof ApiError && error.status === 404 ? "Board not found." : "Unable to load this board."}</p>
+              <button onClick={() => { void refetch(); }}>Retry</button>
+            </div>
+          ) : isPending ? <p role="status">Loading board...</p> : userContent && userContent.length > 0 ? (
             <motion.div
               className="w-full max-w-6xl columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-4"
               variants={container}
