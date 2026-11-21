@@ -11,6 +11,7 @@ import {
   GetSharedContent,
   GetStarredContent,
   SetSharedBrainService,
+  GetSharingState,
   StarContent,
   UpdateContentService,
   UpdateUsername,
@@ -160,7 +161,13 @@ interface ShareContentProps {
 }
 
 export const useSetSharedBoard = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: ShareContentProps) => SetSharedBrainService(params),
+    onSuccess: (data, params) => { queryClient.setQueryData(["boardSharing", params.token], data); },
   });
 };
+
+export const useBoardSharing = (token: string) => useQuery({
+  queryKey: ["boardSharing", token], queryFn: () => GetSharingState(token), enabled: !!token,
+});

@@ -10,4 +10,5 @@ export interface UserSummary { _id: string; username: string; sharedQuote?: stri
 export interface UserResult { user: UserSummary | null }
 export interface PublicBoard { content: ContentItem<string[]>[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote"> }
 export interface CommentItem { _id: string; comment: string; userId: string; shareId: string; createdAt: string }
-export interface SharingResponse extends MessageResult { at?: string; userId?: string; _id?: string }
+export interface BoardState { enabled: boolean; path: string | null }
+export type SharingResponse = BoardState & MessageResult;

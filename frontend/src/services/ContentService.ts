@@ -1,5 +1,5 @@
 import { request } from "../api/client";
-import type { ContentItem, PublicBoard, CommentItem, MessageResult, SharingResponse } from "../api/types";
+import type { ContentItem, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 interface UpdateContentProps { title?: string; link?: string; type?: string; notes?: string; tags?: string[] }
 export async function FetchContentService(token: string) {
   return (await request<{ contents: ContentItem[] }>("/content", { token })).contents;
@@ -51,3 +51,5 @@ export function UpdatePassword(token: string, oldPassword: string, newPassword: 
 export function UpdateSharedQuote(token: string, sharedQuote: string) {
   return request<MessageResult>("/user/quote", { token, method: "PUT", body: JSON.stringify({ sharedQuote }) });
 }
+
+export function GetSharingState(token: string) { return request<BoardState>("/brain/share", { token }); }

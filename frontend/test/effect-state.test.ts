@@ -16,6 +16,7 @@ vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUserContent: () => ({ data: [] }),
   useFetchStarredContent: () => ({ data: [] }),
   useSetSharedBoard: () => ({}),
+  useBoardSharing: () => ({ data: { enabled: false, path: null } }),
   useShareBoard: () => state.board,
 }));
 vi.mock("../src/components/Navbar", () => ({ default: () => null }));

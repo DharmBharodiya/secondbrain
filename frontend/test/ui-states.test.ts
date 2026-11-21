@@ -14,6 +14,7 @@ vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUser: () => ({ data: { user: { username: "Owner" } } }),
   useFetchUserContent: () => state.library, useFetchStarredContent: () => state.library,
   useSetSharedBoard: () => ({}), useShareBoard: () => state.board,
+  useBoardSharing: () => ({ data: { enabled: true, path: "/brain/test" }, isPending: false, isError: false }),
 }));
 vi.mock("../src/components/Navbar", () => ({ default: () => null }));
 vi.mock("../src/components/Navbar2", () => ({ default: () => null }));
@@ -33,6 +34,11 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 async function render(component: typeof Dashboard) {
   await act(async () => root.render(h(QueryClientProvider, { client: new QueryClient() }, h(MemoryRouter, null, h(component)))));
 }
+it("uses the current origin and the real sharing state on mount", async () => {
+  await render(Dashboard);
+  const link = [...container.querySelectorAll("a")].find(link => link.textContent === "Access Sharable Link");
+  expect(link?.href).toBe(window.location.origin + "/brain/test");
+});
 it.each([Dashboard, ShareBoard])("shows loading instead of empty content", async (component) => {
   state.library.isPending = state.board.isPending = true;
   await render(component);

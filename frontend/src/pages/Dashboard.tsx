@@ -6,6 +6,7 @@ import {
   useFetchUser,
   useFetchUserContent,
   useSetSharedBoard,
+  useBoardSharing,
 } from "../hooks/useContentQueries";
 import YouTubeBanner from "../components/Dashboard/YoutubeBanner";
 import SpotifyBanner from "../components/Dashboard/Spotify";
@@ -66,9 +67,7 @@ const Dashboard = () => {
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const [contentCardOpen, setContentCardOpen] = useState(false);
   const [selectedContent, setSelectedContent] = useState<UserContent>();
-  const [shareValue, setShareValue] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
-  const [userSharedQuote, setUserSharedQuote] = useState("");
   const [settings, setSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const { folders } = useContext(FolderContent);
@@ -82,10 +81,12 @@ const Dashboard = () => {
 
   const { data: UserDetails } = useFetchUser(token);
   const contentQuery = useFetchUserContent(token);
-  const userContent = contentQuery.data ?? [];
+  const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
   const starQuery = useFetchStarredContent(token);
-  const starredContent = starQuery.data ?? [];
+  const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
   const shareBrainMutation = useSetSharedBoard();
+  const sharingQuery = useBoardSharing(token);
+  const sharing = sharingQuery.data;
   const collectionPending = contentQuery.isPending || (starredOpened && starQuery.isPending);
   const collectionError = contentQuery.isError || (starredOpened && starQuery.isError);
   const retryContent = () => { void contentQuery.refetch(); if (starredOpened) void starQuery.refetch(); };
@@ -153,35 +154,12 @@ const Dashboard = () => {
   };
 
   const handleShare = async () => {
+    if (!sharing || shareBrainMutation.isPending) return;
     try {
-      const newShareValue = !shareValue;
-      setShareValue(newShareValue);
-      console.log("Share button clicked, newShareValue:", newShareValue);
-
-      const res = await shareBrainMutation.mutateAsync({
-        token,
-        shareValue: newShareValue,
-      });
-
-      console.log("Share response full:", res);
-      console.log("Share response fields:", Object.keys(res));
-      console.log("Share response.userId:", res.userId);
-      console.log("Share response.message:", res.message);
-
-      if (res.userId) {
-        setUserSharedQuote(res.userId);
-        console.log("1. usersharedquote: ", userSharedQuote);
-      } else if (res._id) {
-        setUserSharedQuote(res._id);
-        console.log("2. usersharedquote: ", userSharedQuote);
-      } else {
-        console.warn("No userId or _id found in response");
-      }
-      setShareMessage(res.message);
+      const result = await shareBrainMutation.mutateAsync({ token, shareValue: !sharing.enabled });
+      setShareMessage(result.message);
     } catch (error) {
-      console.error("Share error:", error);
-      setShareMessage("Error updating share settings");
-      setShareValue((prev) => !prev); // revert state on error
+      setShareMessage(error instanceof Error ? error.message : "Error updating share settings");
     }
   };
 
@@ -292,24 +270,21 @@ const Dashboard = () => {
                 <button
                   className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl"
                   onClick={handleShare}
+                  aria-label="Toggle board sharing"
+                  disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}
                 >
                   <Share2 />
                 </button>
               </div>
 
               <div className="mb-3 h-6">
-                {shareMessage && shareValue ? (
-                  <a
-                    href={`http://localhost:5173${shareMessage}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-orange-600 hover:text-orange-700 underline"
-                  >
-                    Access Sharable Link
-                  </a>
-                ) : shareMessage && !shareValue ? (
-                  <p className="text-green-600">Sharing restricted.</p>
-                ) : null}
+                {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
+                  : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
+                  : sharing?.enabled && sharing.path ? (
+                    <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer"
+                      className="text-orange-600 hover:text-orange-700 underline">Access Sharable Link</a>
+                  ) : null}
+                {shareMessage && <p role="status">{shareMessage}</p>}
               </div>
 
               {contentFormOpen && (

@@ -488,68 +488,22 @@ const shareSchema = z.boolean();
 //   }
 // });
 
-router.post(
-  "/brain/share",
-  AuthMiddleware,
-  async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
-    const share = req.body.share;
+router.get("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
+  const board = await LinkModel.findOne({ userId: new mongoose.Types.ObjectId(req.id) }).lean();
+  res.json({ enabled: board?.share === true, path: board ? "/brain/" + board.hash : null });
+});
 
-    if (share) {
-      const isAlreadyExisting = await LinkModel.findOne({
-        userId: new mongoose.Types.ObjectId(userId),
-      });
-
-      if (isAlreadyExisting) {
-        // Update share status to true if it was previously false
-        await LinkModel.updateOne(
-          {
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          {
-            $set: {
-              share: true,
-            },
-          },
-        );
-        return res.json({ message: "/brain/" + isAlreadyExisting?.hash });
-      } else {
-        const hash = generateHash(10);
-        const newLink = await LinkModel.create({
-          userId: new mongoose.Types.ObjectId(userId),
-          hash: hash,
-          share: true,
-        });
-
-        return res.json({
-          message: "Sharing now.",
-          at: "/brain/" + newLink.hash,
-        });
-      }
-    } else {
-      const isAlreadyExisting = await LinkModel.findOne({
-        userId: new mongoose.Types.ObjectId(userId),
-      });
-
-      if (isAlreadyExisting) {
-        const updateStatus = await LinkModel.updateOne(
-          {
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          {
-            $set: {
-              share: false,
-            },
-          },
-        );
-
-        return res.json({ message: "sharing restricted" });
-      } else {
-        return res.status(404).json({ message: "Not authorized" });
-      }
-    }
-  },
-);
+router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
+  const share = z.boolean().parse(req.body?.share);
+  const userId = new mongoose.Types.ObjectId(req.id);
+  const board = share
+    ? await LinkModel.findOneAndUpdate({ userId }, {
+        $set: { share: true }, $setOnInsert: { hash: generateHash(10), userId },
+      }, { upsert: true, returnDocument: "after" })
+    : await LinkModel.findOneAndUpdate({ userId }, { $set: { share: false } }, { returnDocument: "after" });
+  if (!board) return res.status(404).json({ error: { code: "not_found", message: "Board not found." }, message: "Board not found." });
+  res.json({ enabled: share, path: "/brain/" + board.hash, message: share ? "Sharing enabled." : "Sharing restricted." });
+});
 
 router.get("/brain/:shareId", async (req, res) => {
   try {
