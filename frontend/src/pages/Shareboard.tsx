@@ -1,6 +1,6 @@
 import { ApiError } from "../api/client";
 import { useContext, useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useNavigate } from "react-router";
 import SpotifyBanner from "../components/Dashboard/Spotify";
 import YouTubeBanner from "../components/Dashboard/YoutubeBanner";
 import Article from "../components/Dashboard/Article";
@@ -18,6 +18,7 @@ import CommentsPage from "./CommentsPage";
 import type { ContentItem } from "../api/types";
 
 const ShareBoard = () => {
+  const navigate = useNavigate();
   const { shareId } = useParams();
   const { theme } = useContext(AuthContext);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -72,6 +73,7 @@ const ShareBoard = () => {
           <Button
             variant="orange"
             text="Create your own archive like this"
+            clickEvent={() => navigate("/signup")}
             extraStyles="shadow-orange-500 shadow-xl transition-all duration-75 mt-3"
           />
         </div>

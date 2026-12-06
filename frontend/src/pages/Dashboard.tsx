@@ -191,7 +191,7 @@ const Dashboard = () => {
         </div>
 
         {chatOpen && (
-          <div className="fixed bottom-24 right-6 w-96 h-96 bg-white rounded-lg shadow-2xl z-40 flex flex-col overflow-hidden md:bottom-24 md:right-6">
+          <div className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-40 flex flex-col overflow-hidden">
             <div className="bg-orange-500 text-white p-4 flex justify-between items-center">
               <h2 className="font-semibold">Archive Bot</h2>
               <button

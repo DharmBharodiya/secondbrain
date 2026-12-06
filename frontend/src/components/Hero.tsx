@@ -1,5 +1,5 @@
 import Button from "./Button";
-import { NavLink } from "react-router";
+import { NavLink, useNavigate } from "react-router";
 // import bgImage from "../assets/images/bg-trans-3.png";
 // import bgImage2 from "../assets/images/bg-trans-3.png";
 import whiteLogo from "../assets/images/white-logo.PNG";
@@ -20,6 +20,7 @@ import FloatingElement from "./FloatingElement";
 import { motion } from "framer-motion";
 
 const Hero = () => {
+  const navigate = useNavigate();
   const { theme } = useContext(AuthContext);
   // let image = bgImage;
   let image = bgImage3;
@@ -107,6 +108,7 @@ const Hero = () => {
         </NavLink>
         <Button
           text="learn more →"
+          clickEvent={() => navigate("/info/How%20it%20works")}
           variant={theme == "dark" ? "dark" : "normal"}
           extraStyles="text-black"
         />
