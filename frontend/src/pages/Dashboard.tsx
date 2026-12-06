@@ -1,3 +1,4 @@
+import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,8 +10,6 @@ import {
   useSetSharedBoard,
   useBoardSharing,
 } from "../hooks/useContentQueries";
-import YouTubeBanner from "../components/Dashboard/YoutubeBanner";
-import SpotifyBanner from "../components/Dashboard/Spotify";
 
 import {
   SearchIcon,
@@ -19,14 +18,9 @@ import {
   Share2,
   Pizza,
 } from "lucide-react";
-import Article from "../components/Dashboard/Article";
-import TwitterEmbed from "../components/Dashboard/TwitterEmbed";
-import InstagramImage from "../components/Dashboard/InstagramImage";
 import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import { motion } from "framer-motion";
-import PinterestImage from "../components/Dashboard/PinterstEmbed";
-import ImageDisplay from "../components/Dashboard/ImageDisplay";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
 import Settings from "../components/Settings";
@@ -139,19 +133,6 @@ const Dashboard = () => {
     }
   };
 
-  const getYouTubeId = (url: string): string | null => {
-    // Regex covers:
-    // - youtube.com/watch?v=ID
-    // - youtu.be/ID
-    // - youtube.com/embed/ID
-    // - youtube.com/v/ID
-    const regExp =
-      /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-
-    // Return the ID if it's the standard 11 characters, otherwise null
-    return match && match[2].length === 11 ? match[2] : null;
-  };
 
   const container = {
     hidden: {},
@@ -332,45 +313,8 @@ const Dashboard = () => {
                     >
                       <div>
                         <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 flex justify-center border-slate-100 hover:border-gray-300 cursor-pointer outline-0">
-                          {/* for spotify */}
-                          {content.type === "spotify" && content.link && (
-                            <SpotifyBanner link={content.link} height="152" />
-                          )}
-                          {content.type === "youtube" && content.link
-                            ? (() => {
-                                const videoId = getYouTubeId(content.link);
-
-                                if (!videoId)
-                                  return <span>Invalid YouTube Link</span>;
-
-                                return <YouTubeBanner videoId={videoId} />;
-                              })()
-                            : null}
-                          {content.type === "image" && content.imageUrl ? (
-                            <ImageDisplay url={content.imageUrl} />
-                          ) : null}
-                          {content.type === "quote" ? (
-                            <div className="flex justify-center items-center">
-                              <Article content={content} />
-                            </div>
-                          ) : null}
-
-                          {/* Inside searchUserContent.map in Dashboard.tsx */}
-                          {content.type === "twitter" && content.link && (
-                            <div className="w-full flex justify-center items-start min-h-50 overflow-visible">
-                              <TwitterEmbed url={content.link} />
-                            </div>
-                          )}
-
-                          {content.type === "pinterest" && content.link && (
-                            <div className="w-full mb-2">
-                              <PinterestImage url={content.link} />
-                            </div>
-                          )}
-                          {content.type === "instagram" && content.link && (
-                            <InstagramImage url={content.link} />
-                          )}
-                        </div>
+                          <ContentPreview item={content} size="grid" />
+      </div>
                         <div className="flex justify-between items-center px-3 mt-1 mb-1">
                           <h1
                             className={`${theme === "dark" ? "text-slate-300" : "text-slate-600 text-xs"} text-xs`}

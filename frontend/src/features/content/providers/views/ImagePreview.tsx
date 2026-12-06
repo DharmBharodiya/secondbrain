@@ -1,12 +1,10 @@
-type ImageProps = {
-  url: string;
-};
+import type { PreviewProps } from "../../types";
 
-const ImageDisplay = ({ url }: ImageProps) => {
+const ImageDisplay = ({ item }: PreviewProps) => {
   return (
     <div className="w-fit h-fit rounded-lg flex justify-center items-center bg-gray-500 overflow-hidden">
       <img
-        src={url}
+        src={item.imageUrl} alt={item.title}
         className="rounded-lg max-h-96 max-w-96 w-full h-full object-cover"
       />
     </div>

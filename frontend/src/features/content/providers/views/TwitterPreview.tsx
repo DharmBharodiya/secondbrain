@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PreviewProps } from "../../types";
+import { parse } from "../twitter";
+import { useWidget } from "../../useWidget";
+import FallbackCard from "../../FallbackCard";
 
-interface TwitterEmbedProps {
-  url: string;
-}
-
-const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
+const TwitterEmbed = ({ item }: PreviewProps) => {
+  const url = parse(item.link)!;
   const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const scaleTimer = useRef<number | undefined>(undefined);
 
   // Function to handle scaling based on container width
   const updateScale = () => {
@@ -24,28 +26,18 @@ const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
     }
   };
 
+  const renderTweet = useCallback(() => {
+    if (!window.twttr?.widgets) throw new Error("X widget unavailable");
+    window.twttr.widgets.load(containerRef.current);
+    scaleTimer.current = window.setTimeout(updateScale, 500);
+  }, []);
+  const failed = useWidget("https://platform.twitter.com/widgets.js", containerRef, renderTweet);
   useEffect(() => {
-    const renderTweet = () => {
-      if (window.twttr?.widgets) {
-        window.twttr.widgets.load(containerRef.current);
-        // Wait a moment for the iframe to inject, then calculate scale
-        setTimeout(updateScale, 500);
-      }
-    };
-
-    if (!window.twttr) {
-      const script = document.createElement("script");
-      script.src = "https://platform.twitter.com/widgets.js";
-      script.async = true;
-      script.onload = renderTweet;
-      document.body.appendChild(script);
-    } else {
-      renderTweet();
-    }
-
     window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
-  }, [url]);
+    return () => { window.removeEventListener("resize", updateScale); window.clearTimeout(scaleTimer.current); };
+  }, []);
+
+  if (failed) return <FallbackCard item={item} />;
 
   return (
     <div
@@ -73,7 +65,7 @@ const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
           data-theme="light"
           data-dnt="true"
         >
-          <a href={url.replace("x.com", "twitter.com")}></a>
+          <a href={url}>View {item.title} on X</a>
         </blockquote>
       </div>
     </div>

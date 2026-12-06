@@ -1,9 +1,10 @@
-import quoteTop from "../../assets/images/quotes.png";
-import quoteBottom from "../../assets/images/quotes-2.png";
+import type { PreviewProps } from "../../types";
+import quoteTop from "../../../../assets/images/quotes.png";
+import quoteBottom from "../../../../assets/images/quotes-2.png";
 import { useContext } from "react";
-import { AuthContext } from "../../Context/AuthContext";
+import { AuthContext } from "../../../../Context/AuthContext";
 
-const Article = ({ content }: { content: { title: string } }) => {
+const Article = ({ item: content }: PreviewProps) => {
   const { theme } = useContext(AuthContext);
 
   return (

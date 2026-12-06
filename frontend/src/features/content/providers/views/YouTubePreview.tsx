@@ -1,6 +1,9 @@
+import type { PreviewProps } from "../../types";
+import { parse } from "../youtube";
 import { useState } from "react";
 
-const YouTubeBanner = ({ videoId }: { videoId: string }) => {
+const YouTubeBanner = ({ item }: PreviewProps) => {
+  const videoId = parse(item.link)!;
   const [isPlaying, setIsPlaying] = useState(false);
 
   // High-res thumbnail URL
@@ -19,23 +22,23 @@ const YouTubeBanner = ({ videoId }: { videoId: string }) => {
     >
       {!isPlaying ? (
         /* 1. THE FAKE BANNER (Just the image) */
-        <div
+        <button type="button" aria-label={`Play ${item.title}`}
           onClick={() => setIsPlaying(true)}
           style={{ cursor: "pointer", width: "100%", height: "100%" }}
         >
           <img
             src={thumbnailUrl}
-            alt="Play Video"
+            alt={item.title}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
           {/* Optional: Add a custom play icon here if you want one that matches YOUR design */}
-        </div>
+        </button>
       ) : (
         /* 2. THE ACTUAL PLAYER (Swaps in on click) */
         <iframe
           style={{ width: "100%", height: "100%", border: "none" }}
           src={`https://www.youtube.com/embed/${videoId}?autoplay=1&modestbranding=1&rel=0`}
-          title="YouTube video player"
+          title={item.title}
           allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen
         ></iframe>

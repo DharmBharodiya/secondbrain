@@ -1,13 +1,12 @@
-interface PinterestEmbedProps {
-  url: string; // The full Pinterest URL or just the ID
-}
+import type { PreviewProps } from "../../types";
+import { parse } from "../pinterest";
 
-const PinterestEmbed = ({ url }: PinterestEmbedProps) => {
+const PinterestEmbed = ({ item }: PreviewProps) => {
   // Extract the ID from the URL if a full URL is passed
 
   // Example URL: https://www.pinterest.com/pin/2111131073102591/
 
-  const pinId = url.split("/pin/")[1]?.replace("/", "") || url;
+  const pinId = parse(item.link);
 
   return (
     <div className="w-full flex justify-center">
@@ -28,7 +27,7 @@ const PinterestEmbed = ({ url }: PinterestEmbedProps) => {
           className="absolute top-0 left-0 w-full h-full"
           frameBorder="0"
           scrolling="no"
-          title="Pinterest Pin"
+          title={item.title}
         />
       </div>
     </div>

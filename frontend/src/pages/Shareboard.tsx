@@ -1,15 +1,10 @@
+import ContentPreview from "../features/content/ContentPreview";
 import { ApiError } from "../api/client";
 import { useContext, useState } from "react";
 import { useParams, useNavigate } from "react-router";
-import SpotifyBanner from "../components/Dashboard/Spotify";
-import YouTubeBanner from "../components/Dashboard/YoutubeBanner";
-import Article from "../components/Dashboard/Article";
-import TwitterEmbed from "../components/Dashboard/TwitterEmbed";
-import InstagramImage from "../components/Dashboard/InstagramImage";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
 import Button from "../components/Button";
 import { motion } from "framer-motion";
-import ImageDisplay from "../components/Dashboard/ImageDisplay";
 import Navbar from "../components/Navbar";
 import { useShareBoard } from "../hooks/useContentQueries";
 import { AuthContext } from "@/Context/AuthContext";
@@ -30,19 +25,6 @@ const ShareBoard = () => {
 
 
 
-  const getYouTubeId = (url: string): string | null => {
-    // Regex covers:
-    // - youtube.com/watch?v=ID
-    // - youtu.be/ID
-    // - youtube.com/embed/ID
-    // - youtube.com/v/ID
-    const regExp =
-      /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-
-    // Return the ID if it's the standard 11 characters, otherwise null
-    return match && match[2].length === 11 ? match[2] : null;
-  };
 
   const container = {
     hidden: { opacity: 0 },
@@ -129,37 +111,8 @@ const ShareBoard = () => {
                 >
                   <div>
                     <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 cursor-pointer outline-0 flex justify-center w-full">
-                      {/* for spotify */}
-                      {content.type === "spotify" && content.link && (
-                        <SpotifyBanner link={content.link} height="152" />
-                      )}
-                      {content.type === "youtube" && content.link
-                        ? (() => {
-                            const videoId = getYouTubeId(content.link);
-
-                            if (!videoId)
-                              return <span>Invalid YouTube Link</span>;
-
-                            return <YouTubeBanner videoId={videoId} />;
-                          })()
-                        : null}
-                      {content.type === "image" && content.imageUrl ? (
-                        <ImageDisplay url={content.imageUrl} />
-                      ) : null}
-                      {content.type === "quote" ? (
-                        <div className="flex justify-center items-center w-full">
-                          <Article content={content} />
-                        </div>
-                      ) : null}
-
-                      {content.type === "twitter" && content.link && (
-                        <TwitterEmbed url={content.link} />
-                      )}
-
-                      {content.type === "instagram" && content.link && (
-                        <InstagramImage url={content.link} />
-                      )}
-                    </div>
+                      <ContentPreview item={content} size="board" />
+      </div>
                     <div className="flex justify-between px-2 md:px-3 items-center mt-1 gap-2">
                       <h1
                         className={`text-xs truncate ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}

@@ -1,14 +1,9 @@
+import ContentPreview from "../../features/content/ContentPreview";
 import { useContext, useState } from "react";
-import Article from "./Article";
-import InstagramImage from "./InstagramImage";
-import SpotifyBanner from "./Spotify";
-import TwitterEmbed from "./TwitterEmbed";
-import YouTubeBanner from "./YoutubeBanner";
 import { Trash, Edit2Icon } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
-import ImageDisplay from "./ImageDisplay";
 import { useDeleteContent, useToggleVisibility } from "../../hooks/useContentQueries";
 
 import type { ContentItem, Tag } from "../../api/types";
@@ -27,19 +22,6 @@ const ContentCard = ({
   const navigate = useNavigate();
 
 
-  const getYouTubeId = (url: string): string | null => {
-    // Regex covers:
-    // - youtube.com/watch?v=ID
-    // - youtu.be/ID
-    // - youtube.com/embed/ID
-    // - youtube.com/v/ID
-    const regExp =
-      /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-
-    // Return the ID if it's the standard 11 characters, otherwise null
-    return match && match[2].length === 11 ? match[2] : null;
-  };
 
   const deleteContentMutation = useDeleteContent();
 
@@ -95,38 +77,7 @@ const ContentCard = ({
         </div>
       )}
       <div className="px-1 py-1 rounded-2xl z-15 bg-slate-100 border-2 border-slate-100 hover:border-gray-300 cursor-pointer outline-0 flex justify-center items-center max-h-100">
-        {/* for spotify */}
-        {content.type === "spotify" && content.link && (
-          <SpotifyBanner link={content.link} height="352" />
-        )}
-        {content.type === "youtube" && content.link
-          ? (() => {
-              const videoId = getYouTubeId(content.link);
-
-              if (!videoId) return <span>Invalid YouTube Link</span>;
-
-              return <YouTubeBanner videoId={videoId} />;
-            })()
-          : null}
-        {content.type === "quote" ? (
-          <div className="flex justify-center items-center">
-            <Article content={content} />
-          </div>
-        ) : null}
-
-        {content.type === "image" && content.imageUrl && (
-          <ImageDisplay url={content.imageUrl} />
-        )}
-
-        {content.type === "twitter" && content.link && (
-          <TwitterEmbed url={content.link} />
-        )}
-
-        {content.type === "instagram" && content.link && (
-          <div className="w-full h-full flex items-center justify-center overflow-hidden">
-            <InstagramImage url={content.link} />
-          </div>
-        )}
+        <ContentPreview item={content} size="detail" />
       </div>
       <div className="ml-6 flex flex-col justify-around relative">
         <div className="mb-6 w-[90%]">

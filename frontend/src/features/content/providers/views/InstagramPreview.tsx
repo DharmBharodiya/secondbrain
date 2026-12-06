@@ -1,26 +1,22 @@
-import { useEffect } from "react";
+import { useCallback, useRef } from "react";
+import type { PreviewProps } from "../../types";
+import { parse } from "../instagram";
+import { useWidget } from "../../useWidget";
+import FallbackCard from "../../FallbackCard";
 
-interface InstagramImageOnlyProps {
-  url: string;
-}
-
-const InstagramImage = ({ url }: InstagramImageOnlyProps) => {
-  // const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // Force Instagram to process the embed when the component mounts
-    if (window.instgrm) {
-      window.instgrm.Embeds.process();
-    } else {
-      const script = document.createElement("script");
-      script.src = "//www.instagram.com/embed.js";
-      script.async = true;
-      document.body.appendChild(script);
-    }
-  }, [url]);
+const InstagramImage = ({ item }: PreviewProps) => {
+  const url = parse(item.link)!;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const renderWidget = useCallback(() => {
+    if (!window.instgrm) throw new Error("Instagram widget unavailable");
+    window.instgrm.Embeds.process();
+  }, []);
+  const failed = useWidget("https://www.instagram.com/embed.js", containerRef, renderWidget);
+  if (failed) return <FallbackCard item={item} />;
 
   return (
     <div
+      ref={containerRef}
       style={{
         width: "100%",
         height: "100%",
