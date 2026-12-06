@@ -81,7 +81,7 @@ const ContentSchema = new Schema({
     type: String,
     enum: ["public", "private"],
   },
-});
+}, { timestamps: true });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {

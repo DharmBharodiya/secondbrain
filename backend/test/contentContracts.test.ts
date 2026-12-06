@@ -8,6 +8,16 @@ const dtoSchema = z.object({
   imageUrl: z.string(), sharing: z.enum(["public", "private"]), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
 }).strict();
 
+it("advances updatedAt on edit without replacing existing createdAt", async () => {
+  const { user, token } = await createUser();
+  const original = new Date("2020-01-01T00:00:00Z");
+  const content = await models.ContentModel.create({ title: "Before", userId: user._id, createdAt: original, updatedAt: original });
+  await api.put(`/api/v1/content/${content._id}`).set("Authorization", token).send({ title: "After" }).expect(200);
+  const updated = await models.ContentModel.findById(content._id);
+  expect(updated!.createdAt).toEqual(original);
+  expect(updated!.updatedAt.getTime()).toBeGreaterThan(content.updatedAt.getTime());
+});
+
 it("uses the same populated content DTO for library, stars, board and search", async () => {
   const { user, token } = await createUser();
   const tag = await models.TagModel.create({ title: "Readable tag" });
