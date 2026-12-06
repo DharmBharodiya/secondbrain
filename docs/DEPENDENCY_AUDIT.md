@@ -1,5 +1,16 @@
 # Dependency audit
 
+## Refresh: 2026-12-06
+
+Ran `npm audit`, `npm audit fix` without `--force`, then `npm audit` in both folders.
+
+| Repository | Before | After | Resolution |
+| --- | --- | --- | --- |
+| Backend | 0 | 0 | No dependency changes |
+| Frontend | 1 critical, 1 low | 0 | Compatible transitive updates: cross-spawn 7.0.6 → 7.1.2; minimatch 11.0.9 → 11.0.10 |
+
+Both findings were development dependencies of ESLint/typescript-eslint. No overrides or major upgrades were needed. Frontend lint, tests and build passed with the patched parent tools. Final task verification also runs the complete CI sequence in both folders.
+
 Recorded 2026-11-20. Node is pinned to `>=22 <23` in both packages and `22` in `.nvmrc`. Both application lockfiles are committed; the frontend lockfile is committed in its nested repository and mirrored in the outer repository. The nested repository is retained.
 
 Ran `npm audit` in backend and frontend, followed only by `npm audit fix` (no `--force`). No direct dependency crossed a major version.
