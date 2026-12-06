@@ -71,6 +71,7 @@ const LoginPage = () => {
   // };
 
   const handleLogin = () => {
+    if (loginMutation.isPending) return;
     if (!username.trim()) {
       setError("Username is required");
       return;
@@ -141,7 +142,7 @@ const LoginPage = () => {
               Step back into your space
             </p>
           </div>
-          <div className="flex flex-col mt-3">
+          <form className="flex flex-col mt-3" onSubmit={event => { event.preventDefault(); void handleLogin(); }}>
             <InputBox
               type="text"
               placeholder="Enter your username"
@@ -158,7 +159,7 @@ const LoginPage = () => {
             />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer transition-opacity ${loginMutation.isPending ? "opacity-60 cursor-not-allowed" : ""}`}
-              onClick={handleLogin}
+              type="submit"
               disabled={loginMutation.isPending}
             >
               {loginMutation.isPending ? "Logging in..." : "Log In"}
@@ -182,7 +183,7 @@ const LoginPage = () => {
                 register yourself
               </NavLink>
             </p>
-          </div>
+          </form>
         </div>
         <div className="block md:hidden mt-4 md:mt-0 rounded-lg md:mb-0 mb-5">
           <img className="w-80 h-80 rounded-lg" src={orange1} alt="image" />

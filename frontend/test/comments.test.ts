@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { AuthContext } from "../src/Context/AuthContext";
 import CommentsPage from "../src/pages/CommentsPage";
 import { fetchComments } from "../src/services/ContentService";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("../src/Context/AuthContext", async () => {
   const { createContext } = await import("react");
@@ -40,11 +41,11 @@ afterEach(async () => {
 
 async function renderComments(token: string | null) {
   await act(async () => {
-    root.render(createElement(
+    root.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(
       AuthContext.Provider,
       { value: { token, theme: "light" } as ContextType<typeof AuthContext> },
       createElement(CommentsPage, { shareId: "enabled" }),
-    ));
+    )));
   });
 }
 

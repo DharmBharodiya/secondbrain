@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
@@ -11,7 +12,8 @@ const ChatPage = () => {
     { role: "assistant" | "user"; content: string }[]
   >([]);
 
-  const [loading, setLoading] = useState(false);
+  const chatMutation = useMutation({ mutationFn: (values: { token: string; question: string; signal: AbortSignal }) => ChatWithAI(values.token, values.question, values.signal) });
+  const loading = chatMutation.isPending;
 
   const { token, theme } = useContext(AuthContext);
 
@@ -26,9 +28,8 @@ const ChatPage = () => {
     const submitted = question.trim();
     setMessages(prev => [...prev, { role: "user", content: submitted }]);
     setError("");
-    setLoading(true);
     try {
-      const data = await ChatWithAI(token, submitted, controller.signal);
+      const data = await chatMutation.mutateAsync({ token, question: submitted, signal: controller.signal });
       if (!controller.signal.aborted) {
         setMessages(prev => [...prev, { role: "assistant", content: data.answer }]);
         setQuestion("");
@@ -43,7 +44,6 @@ const ChatPage = () => {
       }
     } finally {
       if (pending.current === controller) pending.current = null;
-      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -106,7 +106,7 @@ const ChatPage = () => {
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="flex gap-2">
+      <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void handleQuestionSubmit(); }}>
         <input
           type="text"
           placeholder="Enter your question..."
@@ -114,16 +114,15 @@ const ChatPage = () => {
           disabled={loading || !token}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          onKeyPress={(e) => e.key === "Enter" && handleQuestionSubmit()}
         />
         <button
           className="bg-orange-500 px-4 py-2 cursor-pointer rounded-md text-white font-bold hover:bg-orange-600 transition-colors"
           disabled={loading || !token}
-          onClick={handleQuestionSubmit}
+          type="submit"
         >
           Ask
         </button>
-      </div>
+      </form>
     </div>
   );
 };

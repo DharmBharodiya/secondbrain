@@ -16,14 +16,17 @@ const SignupPage = () => {
   const { theme } = useContext(AuthContext);
 
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"success" | "error">("error");
 
   const signupMutation = useSignup();
 
   const handleSignup = async () => {
+    if (signupMutation.isPending) return;
     signupMutation.mutate(
       { username, password, sharedQuote },
       {
         onSuccess: (result) => {
+          setStatus("success");
           setMessage(
             result.message || "Signup successful! Redirecting to login...",
           );
@@ -33,6 +36,7 @@ const SignupPage = () => {
           }, 1000);
         },
         onError: (err) => {
+          setStatus("error");
           const errorMessage =
             err instanceof Error
               ? err.message
@@ -56,7 +60,7 @@ const SignupPage = () => {
             <h1 className="font-advercase text-2xl ">Create your archive</h1>
             <p>Start collecting what matters</p>
           </div>
-          <div className="flex flex-col mt-3">
+          <form className="flex flex-col mt-3" onSubmit={event => { event.preventDefault(); void handleSignup(); }}>
             <InputBox
               type="text"
               placeholder="Enter your username"
@@ -80,18 +84,18 @@ const SignupPage = () => {
             />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer`}
-              onClick={handleSignup}
+              type="submit" disabled={signupMutation.isPending}
             >
               Sign Up
             </button>
-            <p className="text-sm text-red-600 text-center">{message}</p>
+            <p className={`text-sm text-center ${status === "error" ? "text-red-600" : "text-green-600"}`}>{message}</p>
             <p className="text-sm text-center mt-2">
               already an user →
               <NavLink to="/login" className="text-orange-600">
                 login
               </NavLink>
             </p>
-          </div>
+          </form>
         </div>
         <div className="block md:hidden mt-4 md:mt-0 rounded-lg md:mb-0 mb-5">
           <img className="w-80 h-80 rounded-lg" src={orange3} alt="image" />

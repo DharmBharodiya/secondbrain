@@ -25,6 +25,7 @@ const EditContent = ({
   const [link, setLink] = useState<string>(editData.link ?? "");
   const [tags, setTags] = useState<string>(tagsJoinedString);
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"success" | "error">("error");
 
   const editContentMutation = useUpdateContent();
 
@@ -37,6 +38,8 @@ const EditContent = ({
   };
 
   const handleSubmit = async () => {
+    if (editContentMutation.isPending) return;
+    setStatus("error");
     // Validate title
     if (!title.trim()) {
       setMessage("Please enter a title");
@@ -68,6 +71,7 @@ const EditContent = ({
           },
         });
 
+        setStatus("success");
         setMessage(result);
 
 
@@ -104,7 +108,7 @@ const EditContent = ({
       <div>
         <h1 className="font-advercase text-xl">add something worth keeping</h1>
       </div>
-      <div className="w-full flex justify-center items-center flex-col mt-5">
+      <form className="w-full flex justify-center items-center flex-col mt-5" onSubmit={event => { event.preventDefault(); void handleSubmit(); }}>
         <input
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
           type="text"
@@ -162,7 +166,7 @@ const EditContent = ({
         </div>
         <button
           className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-orange-600 px-3 py-2 rounded-md text-white mt-3"
-          onClick={handleSubmit}
+          type="submit" disabled={editContentMutation.isPending}
         >
           update your neuron
           <img className="ml-2 w-6 h-6" src={whiteLogo} alt="logo" />
@@ -170,9 +174,7 @@ const EditContent = ({
         {message !== "" && (
           <p
             className={`text-center text-sm mt-3 ${
-              message.includes("Please") ||
-              message.includes("long") ||
-              message.includes("Error")
+              status === "error"
                 ? "text-red-600"
                 : "text-green-600"
             }`}
@@ -184,7 +186,7 @@ const EditContent = ({
         {/* {title.length <= 0 && (
           <p className="text-red-600">Please enter title</p>
         )} */}
-      </div>
+      </form>
     </div>
   );
 };

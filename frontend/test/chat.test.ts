@@ -5,6 +5,7 @@ import { AuthContext } from "../src/Context/AuthContext";
 import ChatPage from "../src/pages/ChatPage";
 import { ChatWithAI } from "../src/services/ContentService";
 import { ApiError } from "../src/api/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("../src/services/ContentService", () => ({ ChatWithAI: vi.fn() }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -13,9 +14,9 @@ let unmounted: boolean;
 beforeEach(async () => {
   vi.clearAllMocks(); unmounted = false;
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-  await act(async () => root.render(h(AuthContext.Provider, {
+  await act(async () => root.render(h(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { retry: false } } }) }, h(AuthContext.Provider, {
     value: { token: "synthetic-token", theme: "light" } as ContextType<typeof AuthContext>,
-  }, h(ChatPage))));
+  }, h(ChatPage)))));
   await act(async () => {
     const input = container.querySelector("input")!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "A question");

@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { fetchComments, postComment } from "../services/ContentService";
@@ -43,7 +44,10 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
     loadComments();
   }, [shareId, token]);
 
+  const commentMutation = useMutation({ mutationFn: (comment: string) => postComment(token!, shareId, comment) });
+
   const handleCommentSubmit = async () => {
+    if (loading || commentMutation.isPending) return;
     if (commentText.trim() === "") return;
 
     if (!token) {
@@ -53,7 +57,7 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
 
     try {
       setLoading(true);
-      await postComment(token, shareId, commentText);
+      await commentMutation.mutateAsync(commentText);
 
       // Add the new comment optimistically
       const newComment: Comment = {
@@ -161,24 +165,23 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
         )}
       </div>
 
-      <div className="flex gap-2">
+      <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void handleCommentSubmit(); }}>
         <input
           type="text"
           placeholder="Add a comment..."
           className={`outline-none border-2 border-orange-500 px-3 py-2 rounded-md flex-1 text-sm ${theme === "dark" ? "bg-gray-900 text-white" : "bg-white text-black"}`}
           value={commentText}
           onChange={(e) => setCommentText(e.target.value)}
-          onKeyPress={(e) => e.key === "Enter" && handleCommentSubmit()}
-          disabled={loading || !token}
+          disabled={loading || commentMutation.isPending || !token}
         />
         <button
           className={`bg-orange-500 px-4 py-2 rounded-md text-white font-bold hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
-          onClick={handleCommentSubmit}
-          disabled={loading || !token}
+          type="submit"
+          disabled={loading || commentMutation.isPending || !token}
         >
-          {loading ? "..." : "Post"}
+          {commentMutation.isPending ? "..." : "Post"}
         </button>
-      </div>
+      </form>
       {!token && (
         <p className="text-xs text-gray-500 text-center mt-2">
           Please log in to comment
