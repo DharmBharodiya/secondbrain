@@ -108,7 +108,7 @@ export const useToggleVisibility = () => {
     onMutate: async ({ token, contentId }) => {
       await Promise.all([client.cancelQueries({ queryKey: ["userContent", token] }), client.cancelQueries({ queryKey: ["starredContent", token] })]);
       const library = client.getQueryData<ContentItem[]>(["userContent", token]);
-      const stars = client.getQueryData<ContentItem<string[]>[]>(["starredContent", token]);
+      const stars = client.getQueryData<ContentItem[]>(["starredContent", token]);
       const item = library?.find(item => item._id === contentId) ?? stars?.find(item => item._id === contentId);
       if (item) patchContent(client, token, contentId, { sharing: item.sharing === "public" ? "private" : "public" });
       return { library, stars };
@@ -133,7 +133,7 @@ export const useDeleteContent = () => {
     mutationFn: (params: DeleteContentProps) => DeleteContentService(params),
     onSuccess: (_result, { token, contentId }) => {
       client.setQueryData<ContentItem[]>(["userContent", token], items => items?.filter(item => item._id !== contentId));
-      client.setQueryData<ContentItem<string[]>[]>(["starredContent", token], items => items?.filter(item => item._id !== contentId));
+      client.setQueryData<ContentItem[]>(["starredContent", token], items => items?.filter(item => item._id !== contentId));
       void invalidateContent(client, token);
     },
   });
@@ -152,12 +152,12 @@ export const useStarContent = () => {
     onMutate: async ({ token, contentId }) => {
       const key = ["starredContent", token];
       await client.cancelQueries({ queryKey: key });
-      const previous = client.getQueryData<ContentItem<string[]>[]>(key);
+      const previous = client.getQueryData<ContentItem[]>(key);
       const current = previous ?? [];
       const existing = current.find(item => item._id === contentId);
       const content = client.getQueryData<ContentItem[]>(["userContent", token])?.find(item => item._id === contentId);
       if (existing) client.setQueryData(key, current.filter(item => item._id !== contentId));
-      else if (content) client.setQueryData(key, [...current, { ...content, tags: content.tags.map(tag => tag._id) }]);
+      else if (content) client.setQueryData(key, [...current, content]);
       return { previous };
     },
     onError: (_error, { token, contentId }, context) => {
@@ -165,7 +165,7 @@ export const useStarContent = () => {
       if (!client.getQueryState(key)) return;
       const previous = context?.previous;
       const original = previous?.find(item => item._id === contentId);
-      client.setQueryData<ContentItem<string[]>[]>(key, current => {
+      client.setQueryData<ContentItem[]>(key, current => {
         const items = (current ?? []).filter(item => item._id !== contentId);
         if (original) items.splice(Math.min(previous!.indexOf(original), items.length), 0, original);
         return items;

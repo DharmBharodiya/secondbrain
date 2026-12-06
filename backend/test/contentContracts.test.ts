@@ -1,5 +1,29 @@
 import { expect, it } from "vitest";
 import { api, createUser, models } from "./helpers.js";
+import { z } from "zod";
+
+const dtoSchema = z.object({
+  _id: z.string(), title: z.string(), type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
+  link: z.string(), notes: z.string(), tags: z.array(z.object({ _id: z.string(), title: z.string() }).strict()),
+  imageUrl: z.string(), sharing: z.enum(["public", "private"]), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
+}).strict();
+
+it("uses the same populated content DTO for library, stars, board and search", async () => {
+  const { user, token } = await createUser();
+  const tag = await models.TagModel.create({ title: "Readable tag" });
+  const content = await models.ContentModel.create({ title: "Contract", userId: user._id, sharing: "public", tags: [tag._id] });
+  await models.StarModel.create({ userId: user._id, contentId: content._id });
+  await models.LinkModel.create({ userId: user._id, hash: "contract", share: true });
+  const library = await api.get("/api/v1/content").set("Authorization", token).expect(200);
+  const stars = await api.get("/api/v1/star").set("Authorization", token).expect(200);
+  const board = await api.get("/api/v1/brain/contract").expect(200);
+  const search = await api.get("/api/v1/content/search/Contract").set("Authorization", token).expect(200);
+  const items = [library.body.contents[0], stars.body.starredPosts[0].contentId, board.body.content[0], search.body.searchResults[0]];
+  for (const item of items) {
+    expect(dtoSchema.parse(item)).toEqual(items[0]);
+    expect(item.tags).toEqual([{ _id: tag._id.toString(), title: "Readable tag" }]);
+  }
+});
 
 it("clears explicit null/empty fields while preserving omitted fields", async () => {
   const { user, token } = await createUser();

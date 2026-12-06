@@ -33,32 +33,7 @@ import ChatPage from "./ChatPage";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
-type Tags = {
-  _id: string;
-  title: string;
-};
-
-type UserContent = {
-  title: string;
-  type:
-    | "youtube"
-    | "twitter"
-    | "spotify"
-    | "default"
-    | "article"
-    | "quote"
-    | "note"
-    | "instagram"
-    | "pinterest"
-    | "image";
-  link: string;
-  notes: string;
-  _id: string;
-  tags: Tags[];
-  imageUrl: string;
-  sharing: "public" | "private";
-  createdAt: string;
-};
+import type { ContentItem } from "../api/types";
 
 const Dashboard = () => {
   const [search, setSearch] = useState("");
@@ -85,7 +60,7 @@ const Dashboard = () => {
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
   const selectedContent = useMemo(() => {
     const item = userContent.find(item => item._id === selectedContentId) ?? starredContent.find(item => item._id === selectedContentId);
-    return item && { ...item, tags: item.tags.map(tag => typeof tag === "string" ? { _id: tag, title: tag } : tag) };
+    return item;
   }, [userContent, starredContent, selectedContentId]);
   const shareBrainMutation = useSetSharedBoard();
   const sharingQuery = useBoardSharing(token);
@@ -99,14 +74,13 @@ const Dashboard = () => {
   // Filter out null values from starred content (deleted items)
   const displayContent = useMemo(() => {
     let filtered = starredOpened
-      ? starredContent.map(star => userContent.find(item => item._id === star._id))
-          .filter((item): item is typeof userContent[number] => item !== undefined)
+      ? starredContent
       : userContent;
 
     // Filter by content type if a specific folder is selected
     if (folders && folders !== "all") {
       filtered = filtered.filter(
-        (content: UserContent) => content.type === folders,
+        (content: ContentItem) => content.type === folders,
       );
     }
 
@@ -129,7 +103,7 @@ const Dashboard = () => {
       return displayContent;
     } else {
       return displayContent.filter(
-        (content: UserContent) =>
+        (content: ContentItem) =>
           content.title.toLowerCase().includes(search.toLowerCase()) ||
           content.notes?.toLowerCase().includes(search.toLowerCase()) ||
           content.link?.toLowerCase().includes(search.toLowerCase()) ||
@@ -344,7 +318,7 @@ const Dashboard = () => {
                 ) : collectionPending ? (
                   <p role="status">Loading your collection...</p>
                 ) : searchUserContent && searchUserContent.length > 0 ? (
-                  searchUserContent.map((content: UserContent) => (
+                  searchUserContent.map((content: ContentItem) => (
                     <motion.div
                       variants={item}
                       key={content._id}

@@ -11,62 +11,12 @@ import EditContent from "../EditContent";
 import ImageDisplay from "./ImageDisplay";
 import { useDeleteContent, useToggleVisibility } from "../../hooks/useContentQueries";
 
-type UserContent = {
-  content: {
-    title: string;
-    type:
-      | "youtube"
-      | "twitter"
-      | "spotify"
-      | "default"
-      | "article"
-      | "quote"
-      | "note"
-      | "instagram"
-      | "pinterest"
-      | "image";
-    link: string;
-    notes: string;
-    _id: string;
-    tags: Tags[];
-    imageUrl: string;
-    sharing: "public" | "private";
-    createdAt: string;
-  };
-  setcardopen: (value: boolean) => void;
-};
-
-type Content = {
-  title: string;
-  type:
-    | "youtube"
-    | "twitter"
-    | "spotify"
-    | "default"
-    | "article"
-    | "quote"
-    | "note"
-    | "instagram"
-    | "pinterest"
-    | "image";
-  link: string;
-  notes: string;
-  _id: string;
-  tags: Tags[];
-  imageUrl: string;
-  sharing: "public" | "private";
-  createdAt: string;
-};
-
-type Tags = {
-  _id: string;
-  title: string;
-};
+import type { ContentItem, Tag } from "../../api/types";
 
 const ContentCard = ({
   content,
   setcardopen,
-}: UserContent) => {
+}: { content: ContentItem; setcardopen: (value: boolean) => void }) => {
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -93,7 +43,7 @@ const ContentCard = ({
 
   const deleteContentMutation = useDeleteContent();
 
-  const handleDelete = async (content: Content) => {
+  const handleDelete = async (content: ContentItem) => {
     if (!token || deleteContentMutation.isPending) return;
     setError("");
     try {
@@ -200,7 +150,7 @@ const ContentCard = ({
               <h1 className="font-bold text-md mb-1">TAGS</h1>
               <div className="flex flex-wrap gap-2">
                 {content.tags &&
-                  content.tags.map((tag: Tags) => (
+                  content.tags.map((tag: Tag) => (
                     <div className="text-white bg-orange-600 rounded-full px-4 text-center font-semibold text-sm py-1 flex w-fit">
                       {tag.title}
                     </div>

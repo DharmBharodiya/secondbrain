@@ -1,16 +1,17 @@
+import type { ContentItem } from "../api/types";
 import { useState, useCallback } from "react";
-import { AuthContext, type UserContent } from "./AuthContext";
+import { AuthContext } from "./AuthContext";
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("token") || "");
   const [loggedIn, setLoggedIn] = useState(() => !!localStorage.getItem("token"));
-  const [editData, setEditData] = useState<UserContent>({
+  const [editData, setEditData] = useState<ContentItem>({
     title: "",
-    type: "",
+    type: "default",
     link: "",
     tags: [],
     notes: "",
-    _id: "",
+    _id: "", imageUrl: "", sharing: "private", createdAt: "", updatedAt: "",
   });
   const [settingsOpened, setSettingsOpened] = useState(false);
 

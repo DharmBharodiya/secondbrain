@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.clearAllMocks(); failVisibility = undefined; failStar = undefined;
   failDelete = undefined; finishDelete = undefined; deleted = false;
   localStorage.setItem("token", "synthetic-token");
-  content = { _id: "item", userId: "owner", title: "Original title", type: "default", link: "", notes: "Notes", tags: [], imageUrl: "", createdAt: "2026-01-01", sharing: "private" };
+  content = { _id: "item", title: "Original title", type: "default", link: "", notes: "Notes", tags: [], imageUrl: "", createdAt: "2026-01-01", updatedAt: "2026-01-01", sharing: "private" };
   profile = { _id: "owner", username: "Owner", sharedQuote: "Quote" };
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   client.setQueryData(["userContent", "synthetic-token"], [content]);
@@ -44,6 +44,7 @@ beforeEach(() => {
     if (path === "/content/item" && options?.method === "PUT") {
       content = { ...content, ...JSON.parse(options.body as string) };
       content.tags ??= [];
+      content.link ??= ""; content.notes ??= "";
       return { message: "Updated." };
     }
     if (path === "/brain/make-public") return new Promise((_resolve, reject) => { failVisibility = reject; });
@@ -90,6 +91,18 @@ it("sends explicit null when edit fields are emptied", async () => {
   await waitFor(() => expect(vi.mocked(request).mock.calls.some(([path, options]) => path === "/content/item" && options?.method === "PUT" &&
     JSON.stringify(JSON.parse(options.body as string)) === JSON.stringify({ title: "Original title", link: null, type: "default", tags: null, notes: null }))).toBe(true));
 });
+it("shows populated tag names when opening a starred item", async () => {
+  content.tags = [{ _id: "tag", title: "Readable tag" }];
+  const user = userEvent.setup(); const view = mount();
+  act(() => {
+    client.setQueryData(["userContent", "synthetic-token"], []);
+    client.setQueryData(["starredContent", "synthetic-token"], [content]);
+  });
+  await user.click(screen.getByRole("button", { name: "starred" }));
+  await waitFor(() => expect(view.container.querySelector(".break-inside-avoid")).toBeTruthy());
+  await user.click(view.container.querySelector(".break-inside-avoid")!);
+  expect(await screen.findByText("Readable tag")).toBeTruthy();
+});
 it("username updates the displayed query-backed name without invalidating content", async () => {
   const invalidations = vi.spyOn(client, "invalidateQueries");
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: true, path: "/brain/owned" });
@@ -130,7 +143,7 @@ it("an optimistic star toggle rolls back on an API error", async () => {
   const user = userEvent.setup(); mount();
   const button = screen.getByText("★").closest("button")!;
   await user.click(button);
-  await waitFor(() => expect(client.getQueryData<ContentItem<string[]>[]>(["starredContent", "synthetic-token"])?.some(item => item._id === content._id)).toBe(true));
+  await waitFor(() => expect(client.getQueryData<ContentItem[]>(["starredContent", "synthetic-token"])?.some(item => item._id === content._id)).toBe(true));
   await waitFor(() => expect(failStar).toBeDefined());
   await act(async () => failStar!(new ApiError(500, "internal", "Star failed")));
   await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("false"));

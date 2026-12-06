@@ -21,7 +21,7 @@ export async function StarContent(contentId: string, token: string) {
   return (await request<MessageResult>("/star/" + contentId, { token, method: "POST" })).message;
 }
 export async function GetStarredContent(token: string) {
-  const data = await request<{ starredPosts: { contentId: ContentItem<string[]> }[] }>("/star", { token });
+  const data = await request<{ starredPosts: { contentId: ContentItem }[] }>("/star", { token });
   return data.starredPosts.map(post => post.contentId);
 }
 export function UpdateUsername(newUsername: string, token: string) {

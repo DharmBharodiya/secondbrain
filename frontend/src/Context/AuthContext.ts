@@ -1,30 +1,6 @@
 import { createContext } from "react";
 
-type Tags = {
-  _id: string;
-  title: string;
-};
-
-export type UserContent = {
-  title: string;
-  type:
-    | "youtube"
-    | "twitter"
-    | "spotify"
-    | "default"
-    | "article"
-    | "quote"
-    | "note"
-    | "instagram"
-    | "pinterest"
-    | "image"
-    | string;
-  link: string;
-  notes: string;
-  _id: string;
-  tags: Tags[];
-  imageUrl?: string;
-};
+import type { ContentItem } from "../api/types";
 
 type AuthContextType = {
   token: string | null;
@@ -32,8 +8,8 @@ type AuthContextType = {
   loggedIn: boolean;
   setLoggedIn: (loggedIn: boolean) => void;
   logOut: () => void;
-  editData: UserContent;
-  setEditData: (value: UserContent) => void;
+  editData: ContentItem;
+  setEditData: (value: ContentItem) => void;
   theme: "light" | "dark";
   setTheme: (value: "light" | "dark") => void;
   starredOpened: boolean;
@@ -50,11 +26,11 @@ export const AuthContext = createContext<AuthContextType>({
   logOut: () => {},
   editData: {
     title: "",
-    type: "",
+    type: "default",
     link: "",
     tags: [],
     notes: "",
-    _id: "",
+    _id: "", imageUrl: "", sharing: "private", createdAt: "", updatedAt: "",
   },
   setEditData: () => {},
   theme: "light",

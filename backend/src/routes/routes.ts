@@ -22,6 +22,7 @@ import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
+import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter } from "../middlewares/rateLimits.js";
 
 
@@ -267,15 +268,13 @@ router.post(
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = req.id;
 
-  const stars = await StarModel.find({
-    userId: new mongoose.Types.ObjectId(userId),
-  }).populate<{
-    contentId: { userId?: mongoose.Types.ObjectId } | null;
-  }>("contentId");
-
-  const starredPosts = stars.filter(
-    (star) => star.contentId?.userId?.toString() === userId,
-  );
+  const stars = await StarModel.find({ userId: new mongoose.Types.ObjectId(userId) })
+    .select("contentId")
+    .populate<{ contentId: Parameters<typeof toContentDTO>[0] | null }>({
+      path: "contentId", match: { userId: new mongoose.Types.ObjectId(userId) },
+      select: contentProjection, populate: { path: "tags", select: "_id title" },
+    }).lean();
+  const starredPosts = stars.flatMap(star => star.contentId ? [{ contentId: toContentDTO(star.contentId) }] : []);
 
   res.json({ starredPosts });
 });
@@ -301,10 +300,10 @@ router.get(
       const contents = await ContentModel.find({
         userId: new mongoose.Types.ObjectId(userId),
       })
-        .populate("userId", "username")
-        .populate("tags", "title");
+        .select(contentProjection)
+        .populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
 
-      res.json({ contents });
+      res.json({ contents: contents.map(toContentDTO) });
     } catch (e) {
       res.status(500).json({ message: "Server error" });
     }
@@ -523,7 +522,7 @@ router.get("/brain/:shareId", async (req, res) => {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
-      });
+      }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
 
       const owner = await UserModel.findById(brain.userId)
         .select("username sharedQuote")
@@ -538,7 +537,7 @@ router.get("/brain/:shareId", async (req, res) => {
         sharedQuote: owner.sharedQuote,
       };
 
-      return res.json({ content: content, shareQuote });
+      return res.json({ content: content.map(toContentDTO), shareQuote });
     } else {
       return res.status(403).json({ message: "This brain is not shared." });
     }
@@ -605,9 +604,9 @@ router.get(
       const results = await ContentModel.find({
         userId: new mongoose.Types.ObjectId(userId),
         title: { $regex: querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" },
-      }).limit(20);
+      }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").limit(20).lean();
 
-      res.json({ searchResults: results });
+      res.json({ searchResults: results.map(toContentDTO) });
     } catch (e) {
       next(e);
     }

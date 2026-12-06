@@ -15,23 +15,7 @@ import { useShareBoard } from "../hooks/useContentQueries";
 import { AuthContext } from "@/Context/AuthContext";
 import CommentsPage from "./CommentsPage";
 
-type UserContent = {
-  _id: string;
-  title: string;
-  type: string;
-  link: string;
-  tags: string[];
-  notes: string;
-  imageUrl: string;
-  createdAt: string;
-};
-
-type userType = {
-  _id: string;
-  username: string;
-  password: string;
-  sharedQuote?: string;
-};
+import type { ContentItem } from "../api/types";
 
 const ShareBoard = () => {
   const { shareId } = useParams();
@@ -40,8 +24,8 @@ const ShareBoard = () => {
 
   const { data: result, isPending, isError, error, refetch } = useShareBoard(shareId);
 
-  const userContent = result?.content as UserContent[] | undefined;
-  const userData = result?.shareQuote as userType | undefined;
+  const userContent = result?.content;
+  const userData = result?.shareQuote;
 
 
 
@@ -135,7 +119,7 @@ const ShareBoard = () => {
               initial="show"
               animate="show"
             >
-              {userContent.map((content: UserContent) => (
+              {userContent.map((content: ContentItem) => (
                 <motion.div
                   key={content._id}
                   className="break-inside-avoid relative group mb-4"
