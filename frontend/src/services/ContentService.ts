@@ -1,6 +1,6 @@
 import { request } from "../api/client";
 import type { ContentItem, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
-interface UpdateContentProps { title?: string; link?: string; type?: string; notes?: string; tags?: string[] }
+export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null }
 export async function FetchContentService(token: string) {
   return (await request<{ contents: ContentItem[] }>("/content", { token })).contents;
 }
@@ -8,13 +8,7 @@ export async function UploadContentService({ token, formData }: { token: string;
   return (await request<MessageResult>("/content", { token, method: "POST", body: formData })).message;
 }
 export async function UpdateContentService(contentId: string, token: string, data: UpdateContentProps) {
-  const filteredData: UpdateContentProps = {};
-  if (data.title?.trim()) filteredData.title = data.title.trim();
-  if (data.link?.trim()) filteredData.link = data.link.trim();
-  if (data.type?.trim()) filteredData.type = data.type.trim();
-  if (data.notes?.trim()) filteredData.notes = data.notes.trim();
-  if (data.tags && data.tags.length > 0) filteredData.tags = data.tags;
-  return (await request<MessageResult>("/content/" + contentId, { token, method: "PUT", body: JSON.stringify(filteredData) })).message || "Content updated successfully";
+  return (await request<MessageResult>("/content/" + contentId, { token, method: "PUT", body: JSON.stringify(data) })).message || "Content updated successfully";
 }
 export async function DeleteContentService({ token, contentId }: { token: string; contentId: string }) {
   return (await request<MessageResult>("/content/" + contentId, { token, method: "DELETE" })).message;

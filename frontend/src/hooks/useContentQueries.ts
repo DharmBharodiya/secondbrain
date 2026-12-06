@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { LoginInput } from "../services/AuthService";
+import type { UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
 import { patchContent, invalidateContent } from "../api/contentCache";
 import { updateProfile } from "../api/profileCache";
@@ -77,14 +78,6 @@ export const useUploadNewContent = () => {
   });
 };
 
-interface UpdateContentProps {
-  title?: string;
-  link?: string;
-  type?: string;
-  notes?: string;
-  tags?: string[];
-}
-
 interface UpdateContentParams {
   contentId: string;
   token: string;
@@ -99,8 +92,8 @@ export const useUpdateContent = () => {
     onSuccess: (_result, params) => {
       const patch: Partial<Omit<ContentItem, "tags">> = {};
       if (params.data.title?.trim()) patch.title = params.data.title.trim();
-      if (params.data.link?.trim()) patch.link = params.data.link.trim();
-      if (params.data.notes?.trim()) patch.notes = params.data.notes.trim();
+      if (params.data.link !== undefined) patch.link = params.data.link?.trim() ?? "";
+      if (params.data.notes !== undefined) patch.notes = params.data.notes?.trim() ?? "";
       if (params.data.type?.trim()) patch.type = params.data.type.trim() as ContentType;
       patchContent(client, params.token, params.contentId, patch);
       return invalidateContent(client, params.token);

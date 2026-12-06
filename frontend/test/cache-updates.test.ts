@@ -43,6 +43,7 @@ beforeEach(() => {
     }
     if (path === "/content/item" && options?.method === "PUT") {
       content = { ...content, ...JSON.parse(options.body as string) };
+      content.tags ??= [];
       return { message: "Updated." };
     }
     if (path === "/brain/make-public") return new Promise((_resolve, reject) => { failVisibility = reject; });
@@ -80,6 +81,15 @@ function ProfileSettings() {
     h("p", { "data-testid": "phrase" }, data?.user?.sharedQuote),
     h(Settings, { username: data?.user?.username ?? "" }));
 }
+it("sends explicit null when edit fields are emptied", async () => {
+  const { user, detail } = await openDetail();
+  const buttons = within(detail).getAllByRole("button");
+  await user.click(buttons[buttons.length - 1]);
+  await user.clear(screen.getByPlaceholderText("Add your thoughts.."));
+  await user.click(screen.getByRole("button", { name: /update your neuron/ }));
+  await waitFor(() => expect(vi.mocked(request).mock.calls.some(([path, options]) => path === "/content/item" && options?.method === "PUT" &&
+    JSON.stringify(JSON.parse(options.body as string)) === JSON.stringify({ title: "Original title", link: null, type: "default", tags: null, notes: null }))).toBe(true));
+});
 it("username updates the displayed query-backed name without invalidating content", async () => {
   const invalidations = vi.spyOn(client, "invalidateQueries");
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: true, path: "/brain/owned" });

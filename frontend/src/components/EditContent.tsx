@@ -21,8 +21,8 @@ const EditContent = ({
 
   const [title, setTitle] = useState<string>(editData.title);
   const [type, setType] = useState<string>(editData.type);
-  const [notes, setNotes] = useState<string>(editData.notes);
-  const [link, setLink] = useState<string>(editData.link);
+  const [notes, setNotes] = useState<string>(editData.notes ?? "");
+  const [link, setLink] = useState<string>(editData.link ?? "");
   const [tags, setTags] = useState<string>(tagsJoinedString);
   const [message, setMessage] = useState("");
 
@@ -60,12 +60,11 @@ const EditContent = ({
           contentId: editData._id,
           token: token,
           data: {
-            ...(title && { title: title.trim() }),
-            ...(link && { link: link.trim() }),
-            ...(type && { type: type.trim() }),
-            ...(tags &&
-              separatedTagsArray.length > 0 && { tags: separatedTagsArray }),
-            ...(notes && { notes: notes.trim() }),
+            title: title.trim(),
+            link: link.trim() || null,
+            type: type.trim(),
+            tags: separatedTagsArray.length ? separatedTagsArray : null,
+            notes: notes.trim() || null,
           },
         });
 

@@ -336,6 +336,10 @@ router.delete(
 );
 
 const contentUpdateSchema = contentSchema.partial().extend({
+  link: z.preprocess(value => value === "" ? null : value,
+    z.url().refine(value => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").nullable().optional()),
+  notes: z.preprocess(value => value === "" ? null : value, z.string().max(5000).nullable().optional()),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).nullable().optional(),
   sharing: z.enum(["public", "private"]).optional(),
 });
 
