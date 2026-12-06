@@ -1,3 +1,4 @@
+import Modal from "../ui/Modal";
 import ContentPreview from "../../features/content/ContentPreview";
 import { useContext, useState } from "react";
 import { Trash, Edit2Icon } from "lucide-react";
@@ -56,26 +57,13 @@ const ContentCard = ({
 
   const { theme } = useContext(AuthContext);
   return (
-    <div
-      className={`${theme === "dark" ? "text-black" : "text-black"} w-full px-4 py-4 rounded-2xl bg-white grid grid-cols-2`}
+    <div data-testid="content-detail"
+      className={`${theme === "dark" ? "text-black" : "text-black"} w-full px-4 py-4 rounded-2xl bg-white grid grid-cols-1 md:grid-cols-2`}
     >
       {error && <p role="alert">{error}</p>}
-      {contentFormOpen && (
-        <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50000 w-full">
-          <div
-            onClick={() => setContentFormOpen(false)}
-            className="absolute inset-0"
-          />
-          <div className="relative z-51 mx-auto">
-            <EditContent
-              handleClick={() => setContentFormOpen((prev) => !prev)}
-              contentFormOpenFunction={(value: boolean) =>
-                setContentFormOpen(value)
-              }
-            />
-          </div>
-        </div>
-      )}
+      <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Edit content">
+        <EditContent showClose={false} handleClick={() => setContentFormOpen(false)} contentFormOpenFunction={setContentFormOpen} />
+      </Modal>
       <div className="px-1 py-1 rounded-2xl z-15 bg-slate-100 border-2 border-slate-100 hover:border-gray-300 cursor-pointer outline-0 flex justify-center items-center max-h-100">
         <ContentPreview item={content} size="detail" />
       </div>
@@ -102,7 +90,7 @@ const ContentCard = ({
               <div className="flex flex-wrap gap-2">
                 {content.tags &&
                   content.tags.map((tag: Tag) => (
-                    <div className="text-white bg-orange-600 rounded-full px-4 text-center font-semibold text-sm py-1 flex w-fit">
+                    <div key={tag._id} className="text-white bg-orange-600 rounded-full px-4 text-center font-semibold text-sm py-1 flex w-fit">
                       {tag.title}
                     </div>
                   ))}
@@ -124,7 +112,7 @@ const ContentCard = ({
           {content.link && <h1 className="text-sm text-orange-600">⬤</h1>}
           <button
             className="w-fit relative group ml-2 cursor-pointer"
-            disabled={deleteContentMutation.isPending}
+            aria-label="Delete content" disabled={deleteContentMutation.isPending}
             onClick={() => handleDelete(content)}
           >
             <Trash className="w-4 text-orange-600" />
@@ -133,17 +121,17 @@ const ContentCard = ({
           <h1 className="text-sm text-orange-600 ml-2">⬤</h1>
           <button
             className="w-fit relative group ml-2 cursor-pointer"
-            disabled={visibility.isPending}
+            aria-label="Toggle visibility" disabled={visibility.isPending}
             onClick={() => handlePublic(content._id)}
           >
             <h1 className="text-orange-500">{pubOrPriv}</h1>
             <div className="border-2 border-orange-600 absolute w-full -right-4 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </button>
         </div>
-        <div className="absolute top-0 right-0">
+        <div className="absolute top-0 right-12">
           <button
             className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl mr-2"
-            onClick={handleEdit}
+            aria-label="Edit content" onClick={handleEdit}
           >
             <Edit2Icon />
           </button>

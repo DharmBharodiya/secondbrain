@@ -1,3 +1,4 @@
+import { Input, Textarea } from "./ui/Fields";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
@@ -149,7 +150,7 @@ const Settings = ({ username }: { username: string }) => {
         <h2 className="text-orange-500 text-lg font-semibold mb-3">
           Update username:
         </h2>
-        <input
+        <Input label="Username"
           className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500`}
           type="text"
           placeholder="Username"
@@ -170,7 +171,7 @@ const Settings = ({ username }: { username: string }) => {
         <h2 className="text-orange-500 text-lg font-semibold mb-3">
           Update shared quote:
         </h2>
-        <textarea
+        <Textarea label="Enter your shared quote..."
           className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-2 border-orange-600 outline-0 mb-3 font-garamond p-3 rounded-md placeholder-orange-500 resize-none`}
           placeholder="Enter your shared quote..."
           name="sharedQuote"
@@ -192,27 +193,27 @@ const Settings = ({ username }: { username: string }) => {
           Update password:
         </h2>
         <div className="space-y-3">
-          <input
+          <Input label="Old password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="Old password"
-            name="oldPassword"
+            name="oldPassword" autoComplete="current-password"
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
           />
-          <input
+          <Input label="New password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="New password"
-            name="newPassword"
+            name="newPassword" autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
           />
-          <input
+          <Input label="Confirm new password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="Confirm new password"
-            name="confirmPassword"
+            name="confirmPassword" autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />

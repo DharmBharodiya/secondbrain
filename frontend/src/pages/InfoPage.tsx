@@ -62,9 +62,7 @@ const InfoPage = () => {
             <p className="text-lg text-gray-700 leading-relaxed">
               {currentContent?.content}
             </p>
-            <button className="bg-orange-500 w-fit mt-5 text-white px-4 py-2 rounded-md">
-              <NavLink to={"/"}>Go back</NavLink>
-            </button>
+            <NavLink className="bg-orange-500 w-fit mt-5 text-white px-4 py-2 rounded-md" to="/">Go back</NavLink>
           </div>
         </div>
       </div>

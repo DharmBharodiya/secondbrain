@@ -1,3 +1,4 @@
+import Modal from "../components/ui/Modal";
 import ContentPreview from "../features/content/ContentPreview";
 import { ApiError } from "../api/client";
 import { useContext, useState } from "react";
@@ -60,34 +61,12 @@ const ShareBoard = () => {
           />
         </div>
 
-        {/* Floating Comments Button */}
-        <div
-          className="bg-orange-500 rounded-full p-3 flex justify-center items-center fixed bottom-6 right-4 md:bottom-10 md:right-6 cursor-pointer shadow-xl shadow-orange-500 hover:scale-102 transition-all duration-100 group z-50"
-          onClick={() => setCommentsOpen(!commentsOpen)}
-        >
-          <h1 className="text-sm bg-white text-black px-2 py-1 border-black absolute whitespace-nowrap bottom-14 right-0 hidden group-hover:block">
-            Comments
-          </h1>
-          <MessageCircle className="w-6 md:w-7 h-6 md:h-7 text-white" />
-        </div>
-
-        {/* Comments Modal */}
-        {commentsOpen && shareId && (
-          <div className="fixed bottom-20 md:bottom-24 right-4 md:right-6 w-[calc(100vw-2rem)] md:w-96 h-96 bg-white rounded-lg shadow-2xl z-40 flex flex-col overflow-hidden">
-            <div className="bg-orange-500 text-white p-4 flex justify-between items-center">
-              <h2 className="font-semibold">Comments</h2>
-              <button
-                onClick={() => setCommentsOpen(false)}
-                className="text-white hover:bg-orange-600 w-8 h-8 rounded-full cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto">
-              <CommentsPage shareId={shareId} />
-            </div>
-          </div>
-        )}
+        <Modal open={commentsOpen} onOpenChange={setCommentsOpen} title="Board comments"
+          className="fixed bottom-20 md:bottom-24 right-4 md:right-6 w-[calc(100vw-2rem)] md:w-96 h-96 bg-white text-black rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
+          trigger={<button className="bg-orange-600 rounded-full p-3 flex gap-2 items-center fixed bottom-6 right-4 md:bottom-10 md:right-6 shadow-xl z-50 text-white"><MessageCircle className="w-6 h-6" />Comments</button>}>
+          <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Comments</h2></div>
+          <div className="flex-1 min-h-0 overflow-auto">{shareId && <CommentsPage shareId={shareId} />}</div>
+        </Modal>
 
         <div className="w-full flex justify-center items-center px-4 md:px-6 pb-8 md:pb-12">
           {isError ? (
@@ -134,7 +113,7 @@ const ShareBoard = () => {
                       </h1>
                     </div>
                     {content.link ? (
-                      <div className="w-fit bottom-10 right-4 absolute group-hover:flex justify-center items-center bg-orange-600/90 rounded-lg text-xs pr-10 py-2 px-3 hidden">
+                      <div className="w-fit bottom-10 right-4 absolute flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions justify-center items-center bg-orange-600/90 rounded-lg text-xs pr-10 py-2 px-3">
                         <a href={content.link} target="_blank">
                           {content.link.slice(8, 18)}...
                           <ArrowUpRight className="w-4 float-right absolute top-1 right-4" />

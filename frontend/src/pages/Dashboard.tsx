@@ -1,3 +1,5 @@
+import Modal from "../components/ui/Modal";
+import { Input } from "../components/ui/Fields";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
@@ -20,7 +22,6 @@ import {
 } from "lucide-react";
 import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
-import { motion } from "framer-motion";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
 import Settings from "../components/Settings";
@@ -134,242 +135,56 @@ const Dashboard = () => {
   };
 
 
-  const container = {
-    hidden: {},
-    show: {
-      transition: {
-        staggerChildren: 0.08, // delay between each child
-      },
-    },
-  };
 
-  const item = {
-    hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0 },
-  };
-
-  return (
-    <>
-      <div className="md:hidden">
-        <Navbar2
-          scrollElement={contentScrollRef}
-          settings={settings}
-          setSettings={setSettings}
-        />
-      </div>
-
-      <div
-        className={`${theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black"} w-full flex h-screen relative `}
-      >
-        <div
-          className="bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 hover:scale-102 hover:bottom-11 hover:right-16 transition-all duration-100 group z-50"
-          onClick={() => setChatOpen(!chatOpen)}
-        >
-          <h1 className="text-sm bg-white text-black px-2 py-1 border-black absolute whitespace-nowrap bottom-14 right-0 hidden group-hover:block">
-            Chat with Archive
-          </h1>
-          <Pizza className="w-7 h-7 text-white" />
-        </div>
-
-        {chatOpen && (
-          <div className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-40 flex flex-col overflow-hidden">
-            <div className="bg-orange-500 text-white p-4 flex justify-between items-center">
-              <h2 className="font-semibold">Archive Bot</h2>
-              <button
-                onClick={() => setChatOpen(false)}
-                className="text-white hover:bg-orange-600 w-8 h-8 rounded-full cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto">
-              <ChatPage />
-            </div>
+  return <>
+    <div className="md:hidden"><Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} /></div>
+    <div className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
+      <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
+        className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
+        trigger={<button type="button" aria-label="Chat with Archive" className="bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><Pizza className="w-7 h-7 text-white" /></button>}>
+        <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Archive Bot</h2></div>
+        <div className="flex-1 min-h-0 overflow-auto"><ChatPage /></div>
+      </Modal>
+      <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Settings username={username} /></Modal>
+      <div className="h-screen w-full flex flex-col flex-1">
+        <main ref={contentScrollRef} className="p-6 md:pt-10 flex items-center flex-col pt-30 h-screen max-w-full overflow-x-hidden overflow-y-auto">
+          <div className="mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
+          <div className="mb-10 flex justify-center items-center w-full">
+            <Input label="Search your archive" type="search" placeholder="Search..." className="font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
+            <button aria-label="Search" className="bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
+            <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
+              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
+              trigger={<button type="button" aria-label="Add content" className="bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
+              <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
+            </Modal>
+            <button className="bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
           </div>
-        )}
-        <div className="md:block hidden">
-          <Sidebar settings={settings} setSettings={setSettings} />
-        </div>
-        <div className="h-screen w-full flex flex-col flex-1">
-          {settings ? (
-            <div className="w-full flex items-center h-screen">
-              <Settings username={username} />
-            </div>
-          ) : (
-            <div
-              ref={contentScrollRef}
-              className="p-6 md:pt-10 flex items-center flex-col pt-30 h-screen max-w-full overflow-x-hidden overflow-y-auto"
-            >
-              <div className="mb-8">
-                <h1 className="text-2xl font-advercase">
-                  {username || "User"}'s Dashboard
-                </h1>
-              </div>
-              <div className="mb-10 flex justify-center items-center w-full">
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  className="font-garamond text-2xl md:text-4xl px-4 text-gray-400 font-bold outline-0"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <button className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 text-xs cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center mr-2">
-                  <SearchIcon className="text-white" />
-                </button>
-                <button
-                  className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl mr-2"
-                  onClick={() => {
-                    setContentFormOpen((prev) => !prev);
-                  }}
-                >
-                  <PlusIcon />
-                </button>
-                <button
-                  className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl"
-                  onClick={handleShare}
-                  aria-label="Toggle board sharing"
-                  disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}
-                >
-                  <Share2 />
-                </button>
-              </div>
-
-              <div className="mb-3 h-6">
-                {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
-                  : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
-                  : sharing?.enabled && sharing.path ? (
-                    <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer"
-                      className="text-orange-600 hover:text-orange-700 underline">Access Sharable Link</a>
-                  ) : null}
-                {shareMessage && <p role="status">{shareMessage}</p>}
-              </div>
-
-              {contentFormOpen && (
-                <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50000 w-full">
-                  <motion.div
-                    onClick={() => setContentFormOpen(false)}
-                    className="absolute inset-0"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  />
-                  <motion.div
-                    className="relative z-51 mx-auto"
-                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <ContentForm
-                      handleClick={() => setContentFormOpen((prev) => !prev)}
-                      onContentAdded={handleContentAdded}
-                      contentFormOpenFunction={(value: boolean) =>
-                        setContentFormOpen(value)
-                      }
-                    />
-                  </motion.div>
+          <div className="mb-3 min-h-6">
+            {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
+              : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
+              : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">Access Sharable Link</a> : null}
+            {shareMessage && <p role="status">{shareMessage}</p>}
+          </div>
+          <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
+            {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
+          </Modal>
+          <div className="w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
+            {collectionError ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
+              : collectionPending ? <p role="status">Loading your collection...</p>
+              : searchUserContent.length ? searchUserContent.map((content: ContentItem) => <article key={content._id} className="break-inside-avoid relative group mb-2.5 w-full max-h-fit">
+                <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>
+                <div className="flex justify-between items-center px-3 mt-1 mb-1 text-xs"><span>{formatContentDate(content.createdAt)}</span><span>{new Date(content.createdAt).toLocaleDateString("en-US", { weekday: "short", year: "2-digit", month: "short", day: "numeric" })}</span></div>
+                <div className="flex gap-3 items-center px-3 py-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions">
+                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + content.title}>Open</button>
+                  <StarComponent contentId={content._id} />
+                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + content.title} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
-              )}
-
-              {contentCardOpen && (
-                <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50000">
-                  <div
-                    onClick={() => setContentCardOpen(false)}
-                    className="absolute inset-0"
-                  />
-                  <div className="relative z-51 w-[90%]">
-                    {selectedContent && (
-                      <ContentCard
-                        setcardopen={setContentCardOpen}
-                        content={selectedContent}
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <motion.div
-                className="w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10"
-                variants={container}
-                initial="show"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.2 }}
-              >
-                {collectionError ? (
-                  <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
-                ) : collectionPending ? (
-                  <p role="status">Loading your collection...</p>
-                ) : searchUserContent && searchUserContent.length > 0 ? (
-                  searchUserContent.map((content: ContentItem) => (
-                    <motion.div
-                      variants={item}
-                      key={content._id}
-                      className="break-inside-avoid relative group mb-2.5 w-full max-h-fit"
-                      onClick={() => {
-                        setSelectedContentId(content._id);
-                        console.log("SelectedContent:", content);
-                        setContentCardOpen(true);
-                      }}
-                    >
-                      <div>
-                        <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 flex justify-center border-slate-100 hover:border-gray-300 cursor-pointer outline-0">
-                          <ContentPreview item={content} size="grid" />
+              </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
+          </div>
+        </main>
       </div>
-                        <div className="flex justify-between items-center px-3 mt-1 mb-1">
-                          <h1
-                            className={`${theme === "dark" ? "text-slate-300" : "text-slate-600 text-xs"} text-xs`}
-                          >
-                            {/* {content.title} */}
-                            {formatContentDate(content.createdAt)}
-                          </h1>
-                          <h1
-                            className={`${theme === "dark" ? "text-slate-300" : "text-slate-600 text-xs"} text-xs`}
-                          >
-                            {/* {content.title} */}
-                            {new Date(content.createdAt).toLocaleDateString(
-                              "en-US",
-                              {
-                                weekday: "short",
-                                year: "2-digit",
-                                month: "short",
-                                day: "numeric",
-                              },
-                            )}
-                          </h1>
-                        </div>
-                        <div
-                          className="w-8 h-8 top-3 right-4 absolute group-hover:flex justify-center items-center bg-white/80 rounded-full text-xs p-2 hidden"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <StarComponent
-                            contentId={content._id}
-                          />
-                        </div>
-                        {content.link ? (
-                          <div className="w-fit bottom-10 right-4 absolute group-hover:flex justify-center items-center bg-orange-600/90 rounded-lg text-xs pr-10 py-2 px-3 hidden">
-                            <a href={content.link} target="_blank">
-                              {content.link.slice(8, 18)}...
-                              <ArrowUpRight className="w-4 float-right absolute top-1 right-4" />
-                            </a>
-                          </div>
-                        ) : null}
-                      </div>
-                    </motion.div>
-                  ))
-                ) : (
-                  <p className="font-advercase text-xl">
-                    {search.trim() ? "No search results. Try another search." : folders !== "all"
-                      ? `No ${folders} posts yet`
-                      : "No links yet. Start building your archive"}
-                  </p>
-                )}
-              </motion.div>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  );
+    </div>
+  </>;
 };
-
 export default Dashboard;

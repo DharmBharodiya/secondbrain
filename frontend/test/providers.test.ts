@@ -10,9 +10,10 @@ import * as image from "../src/features/content/providers/image";
 import * as quote from "../src/features/content/providers/quote";
 import ContentPreview from "../src/features/content/ContentPreview";
 import { loadScriptOnce } from "../src/features/content/loadScriptOnce";
+import * as scriptLoader from "../src/features/content/loadScriptOnce";
 import type { ContentItem } from "../src/api/types";
 const item: ContentItem = { _id: "id", title: "Saved item", type: "pinterest", link: "https://www.pinterest.com/pin/123456/", notes: "", tags: [], imageUrl: "", sharing: "private", createdAt: "2026-01-01", updatedAt: "2026-01-01" };
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); delete window.twttr; });
 it.each([
   [youtube, "https://youtu.be/dQw4w9WgXcQ", "dQw4w9WgXcQ"],
   [youtube, "https://www.youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"],
@@ -59,4 +60,22 @@ it("falls back after eight seconds and clears component timers on unmount", asyn
   await act(async () => { vi.advanceTimersByTime(8000); });
   expect(screen.getByText("Saved item")).toBeTruthy();
   view.unmount(); expect(vi.getTimerCount()).toBe(0);
+});
+it("cancels the widget timeout when unmounted before the script loads", () => {
+  vi.useFakeTimers();
+  vi.spyOn(scriptLoader, "loadScriptOnce").mockReturnValue(new Promise(() => {}));
+  const view = render(h(ContentPreview, { item: { ...item, type: "instagram", link: "https://instagram.com/p/abc/" }, size: "detail" }));
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
+  view.unmount(); expect(vi.getTimerCount()).toBe(0);
+});
+it("cleans up the X scaling timer and resize listener on unmount", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(scriptLoader, "loadScriptOnce").mockResolvedValue();
+  window.twttr = { widgets: { load: vi.fn(container => { container?.appendChild(document.createElement("iframe")); }) } };
+  const remove = vi.spyOn(window, "removeEventListener");
+  const view = render(h(ContentPreview, { item: { ...item, type: "twitter", link: "https://x.com/owner/status/123" }, size: "grid" }));
+  await act(async () => {});
+  expect(window.twttr.widgets.load).toHaveBeenCalled();
+  view.unmount(); expect(vi.getTimerCount()).toBe(0);
+  expect(remove).toHaveBeenCalledWith("resize", expect.any(Function));
 });

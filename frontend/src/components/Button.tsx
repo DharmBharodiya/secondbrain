@@ -1,6 +1,9 @@
 import { motion } from "framer-motion";
+import { NavLink } from "react-router";
+const MotionLink = motion.create(NavLink);
 
 type ButtonProps = {
+  to?: string;
   text: string;
   variant: "orange" | "normal" | "white" | "dark" | "black";
   extraStyles?: string;
@@ -24,8 +27,12 @@ const Button = ({
   extraStyles,
   children,
   clickEvent,
+  to,
 }: ButtonProps) => {
   const variantStyles = styles[variant];
+  if (to) return <MotionLink to={to}
+    className={`${styles.base} ${variantStyles} ${extraStyles ?? ""} whitespace-nowrap inline-flex items-center`}
+    whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>{text}{children}</MotionLink>;
   return (
     <motion.button
       className={`${styles.base} ${variantStyles} ${extraStyles && extraStyles} whitespace-nowrap`}

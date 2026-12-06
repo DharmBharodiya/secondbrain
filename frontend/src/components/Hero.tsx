@@ -1,5 +1,5 @@
 import Button from "./Button";
-import { NavLink, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 // import bgImage from "../assets/images/bg-trans-3.png";
 // import bgImage2 from "../assets/images/bg-trans-3.png";
 import whiteLogo from "../assets/images/white-logo.PNG";
@@ -17,9 +17,10 @@ import {
   MessageCircleHeart,
 } from "lucide-react";
 import FloatingElement from "./FloatingElement";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 const Hero = () => {
+  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const { theme } = useContext(AuthContext);
   // let image = bgImage;
@@ -67,8 +68,8 @@ const Hero = () => {
         <div className="bg-white/70 backdrop-blur-sm shadow-md flex justify-center items-center gap-3 px-4 py-2 rounded-3xl">
           <motion.div
             className="w-2 h-2 bg-orange-500 rounded-full relative"
-            animate={{ opacity: [1, 0.3, 1] }}
-            transition={{ duration: 0.8, repeat: Infinity }}
+            animate={{ opacity: reducedMotion ? 1 : [1, 0.3, 1] }}
+            transition={{ duration: 0.8, repeat: reducedMotion ? 0 : Infinity }}
           >
             <div className="absolute -top-1/2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-orange-400 rounded-full blur opacity-70"></div>
           </motion.div>
@@ -91,8 +92,7 @@ const Hero = () => {
         </p>
       </div>
       <div className="mt-8 flex gap-4">
-        <NavLink to="/dashboard">
-          <Button
+        <Button to="/dashboard"
             text="Start your archive"
             variant="orange"
             extraStyles={
@@ -105,7 +105,6 @@ const Hero = () => {
               alt="logo"
             />
           </Button>
-        </NavLink>
         <Button
           text="learn more →"
           clickEvent={() => navigate("/info/How%20it%20works")}

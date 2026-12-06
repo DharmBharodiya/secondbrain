@@ -1,3 +1,4 @@
+import { Input } from "../components/ui/Fields";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
@@ -166,7 +167,7 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
       </div>
 
       <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void handleCommentSubmit(); }}>
-        <input
+        <Input label="Add a comment..."
           type="text"
           placeholder="Add a comment..."
           className={`outline-none border-2 border-orange-500 px-3 py-2 rounded-md flex-1 text-sm ${theme === "dark" ? "bg-gray-900 text-white" : "bg-white text-black"}`}

@@ -1,3 +1,4 @@
+import { Input, Select } from "./ui/Fields";
 import { useContext, useState } from "react";
 import { Link, X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
@@ -5,13 +6,14 @@ import whiteLogo from "../assets/images/white-logo.PNG";
 import { useUploadNewContent } from "../hooks/useContentQueries";
 
 interface ContentFormProps {
+  showClose?: boolean;
   handleClick: () => void;
   onContentAdded?: () => void;
   contentFormOpenFunction: (value: boolean) => void;
 }
 
 const ContentForm = ({
-  handleClick,
+  handleClick, showClose = true,
   onContentAdded,
   contentFormOpenFunction,
 }: ContentFormProps) => {
@@ -132,17 +134,17 @@ const ContentForm = ({
     <div
       className={`${theme === "dark" ? "text-black" : "text-black"} w-80 md:w-100 p-5 rounded-md relative bg-white flex justify-center items-center flex-col`}
     >
-      <button
+      {showClose && (<button
         className="bg-orange-600 rounded-full absolute -right-4 -top-4 p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl"
-        onClick={handleClick}
+        aria-label="Close form" onClick={handleClick}
       >
         <X />
-      </button>
+      </button>)}
       <div>
         <h1 className="font-advercase text-xl">add something worth keeping</h1>
       </div>
       <form className="w-full flex justify-center items-center flex-col mt-5" onSubmit={event => { event.preventDefault(); void handleSubmit(); }}>
-        <input
+        <Input label="Give it a name.."
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
           type="text"
           placeholder="Give it a name.."
@@ -151,7 +153,7 @@ const ContentForm = ({
           onChange={(e) => setTitle(e.target.value)}
         />
 
-        <input
+        <Input label="Add your thoughts.."
           type="text"
           name="notes"
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
@@ -161,7 +163,7 @@ const ContentForm = ({
         />
         <div className="w-full flex justify-center items-center">
           <Link className="text-orange-600" />
-          <input
+          <Input label="link"
             type="text"
             name="link"
             className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
@@ -170,7 +172,7 @@ const ContentForm = ({
             placeholder="Paste a link or source.."
           />
         </div>
-        <input
+        <Input label="tags"
           type="text"
           name="tags"
           value={tags}
@@ -181,7 +183,7 @@ const ContentForm = ({
 
         <div className="flex justify-center w-full my-2 mt-2">
           <p className="font-garamond text-xl">Type : </p>
-          <select
+          <Select label="Content type"
             name="type"
             id="type"
             value={type}
@@ -198,10 +200,10 @@ const ContentForm = ({
             <option value="spotify">spotify</option>
             <option value="quote">quote</option>
             <option value="image">image</option>
-          </select>
+          </Select>
         </div>
         {type === "image" ? (
-          <input
+          <Input label="Upload image"
             type="file"
             name="file"
             className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
@@ -210,7 +212,7 @@ const ContentForm = ({
         ) : null}
         <div className="flex justify-center w-full my-2 mt-2">
           <p className="font-garamond text-xl">Sharing : </p>
-          <select
+          <Select label="Sharing"
             name="sharing"
             id="sharing"
             value={sharing}
@@ -222,7 +224,7 @@ const ContentForm = ({
           >
             <option value="public">public</option>
             <option value="private">private</option>
-          </select>
+          </Select>
         </div>
         <button
           className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-orange-600 px-3 py-2 rounded-md text-white mt-3"

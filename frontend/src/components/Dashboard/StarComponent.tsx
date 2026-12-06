@@ -8,7 +8,7 @@ const StarComponent = ({ contentId }: { contentId: string }) => {
   const mutation = useStarContent();
   const starred = items.some(item => item?._id === contentId);
   return <>
-    <button className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
+    <button aria-label={starred ? "Unstar content" : "Star content"} className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
       aria-pressed={starred} disabled={!token || mutation.isPending}
       onClick={() => { if (token) mutation.mutate({ token, contentId }); }}>★</button>
     {mutation.isError && <span role="alert">{mutation.error instanceof Error ? mutation.error.message : "Unable to update star."}</span>}

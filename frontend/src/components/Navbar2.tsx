@@ -1,3 +1,4 @@
+import Modal from "./ui/Modal";
 import { useState, useEffect, useContext } from "react";
 import type { RefObject } from "react";
 import { Menu, X } from "lucide-react";
@@ -68,7 +69,7 @@ const Navbar2 = ({
         </div>
 
         <div className="flex justify-center items-center md:hidden relative">
-          <button
+          <button aria-label={menuOpen ? "Close menu" : "Open menu"}
             onClick={() => setMenuOpen((prev) => !prev)}
             className="cursor-pointer"
           >
@@ -79,18 +80,18 @@ const Navbar2 = ({
             )}
           </button>
 
-          {/* {menuOpen ? <MobileMenu /> : ""} */}
+
         </div>
       </div>
       <div>
-        {menuOpen && (
+        <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed inset-0 z-[50001] bg-white overflow-auto">
           <MobileSidebar
             settings={actualSettings}
             setSettings={actualSetSettings}
             menuOpen={menuOpen}
             setMenuOpen={setMenuOpen}
           />
-        )}
+        </Modal>
       </div>
     </div>
   );

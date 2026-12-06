@@ -146,14 +146,14 @@ const LoginPage = () => {
             <InputBox
               type="text"
               placeholder="Enter your username"
-              name="username"
+              name="username" autoComplete="username"
               value={username}
               changeEvent={handleUsernameChange}
             />
             <InputBox
               type="password"
               placeholder="Enter your password"
-              name="password"
+              name="password" autoComplete="current-password"
               value={password}
               changeEvent={handlePasswordChange}
             />

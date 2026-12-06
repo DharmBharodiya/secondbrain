@@ -1,3 +1,4 @@
+import { Input } from "../components/ui/Fields";
 import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -107,7 +108,7 @@ const ChatPage = () => {
       </div>
       {error && <p role="alert">{error}</p>}
       <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void handleQuestionSubmit(); }}>
-        <input
+        <Input label="Enter your question..."
           type="text"
           placeholder="Enter your question..."
           className={`outline-none border-orange-500 border-2 px-3 py-2 rounded-md flex-1 text-sm ${theme === "dark" ? "bg-gray-900 text-white" : "bg-white text-black"}`}

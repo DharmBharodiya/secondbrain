@@ -1,3 +1,4 @@
+import { Input } from "../ui/Fields";
 import { useContext } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 
@@ -6,6 +7,7 @@ type InputBoxProps = {
   placeholder: string;
   name: string;
   value: string;
+  autoComplete?: string;
   changeEvent: (e: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
@@ -14,12 +16,12 @@ const InputBox = ({
   placeholder,
   name,
   value,
-  changeEvent,
+  changeEvent, autoComplete,
 }: InputBoxProps) => {
   const { theme } = useContext(AuthContext);
 
   return (
-    <input
+    <Input label={name === "sharedQuote" ? "Share phrase" : name === "username" ? "Username" : "Password"} autoComplete={autoComplete}
       type={type}
       name={name}
       placeholder={placeholder}

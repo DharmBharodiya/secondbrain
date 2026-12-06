@@ -1,3 +1,4 @@
+import Modal from "./ui/Modal";
 import Button from "./Button";
 import { useState, useEffect, useContext } from "react";
 import { Menu, X, Sun, Moon } from "lucide-react";
@@ -96,20 +97,16 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
       <div className="hidden md:flex justify-center items-center">
         {!loggedIn ? (
           <>
-            <NavLink to="/login">
-              <Button
+            <Button to="/login"
                 text={"Log in"}
                 variant={theme === "dark" ? "dark" : "normal"}
               />
-            </NavLink>
-            <NavLink to="/signup">
-              <Button
+            <Button to="/signup"
                 text={"Sign Up"}
                 variant="orange"
                 extraStyles=" hover:shadow-orange-500 hover:shadow-xl transition-all duration-75"
               />
-            </NavLink>
-            <button className="ml-3 cursor-pointer" onClick={handleTheme}>
+            <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
               {theme === "dark" ? <Sun /> : <Moon />}
             </button>
           </>
@@ -121,7 +118,7 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
               clickEvent={handleLogout}
               extraStyles="hover:shadow-orange-500 hover:shadow-xl transition-all duration-75"
             />
-            <button className="ml-3 cursor-pointer" onClick={handleTheme}>
+            <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
               {theme === "dark" ? <Sun /> : <Moon />}
             </button>
           </>
@@ -129,8 +126,8 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
       </div>
 
       <div className="flex justify-center items-center md:hidden relative">
-        <button
-          onClick={() => setMenuOpen((prev) => !prev)}
+        <button aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((prev) => !prev)}
           className="cursor-pointer"
         >
           {!menuOpen ? (
@@ -140,30 +137,26 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
           )}
         </button>
 
-        {/* {menuOpen ? <MobileMenu /> : ""} */}
 
-        {menuOpen ? (
+
+        <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed right-4 top-24 z-[50001] rounded-2xl bg-white text-black p-8">
           <div
             className={`absolute -right-2 top-10 px-4 rounded-full bg-white/50 backdrop-blur-md shadow-md py-3 min-w-max flex  flex-col justify-between items-center `}
           >
             <div className="md:hidden flex justify-center items-center whitespace-nowrap">
               {!loggedIn ? (
                 <>
-                  <NavLink to="/login">
-                    <Button
+                  <Button to="/login"
                       text={"Log in"}
                       variant="normal"
                       extraStyles="w-full"
                     />
-                  </NavLink>
-                  <NavLink to="/signup">
-                    <Button
+                  <Button to="/signup"
                       text={"Sign Up"}
                       variant="orange"
                       extraStyles="w-full hover:shadow-orange-500 hover:shadow-xl transition-all duration-75"
                     />
-                  </NavLink>
-                  <button
+                  <button aria-label="Toggle theme"
                     className="ml-3 cursor-pointer w-full"
                     onClick={handleTheme}
                   >
@@ -178,16 +171,14 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
                     clickEvent={handleLogout}
                     extraStyles="hover:shadow-orange-500 hover:shadow-xl transition-all duration-75"
                   />
-                  <button className="ml-3 cursor-pointer" onClick={handleTheme}>
+                  <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
                     {theme === "dark" ? <Sun /> : <Moon />}
                   </button>
                 </>
               )}
             </div>
           </div>
-        ) : (
-          ""
-        )}
+        </Modal>
       </div>
     </div>
   );

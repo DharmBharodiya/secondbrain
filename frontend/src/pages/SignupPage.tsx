@@ -64,14 +64,14 @@ const SignupPage = () => {
             <InputBox
               type="text"
               placeholder="Enter your username"
-              name="username"
+              name="username" autoComplete="username"
               value={username}
               changeEvent={(e) => setUsername(e.target.value)}
             />
             <InputBox
               type="password"
               placeholder="Enter your password"
-              name="password"
+              name="password" autoComplete="new-password"
               value={password}
               changeEvent={(e) => setPassword(e.target.value)}
             />

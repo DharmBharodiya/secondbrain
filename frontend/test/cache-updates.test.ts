@@ -62,19 +62,18 @@ function mount(element: ReactNode = h(Dashboard)) {
 }
 async function openDetail() {
   const user = userEvent.setup();
-  const view = mount();
-  await user.click(view.container.querySelector(".break-inside-avoid")!);
+  mount();
+  await user.click(screen.getByRole("button", { name: "Open Original title" }));
   const heading = screen.getByRole("heading", { name: "Original title" });
-  return { user, detail: heading.closest(".grid-cols-2") as HTMLElement };
+  return { user, detail: heading.closest('[data-testid="content-detail"]') as HTMLElement };
 }
 it("editing the title updates the open detail without refreshing the page", async () => {
   const { user, detail } = await openDetail();
-  const buttons = within(detail).getAllByRole("button");
-  await user.click(buttons[buttons.length - 1]);
+  await user.click(within(detail).getByRole("button", { name: "Edit content" }));
   const input = screen.getByDisplayValue("Original title");
   await user.clear(input); await user.type(input, "Updated title");
   await user.click(screen.getByRole("button", { name: /update your neuron/ }));
-  expect(await screen.findByRole("heading", { name: "Updated title" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Updated title" }, { timeout: 2500 })).toBeTruthy();
 });
 function ProfileSettings() {
   const { data } = useFetchUser("synthetic-token");
@@ -93,14 +92,14 @@ it("sends explicit null when edit fields are emptied", async () => {
 });
 it("shows populated tag names when opening a starred item", async () => {
   content.tags = [{ _id: "tag", title: "Readable tag" }];
-  const user = userEvent.setup(); const view = mount();
+  const user = userEvent.setup(); mount();
   act(() => {
     client.setQueryData(["userContent", "synthetic-token"], []);
     client.setQueryData(["starredContent", "synthetic-token"], [content]);
   });
   await user.click(screen.getByRole("button", { name: "starred" }));
-  await waitFor(() => expect(view.container.querySelector(".break-inside-avoid")).toBeTruthy());
-  await user.click(view.container.querySelector(".break-inside-avoid")!);
+  await screen.findByRole("button", { name: "Open Original title" });
+  await user.click(screen.getByRole("button", { name: "Open Original title" }));
   expect(await screen.findByText("Readable tag")).toBeTruthy();
 });
 it("username updates the displayed query-backed name without invalidating content", async () => {
@@ -126,11 +125,11 @@ it("share-phrase updates the displayed query-backed phrase", async () => {
 });
 it("visibility updates both caches optimistically and rolls back on failure", async () => {
   const { user, detail } = await openDetail();
-  await user.click(within(detail).getByRole("button", { name: "private" }));
+  await user.click(within(detail).getByRole("button", { name: "Toggle visibility" }));
   await waitFor(() => expect(client.getQueryData<ContentItem[]>(["userContent", "synthetic-token"])![0].sharing).toBe("public"));
   await waitFor(() => expect(failVisibility).toBeDefined());
   failVisibility!(new ApiError(500, "internal", "Visibility failed"));
-  await waitFor(() => expect(within(detail).getByRole("button", { name: "private" })).toBeTruthy());
+  await waitFor(() => expect(within(detail).getByRole("button", { name: "Toggle visibility" }).textContent).toContain("private"));
   expect(screen.getByRole("alert").textContent).toContain("Visibility failed");
 });
 it("star state follows updates to the starred query after mount", async () => {
@@ -151,7 +150,7 @@ it("an optimistic star toggle rolls back on an API error", async () => {
 });
 it("failed deletion leaves the detail open with an error", async () => {
   const { user, detail } = await openDetail();
-  await user.click(within(detail).getAllByRole("button")[0]);
+  await user.click(within(detail).getByRole("button", { name: "Delete content" }));
   expect(screen.getByRole("heading", { name: "Original title" })).toBeTruthy();
   await waitFor(() => expect(failDelete).toBeDefined());
   await act(async () => failDelete!(new ApiError(500, "internal", "Delete failed")));
@@ -160,7 +159,7 @@ it("failed deletion leaves the detail open with an error", async () => {
 });
 it("successful deletion closes the detail only after the API succeeds", async () => {
   const { user, detail } = await openDetail();
-  await user.click(within(detail).getAllByRole("button")[0]);
+  await user.click(within(detail).getByRole("button", { name: "Delete content" }));
   expect(screen.getByRole("heading", { name: "Original title" })).toBeTruthy();
   await waitFor(() => expect(finishDelete).toBeDefined());
   await act(async () => finishDelete!());

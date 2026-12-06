@@ -1,5 +1,4 @@
 import Button from "./Button";
-import { NavLink } from "react-router";
 // import bgImage from "../assets/images/orange-gradient-1.jpg";
 // import bgImage2 from "../assets/images/bg-trans-2.png";
 import bgImage3 from "../assets/images/footerImage.png";
@@ -39,8 +38,7 @@ const Footer = () => {
         >
           Join the archive of thousands who have found a better way to think.
         </p>
-        <NavLink to={"/dashboard"}>
-          <Button
+        <Button to={"/dashboard"}
             text="Start your archive"
             variant="black"
             extraStyles={
@@ -51,7 +49,6 @@ const Footer = () => {
               <ArrowUpRightIcon />
             </div>
           </Button>
-        </NavLink>
       </div>
       <div
         className="md:h-[95%] md:w-[95%] w-[100%] h-full md:rounded-4xl"
