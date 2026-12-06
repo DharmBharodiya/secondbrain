@@ -1,3 +1,4 @@
+import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthContext } from "../Context/AuthContext";
@@ -375,21 +376,7 @@ const Dashboard = () => {
                             className={`${theme === "dark" ? "text-slate-300" : "text-slate-600 text-xs"} text-xs`}
                           >
                             {/* {content.title} */}
-                            {(() => {
-                              const createdDate = new Date(content.createdAt);
-                              const currentDate = new Date();
-                              const diffTime = Math.abs(
-                                currentDate.getTime() - createdDate.getTime(),
-                              );
-                              const diffDays = Math.ceil(
-                                diffTime / (1000 * 60 * 60 * 24),
-                              );
-                              return diffDays === 0
-                                ? "Today"
-                                : diffDays === 1
-                                  ? "1 day ago"
-                                  : `${diffDays} days ago`;
-                            })()}
+                            {formatContentDate(content.createdAt)}
                           </h1>
                           <h1
                             className={`${theme === "dark" ? "text-slate-300" : "text-slate-600 text-xs"} text-xs`}
