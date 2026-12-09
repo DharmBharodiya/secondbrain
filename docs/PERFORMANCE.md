@@ -100,3 +100,38 @@ Run `node scripts/optimize-images.mjs` from the outer repository. Sharp is a fro
 | quotes-2 | 128 | 1068 | 1670 |
 
 Both hero formats at 1920px are below 400,000 bytes for each theme. Image dimensions are reserved; the hero is eager/high priority, and other responsive images default to lazy/async.
+
+## Unused asset deletion evidence (item 2)
+
+Before deletion, `rg -n "bg-trans-|orange-gradient-|orange-bg-1|transparent-bg-|solar1|solarvid|solarNew|favicon.svg|icons.svg|assets/fonts" frontend/src frontend/index.html` returned no matches after removing the obsolete commented imports in the hero/footer. TypeScript import scanning likewise found no live imports. Both public SVG filenames have no source/HTML references. Each src/assets/fonts file was byte-for-byte identical to public/fonts/<same name>; CSS only references /fonts/... under public.
+
+| Deleted file | Bytes | Evidence |
+| --- | ---: | --- |
+| frontend/src/assets/images/bg-trans-1.png | 766179 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/bg-trans-2.png | 2357044 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/bg-trans-3.png | 3108733 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/orange-bg-1.jpg | 120380 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/orange-gradient-1.jpg | 193500 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/orange-gradient-2.jpg | 213718 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/orange-gradient-3.jpg | 212468 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/solar1.png | 1389391 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/solarNewDark.jpg | 11787791 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/solarNewLight.jpg | 7570052 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/solarvid.mp4 | 13215340 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/transparent-bg-1.png | 1593559 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/transparent-bg-2.png | 1538207 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/transparent-bg-3.png | 1036693 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/transparent-bg-4.png | 740834 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/images/transparent-bg-5.png | 1099360 | No source/HTML import, URL, or filename reference. |
+| frontend/src/assets/fonts/Advercase-Bold.ttf | 89816 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/Advercase-Regular.ttf | 90880 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond-Bold.ttf | 47264 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond-BoldItalic.ttf | 45724 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond-Italic.ttf | 46560 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond-Light.ttf | 47824 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond-LightItalic.ttf | 46068 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/src/assets/fonts/AppleGaramond.ttf | 47476 | No src import; identical public/fonts copy retained, referenced by CSS. |
+| frontend/public/favicon.svg | 9522 | No source/HTML reference; active favicon is /media/orange-logo-32.webp. |
+| frontend/public/icons.svg | 5031 | No source/HTML reference; active favicon is /media/orange-logo-32.webp. |
+
+Total removed from the working tree: 47419414 bytes across 26 files. Git history retains prior revisions.
