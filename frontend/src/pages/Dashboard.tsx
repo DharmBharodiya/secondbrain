@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
 import ContentPreview from "../features/content/ContentPreview";
@@ -24,12 +26,13 @@ import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
-import Settings from "../components/Settings";
-import ChatPage from "./ChatPage";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
 import type { ContentItem } from "../api/types";
+
+const Settings = lazy(() => import("../components/Settings"));
+const ChatPage = lazy(() => import("./ChatPage"));
 
 const Dashboard = () => {
   const [search, setSearch] = useState("");
@@ -143,10 +146,10 @@ const Dashboard = () => {
         className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
         trigger={<button type="button" aria-label="Chat with Archive" className="bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><Pizza className="w-7 h-7 text-white" /></button>}>
         <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Archive Bot</h2></div>
-        <div className="flex-1 min-h-0 overflow-auto"><ChatPage /></div>
+        <div className="flex-1 min-h-0 overflow-auto"><Suspense fallback={<Loading message="Loading panel..." />}><ChatPage /></Suspense></div>
       </Modal>
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
-      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Settings username={username} /></Modal>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
       <div className="h-screen w-full flex flex-col flex-1">
         <main ref={contentScrollRef} className="p-6 md:pt-10 flex items-center flex-col pt-30 h-screen max-w-full overflow-x-hidden overflow-y-auto">
           <div className="mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
