@@ -135,3 +135,7 @@ Before deletion, `rg -n "bg-trans-|orange-gradient-|orange-bg-1|transparent-bg-|
 | frontend/public/icons.svg | 5031 | No source/HTML reference; active favicon is /media/orange-logo-32.webp. |
 
 Total removed from the working tree: 47419414 bytes across 26 files. Git history retains prior revisions.
+
+## Vite configuration (item 4)
+
+Kept Vite 8.3.8 and the default config loader. Replaced __dirname/path.resolve with fileURLToPath(new URL("./src", import.meta.url)), preserving the absolute @ alias. The installed version?s compatibility warning explicitly identified __dirname. The following production build emitted neither the native-loader warning nor the >500 kB chunk warning. No warning-limit changes, manual vendor chunks, or major upgrades were used. The [Vite config documentation](https://vite.dev/config/) describes native ESM configuration loading, and [alias documentation](https://vite.dev/config/shared-options.html#resolve-alias) requires absolute filesystem aliases. We did not force native TypeScript loading on the older Node 22 patch in this workspace.
