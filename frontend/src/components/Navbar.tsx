@@ -1,11 +1,10 @@
+import ResponsiveImage from "./ResponsiveImage";
 import Modal from "./ui/Modal";
 import Button from "./Button";
 import { useState, useEffect, useContext } from "react";
 import { Menu, X, Sun, Moon } from "lucide-react";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
-import BlackLogo from "../assets/images/black-logo.PNG";
-import WhiteLogo from "../assets/images/white-logo.PNG";
 
 interface NavbarProps {
   scrollElement?: HTMLElement | null;
@@ -62,8 +61,8 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
     >
       <div className="ml-4 flex justify-center items-center">
         <NavLink to="/" className="flex justify-center items-center">
-          <img
-            src={theme === "dark" ? WhiteLogo : BlackLogo}
+          <ResponsiveImage
+            name={theme === "dark" ? "white-logo" : "black-logo"} sizes="28px"
             className="w-7 h-7 mr-2"
             alt="logo"
           />{" "}

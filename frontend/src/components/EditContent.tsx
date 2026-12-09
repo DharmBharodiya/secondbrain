@@ -1,8 +1,8 @@
+import ResponsiveImage from "./ResponsiveImage";
 import { Input, Select } from "./ui/Fields";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { Link, X } from "lucide-react";
-import whiteLogo from "../assets/images/white-logo.PNG";
 import { useUpdateContent } from "../hooks/useContentQueries";
 
 interface EditContentProps {
@@ -171,7 +171,7 @@ const EditContent = ({
           type="submit" disabled={editContentMutation.isPending}
         >
           update your neuron
-          <img className="ml-2 w-6 h-6" src={whiteLogo} alt="logo" />
+          <ResponsiveImage className="ml-2 w-6 h-6" name="white-logo" sizes="32px" alt="logo" />
         </button>
         {message !== "" && (
           <p

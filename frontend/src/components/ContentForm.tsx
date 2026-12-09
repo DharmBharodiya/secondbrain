@@ -1,8 +1,8 @@
+import ResponsiveImage from "./ResponsiveImage";
 import { Input, Select } from "./ui/Fields";
 import { useContext, useState } from "react";
 import { Link, X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
-import whiteLogo from "../assets/images/white-logo.PNG";
 import { useUploadNewContent } from "../hooks/useContentQueries";
 
 interface ContentFormProps {
@@ -231,7 +231,7 @@ const ContentForm = ({
           type="submit" disabled={uploadContentMutation.isPending}
         >
           add to your archive
-          <img className="ml-2 w-6 h-6" src={whiteLogo} alt="logo" />
+          <ResponsiveImage className="ml-2 w-6 h-6" name="white-logo" sizes="32px" alt="logo" />
         </button>
         {message !== "" && (
           <p

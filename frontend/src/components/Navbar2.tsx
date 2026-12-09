@@ -1,11 +1,10 @@
+import ResponsiveImage from "./ResponsiveImage";
 import Modal from "./ui/Modal";
 import { useState, useEffect, useContext } from "react";
 import type { RefObject } from "react";
 import { Menu, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
-import BlackLogo from "../assets/images/black-logo.PNG";
-import WhiteLogo from "../assets/images/white-logo.PNG";
 import MobileSidebar from "./MobileSidebar";
 
 interface NavbarProps {
@@ -55,8 +54,8 @@ const Navbar2 = ({
       <div className="flex justify-between w-full">
         <div className="ml-4 flex justify-center items-center">
           <NavLink to="/" className="flex justify-center items-center">
-            <img
-              src={theme === "dark" ? WhiteLogo : BlackLogo}
+            <ResponsiveImage
+              name={theme === "dark" ? "white-logo" : "black-logo"} sizes="28px"
               className="w-7 h-7 mr-2"
               alt="logo"
             />{" "}

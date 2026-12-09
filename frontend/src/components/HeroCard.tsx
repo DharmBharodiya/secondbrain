@@ -1,3 +1,5 @@
+import ResponsiveImage from "./ResponsiveImage";
+import type { OptimizedImageName } from "../assets/optimizedImages";
 import { useContext } from "react";
 import { AuthContext } from "../Context/AuthContext";
 
@@ -5,7 +7,7 @@ interface HeroCardProps {
   icon: string;
   title: string;
   description: string;
-  src: string;
+  image: OptimizedImageName;
   extraStyles?: string;
 }
 
@@ -13,7 +15,7 @@ const HeroCard = ({
   icon: Icon,
   title,
   description,
-  src,
+  image,
   extraStyles,
 }: HeroCardProps) => {
   const { theme } = useContext(AuthContext);
@@ -36,9 +38,9 @@ const HeroCard = ({
         </p>
       </div>
       <div className="w-full h-40 rounded-md mt-3">
-        <img
+        <ResponsiveImage
           className="w-full h-40 object-cover rounded-md"
-          src={src}
+          name={image} sizes="(min-width: 768px) 40vw, 100vw"
           alt={title}
         />
       </div>

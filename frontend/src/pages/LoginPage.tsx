@@ -1,10 +1,10 @@
+import ResponsiveImage from "../components/ResponsiveImage";
 import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 import Navbar from "../components/Navbar";
 import { useLogin } from "../hooks/useContentQueries";
-import orange1 from "../assets/images/orange-1.jpeg";
 
 const LoginPage = () => {
   const [username, setUsername] = useState("");
@@ -129,7 +129,7 @@ const LoginPage = () => {
       <Navbar />
       <div className="mt-30 md:mt-4 flex-col md:flex md:flex-row justify-center items-center">
         <div className="hidden md:block rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange1} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-1" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
         <div className="md:ml-10 w-80">
           <div className="flex justify-center items-center flex-col">
@@ -186,7 +186,7 @@ const LoginPage = () => {
           </form>
         </div>
         <div className="block md:hidden mt-4 md:mt-0 rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange1} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-1" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
       </div>
     </>

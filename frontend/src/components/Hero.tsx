@@ -1,11 +1,6 @@
+import ResponsiveImage from "./ResponsiveImage";
 import Button from "./Button";
 import { useNavigate } from "react-router";
-// import bgImage from "../assets/images/bg-trans-3.png";
-// import bgImage2 from "../assets/images/bg-trans-3.png";
-import whiteLogo from "../assets/images/white-logo.PNG";
-import bgImage3 from "../assets/images/solar2.jpg";
-import bgDarkImage from "../assets/images/solardark1.jpg";
-// import orangeLogo from "../assets/images/orange-logo.PNG";
 import { useContext } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import {
@@ -23,24 +18,12 @@ const Hero = () => {
   const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const { theme } = useContext(AuthContext);
-  // let image = bgImage;
-  let image = bgImage3;
-  if (theme === "dark") {
-    image = bgDarkImage;
-  } else {
-    image = bgImage3;
-  }
-
   return (
     <div
-      className="w-full overflow-x-hidden flex flex-col justify-center items-center h-[80vh] md:h-screen relative"
-      style={{
-        backgroundImage: `url(${image})`,
-        backgroundSize: "cover",
-        backgroundPosition: "bottom",
-        width: "100vw",
-      }}
+      className="w-full overflow-x-hidden flex flex-col justify-center items-center h-[80vh] md:h-screen relative isolate"
+      style={{ width: "100vw" }}
     >
+      <ResponsiveImage name={theme === "dark" ? "solardark1" : "solar2"} sizes="100vw" priority alt="" pictureClassName="absolute inset-0 -z-10" className="w-full h-full object-cover object-bottom" />
       {/* <div className="bg-orange-500/40 backdrop-blur-2xl p-2.5 shadow-orange-500 rounded-full absolute top-105 left-40">
         <Link size={20} className="z-10" />
         <div className="w-full h-full bg-orange-500 blur-md absolute top-0 left-0 z-5 opacity-40"></div>
@@ -99,8 +82,7 @@ const Hero = () => {
               " shadow-orange-500 shadow-lg font-semibold flex justify-center items-center"
             }
           >
-            <img
-              src={whiteLogo}
+            <ResponsiveImage name="white-logo" sizes="28px"
               className="w-7 h-7 ml-2 self-start"
               alt="logo"
             />

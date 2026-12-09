@@ -1,7 +1,6 @@
+import ResponsiveImage from "../ResponsiveImage";
 import { NavLink, useNavigate } from "react-router";
 
-import BlackLogo from "../../assets/images/black-logo.PNG";
-import WhiteLogo from "../../assets/images/white-logo.PNG";
 import { useContext, useState } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 import Button from "../Button";
@@ -73,8 +72,8 @@ const Sidebar = ({
     >
       <div className="ml-4 mt-6 flex">
         <NavLink to="/" className="flex justify-center items-center">
-          <img
-            src={theme === "dark" ? WhiteLogo : BlackLogo}
+          <ResponsiveImage
+            name={theme === "dark" ? "white-logo" : "black-logo"} sizes="28px"
             className="w-7 h-7 mr-2"
             alt="logo"
           />{" "}
