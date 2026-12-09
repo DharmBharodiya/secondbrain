@@ -2,7 +2,7 @@ import type { PreviewProps } from "../../types";
 import { parse } from "../youtube";
 import { useState } from "react";
 
-const YouTubeBanner = ({ item }: PreviewProps) => {
+const YouTubeBanner = ({ item, size }: PreviewProps) => {
   const videoId = parse(item.link)!;
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -28,6 +28,7 @@ const YouTubeBanner = ({ item }: PreviewProps) => {
         >
           <img
             src={thumbnailUrl}
+            loading={size === "detail" ? "eager" : "lazy"} decoding="async"
             alt={item.title}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
