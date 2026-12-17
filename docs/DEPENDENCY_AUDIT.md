@@ -1,5 +1,49 @@
 # Dependency audit
 
+## Refresh: 2026-12-17
+
+Ran `npm audit --json`, then `npm audit fix` without `--force` in both folders. The failing baseline audit reported four affected backend packages (one moderate, three critical), rather than four independent vulnerabilities. The underlying driver has three advisories, detailed below. Frontend audit reported zero findings and its package/lockfile were unchanged.
+
+### Initial affected packages and paths
+
+| Package | Audit severity | Dependency path before fix | Runtime or development | Advisory relationship |
+| --- | --- | --- | --- | --- |
+| `mongodb` | Critical (aggregate) | `mongoose@9.12.3 > mongodb@7.8.0`; `mongodb-memory-server@11.3.0 > mongodb-memory-server-core@11.3.0 > mongodb@7.5.0` | Runtime 7.8.0: moderate OIDC advisory only; dev 7.5.0: all three advisories | Three driver advisories below |
+| `mongodb-memory-server` | Critical | Direct devDependency, through core and its driver | Development only | Inherits driver findings; no separate advisory |
+| `mongodb-memory-server-core` | Critical | `mongodb-memory-server > mongodb-memory-server-core > mongodb` | Development only | Inherits driver findings; no separate advisory |
+| `mongoose` | Moderate | Direct runtime dependency, through `mongodb@7.8.0` | Runtime | Inherits OIDC advisory only; no separate advisory |
+
+### Underlying advisories and source reachability
+
+| Package / advisory ID | Title | Severity / patched version | Does our code reach the vulnerable functionality? |
+| --- | --- | --- | --- |
+| `mongodb`: [GHSA-qmhq-mh7j-xr7c](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) | MongoDB Node.js driver SRV validation can redirect database traffic outside the expected domain | Critical; fixed in 7.8.0 | Runtime driver was already patched. The affected development driver uses local in-memory MongoDB, not SRV discovery. Runtime configuration permits SRV URIs, but no affected runtime version was installed. Exploitation requires a crafted DNS SRV response. |
+| `mongodb`: [GHSA-77w5-j825-v4qm](https://github.com/advisories/GHSA-77w5-j825-v4qm) | MongoDB Node.js driver timeout can expose other users' database replies | High; fixed in 7.8.0 | Runtime driver was already patched. Neither source nor tests configure experimental `timeoutMS`, required to trigger the affected connection-pool behavior in the older test driver. |
+| `mongodb`: [GHSA-c5cf-gf4q-92vj](https://github.com/advisories/GHSA-c5cf-gf4q-92vj) | MongoDB Node.js Driver: OIDC ENVIRONMENT confusion bypasses ALLOWED_HOSTS and leaks human-callback bearer tokens | Moderate; fixed in 7.9.0 | Both original driver versions were affected, including runtime. Application and tests supply no OIDC human/machine callback or authentication options. This vulnerable callback path is not reached by current code. |
+
+Source evidence: `backend/src/db.ts:5` calls `mongoose.connect(uri)` with no options; `backend/src/config/env.ts` accepts MongoDB/SRV URI formats. `backend/test/helpers.ts` imports `MongoMemoryServer`, creates a local test instance and passes its `getUri("archive_security_test")` result to the application. Search command: `rg -n -i 'oidc|human.?callback|authmechanism|allowed.?hosts|timeoutms|sockettimeout|clientoperationtimeout|MongoClient|mongodb-memory-server|mongoose.connect' backend/src backend/test`. Matches were only `mongoose.connect` and the memory-server import. No application source directly imports the MongoDB driver. These are static reachability findings, not an exploit test; local secrets and the real database were not inspected or used.
+
+### Applied resolution
+
+The non-forced fix updated Mongoose 9.12.3 → 9.13.6, selecting runtime driver 7.9.1, and memory-server/core 11.3.0 → 11.5.0. It resolved the runtime moderate finding but left three inherited critical package entries: core still requested `mongodb: ~7.5.0`. npm's remaining automatic recommendation was memory-server 12, a major upgrade.
+
+Instead, `backend/package.json` narrowly overrides `mongodb-memory-server-core`'s driver to **7.9.1**, the same patched major as the runtime driver. No runtime dependency or unrelated tool is overridden. Both installed drivers are now 7.9.1; memory-server remains on major 11. Compatible transitive lockfile updates from the requested audit fix include saslprep, BSON, tar-stream and bare/buffer utility dependencies. No application code changed and no major upgrade was applied.
+
+| Repository | Before | After non-forced fix | Final |
+| --- | --- | --- | --- |
+| Backend | 1 moderate, 3 critical | 3 critical (test dependency chain) | 0 |
+| Frontend | 0 | 0 | 0 |
+
+Full local CI verification on Node 22.13.1:
+
+| Folder | Commands and results |
+| --- | --- |
+| Backend | `npm ci`, `npm run typecheck`, `npm test` (126 passing tests, 15 files), `npm run build`: all passed. `npm ls mongodb mongoose mongodb-memory-server mongodb-memory-server-core --all` confirms both drivers are 7.9.1 with no invalid dependencies. |
+| Frontend | `npm ci`, `npm run typecheck`, `npm run lint` (zero errors/warnings), `npm test` (127 passing tests, 17 files), `npm run build`: all passed. No frontend files changed, so no nested commit is needed. |
+| Audits | Fresh `npm audit --json` in each folder: zero findings at every severity. No remaining advisory requires a major upgrade. |
+
+Verification used `MONGOMS_DISABLE_POSTINSTALL=true` for clean installs, matching CI. The first backend test attempt could not download the newly selected MongoDB 8.2.11 binary under sandbox network restrictions (12 suites failed during setup, 22 tests passed). Retrying with permitted network access downloaded that test binary and all 126 tests passed with the default configuration. A frontend audit request was likewise retried successfully with registry access and a workspace-local npm cache. Frontend npm emitted a non-blocking EPERM cleanup warning for the optional WASM binding's `@emnapi/core` directory; installation exited successfully and every frontend check passed. No existing processes were stopped, no live server or real database was started, and `.env` was not changed. No verification remains skipped or blocked.
+
 ## Refresh: 2026-12-06
 
 Ran `npm audit`, `npm audit fix` without `--force`, then `npm audit` in both folders.

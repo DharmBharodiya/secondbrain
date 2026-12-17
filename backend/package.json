@@ -41,6 +41,11 @@
     "@types/jsonwebtoken": "^9.0.10",
     "typescript": "^5.9.3"
   },
+  "overrides": {
+    "mongodb-memory-server-core": {
+      "mongodb": "7.9.1"
+    }
+  },
   "engines": {
     "node": ">=22 <23"
   }
