@@ -140,30 +140,35 @@ const Dashboard = () => {
 
 
   return <>
-    <div className="md:hidden"><Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} /></div>
     <div className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
-      <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
+
+      <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
+      <div className="h-screen w-full min-w-0 flex flex-col flex-1">
+        <main ref={contentScrollRef} className="p-4 md:p-6 md:pt-10 flex items-center flex-col h-screen w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto">
+          <div className="dashboard-title mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
+          <header role="banner" aria-label="Dashboard controls" className="dashboard-header mb-10 w-full">
+            <div data-header-row="top" className="dashboard-topbar">
+              <Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} />
+              <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
+              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
+              trigger={<button type="button" aria-label="Add content" className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
+              <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
+            </Modal>
+              <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
+              <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
         className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
-        trigger={<button type="button" aria-label="Chat with Archive" className="bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><Pizza className="w-7 h-7 text-white" /></button>}>
+        trigger={<button type="button" aria-label="Chat with Archive" className="dashboard-chat bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><Pizza className="w-7 h-7 text-white" /></button>}>
         <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Archive Bot</h2></div>
         <div className="flex-1 min-h-0 overflow-auto"><Suspense fallback={<Loading message="Loading panel..." />}><ChatPage /></Suspense></div>
       </Modal>
-      <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
-      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
-      <div className="h-screen w-full flex flex-col flex-1">
-        <main ref={contentScrollRef} className="p-6 md:pt-10 flex items-center flex-col pt-30 h-screen max-w-full overflow-x-hidden overflow-y-auto">
-          <div className="mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
-          <div className="mb-10 flex justify-center items-center w-full">
-            <Input label="Search your archive" type="search" placeholder="Search..." className="font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
-            <button aria-label="Search" className="bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
-            <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
-              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
-              trigger={<button type="button" aria-label="Add content" className="bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
-              <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
-            </Modal>
-            <button className="bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
-          </div>
-          <div className="mb-3 min-h-6">
+            </div>
+            <div data-header-row="search" className="dashboard-search">
+              <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
+              <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
+            </div>
+          </header>
+          <div className="dashboard-share-feedback mb-3 min-h-6">
             {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
               : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
               : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">Access Sharable Link</a> : null}
@@ -172,7 +177,7 @@ const Dashboard = () => {
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
             {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
           </Modal>
-          <div className="w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
+          <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
             {collectionError ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
               : collectionPending ? <p role="status">Loading your collection...</p>
               : searchUserContent.length ? searchUserContent.map((content: ContentItem) => <article key={content._id} className="break-inside-avoid relative group mb-2.5 w-full max-h-fit">

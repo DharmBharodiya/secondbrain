@@ -74,6 +74,46 @@
   --font-advercase: "Advercase", serif;
 }
 
+.dashboard-header { display: grid; gap: 12px; min-width: 0; max-width: 100%; margin-bottom: 16px; order: 0; }
+.dashboard-topbar { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 4px; align-items: center; }
+.dashboard-mobile-navigation { display: contents; }
+.dashboard-topbar :is(.dashboard-brand, .dashboard-add, .dashboard-share, .dashboard-chat, .dashboard-theme, .dashboard-menu) {
+  display: flex; align-items: center; justify-content: center; justify-self: center;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 8px;
+  position: static; grid-row: 1;
+}
+.dashboard-brand { grid-column: 1; }
+.dashboard-add { grid-column: 2; }
+.dashboard-share { grid-column: 3; }
+.dashboard-chat { grid-column: 4; }
+.dashboard-theme { grid-column: 5; }
+.dashboard-menu { grid-column: 6; }
+.dashboard-search { display: flex; align-items: center; width: 100%; min-width: 0; }
+.dashboard-search-input { width: 100%; flex: 1; min-width: 0; }
+.dashboard-search-button { width: 44px; height: 44px; flex-shrink: 0; margin-right: 0; }
+.dashboard-share-feedback { order: 1; width: 100%; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.dashboard-title { order: 2; max-width: 100%; overflow-wrap: anywhere; }
+.dashboard-collection { order: 3; min-width: 0; }
+@media (min-width: 48rem) {
+  .dashboard-header { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 40px; }
+  .dashboard-topbar { display: contents; }
+  .dashboard-mobile-navigation { display: none; }
+  .dashboard-header .dashboard-search { order: 0; width: auto; flex: 1; }
+  .dashboard-search-input { width: auto; flex: 1; }
+  .dashboard-search-button { width: auto; height: auto; margin-right: 8px; }
+  .dashboard-topbar .dashboard-add, .dashboard-topbar .dashboard-share {
+    width: auto; height: auto; min-width: 0; min-height: 0;
+  }
+  .dashboard-topbar .dashboard-add { order: 1; margin-right: 8px; }
+  .dashboard-topbar .dashboard-share { order: 2; }
+  .dashboard-topbar .dashboard-chat {
+    position: absolute; bottom: 40px; right: 60px; padding: 12px;
+    width: auto; height: auto; min-width: 0; min-height: 0;
+  }
+  .dashboard-title, .dashboard-share-feedback, .dashboard-collection { order: 0; }
+  .dashboard-share-feedback { width: auto; }
+}
+
 :where(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: 3px solid #c2410c;
   outline-offset: 3px;
