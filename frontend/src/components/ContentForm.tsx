@@ -1,6 +1,6 @@
 import ResponsiveImage from "./ResponsiveImage";
 import { Input, Select } from "./ui/Fields";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Link, X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
 import { useUploadNewContent } from "../hooks/useContentQueries";
@@ -30,6 +30,14 @@ const ContentForm = ({
   const [sharing, setSharing] = useState("private");
 
   const uploadContentMutation = useUploadNewContent();
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  const resetForm = () => {
+    clearTimeout(closeTimer.current);
+    setTitle(""); setType(""); setLink(""); setTags(""); setNotes("");
+    setFile(null); setSharing("private"); setMessage(""); setStatus("error");
+  };
 
   const tagsSorted = () => {
     const newTags = tags
@@ -55,7 +63,8 @@ const ContentForm = ({
   };
 
   const handleSubmit = async () => {
-    if (uploadContentMutation.isPending) return;
+    if (uploadContentMutation.isPending || status === "success") return;
+    setMessage("");
     setStatus("error");
     // Validate required fields
     if (!title.trim()) {
@@ -102,18 +111,11 @@ const ContentForm = ({
           formData,
         });
 
+        resetForm();
         setStatus("success");
         setMessage(result);
 
-        // Reset form fields
-        setTitle("");
-        setType("");
-        setLink("");
-        setTags("");
-        setNotes("");
-        setFile(null);
-
-        setTimeout(() => {
+        closeTimer.current = setTimeout(() => {
           contentFormOpenFunction(false);
         }, 1000);
 
@@ -143,7 +145,7 @@ const ContentForm = ({
       <div>
         <h1 className="font-advercase text-xl">add something worth keeping</h1>
       </div>
-      <form className="w-full flex justify-center items-center flex-col mt-5" onSubmit={event => { event.preventDefault(); void handleSubmit(); }}>
+      <form className="w-full flex justify-center items-center flex-col mt-5" onSubmit={event => { event.preventDefault(); void handleSubmit(); }} onReset={event => { event.preventDefault(); resetForm(); }}>
         <Input label="Give it a name.."
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
           type="text"
@@ -228,13 +230,14 @@ const ContentForm = ({
         </div>
         <button
           className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-orange-600 px-3 py-2 rounded-md text-white mt-3"
-          type="submit" disabled={uploadContentMutation.isPending}
+          type="submit" disabled={uploadContentMutation.isPending || status === "success"}
         >
           add to your archive
           <ResponsiveImage className="ml-2 w-6 h-6" name="white-logo" sizes="32px" alt="logo" />
         </button>
         {message !== "" && (
           <p
+            role={status === "error" ? "alert" : "status"}
             className={`text-center text-sm mt-3 ${
               status === "error"
                 ? "text-red-600"
@@ -245,9 +248,6 @@ const ContentForm = ({
           </p>
         )}
 
-        {title.length <= 0 && (
-          <p className="text-red-600">Please enter title</p>
-        )}
       </form>
     </div>
   );
