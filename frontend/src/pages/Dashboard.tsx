@@ -151,7 +151,7 @@ const Dashboard = () => {
             <div data-header-row="top" className="dashboard-topbar">
               <Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} />
               <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
-              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
+              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] md:w-auto max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
               trigger={<button type="button" aria-label="Add content" className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
               <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
             </Modal>
