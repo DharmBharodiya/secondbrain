@@ -28,7 +28,11 @@ export async function runMigrations(db: Db, migrations: Migration[], options: Op
   const selected = direction === "up" ? migrations.filter(item => !ids.has(item.id))
     : migrations.filter(item => ids.has(item.id)).reverse().slice(0, 1);
   // Preflight all pending migrations before changing any data or indexes.
-  for (const migration of selected) log(`${migration.id} ${direction}: ${JSON.stringify(await migration.plan(db, direction))}`);
+  for (const migration of selected) {
+    const plan = await migration.plan(db, direction);
+    log(`${migration.id} ${direction}: ${JSON.stringify(plan)}`);
+    if (plan.blockingDuplicates) throw new Error("Board hash duplicates block migration; no changes made");
+  }
   if (options.dryRun) return;
   if (options.confirmDb !== db.databaseName) throw new Error(`Writing requires --confirm-db ${db.databaseName}`);
   await history.insertOne({ _id: "__lock", appliedAt: new Date() });

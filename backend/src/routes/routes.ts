@@ -12,7 +12,7 @@ import {
 import { AuthMiddleware } from "../middlewares/AuthMiddleware.js";
 import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
-import { generateHash } from "../utils/utils.js";
+import { generateBoardSlug } from "../utils/utils.js";
 import * as z from "zod";
 import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
@@ -502,7 +502,7 @@ router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = new mongoose.Types.ObjectId(req.id);
   const board = share
     ? await LinkModel.findOneAndUpdate({ userId }, {
-        $set: { share: true }, $setOnInsert: { hash: generateHash(10), userId },
+        $set: { share: true }, $setOnInsert: { hash: generateBoardSlug(), userId },
       }, { upsert: true, returnDocument: "after" })
     : await LinkModel.findOneAndUpdate({ userId }, { $set: { share: false } }, { returnDocument: "after" });
   if (!board) return res.status(404).json({ error: { code: "not_found", message: "Board not found." }, message: "Board not found." });
