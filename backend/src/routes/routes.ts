@@ -523,7 +523,7 @@ router.get("/brain/:shareId", async (req, res) => {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
-      }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+      }).sort({ createdAt: -1 }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
 
       const owner = await UserModel.findById(brain.userId)
         .select("username sharedQuote")

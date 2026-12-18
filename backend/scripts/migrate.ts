@@ -22,7 +22,10 @@ try {
   const databaseName = decodeURIComponent(name);
   console.log(`Database: ${databaseName}`);
   // Refuse writes before opening a database connection; never load application models.
-  if (action !== "status" && !dryRun && confirmDb !== databaseName) throw new Error(`Writing requires --confirm-db ${databaseName}`);
+  if (action !== "status" && !dryRun && confirmDb !== databaseName) {
+    console.error(`Writing requires --confirm-db ${databaseName}`);
+    throw new Error("Database confirmation mismatch");
+  }
   await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
   await runMigrations(mongoose.connection.db!, migrations, { action, dryRun, ...(confirmDb === undefined ? {} : { confirmDb }) });
 } catch {

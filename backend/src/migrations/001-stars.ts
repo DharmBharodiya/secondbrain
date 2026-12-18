@@ -1,4 +1,5 @@
 import type { Migration, Db } from "./runner.js";
+import { hasIndex } from "./runner.js";
 
 async function removals(db: Db) {
   const duplicateGroups = await db.collection("starreds").aggregate<{ ids: import("mongoose").Types.ObjectId[] }>([
@@ -18,10 +19,11 @@ async function removals(db: Db) {
 
 export const starsMigration: Migration = {
   id: "001-stars",
-  async plan(db, direction) {
-    if (direction === "down") return { restore: await db.collection("migration_001_stars_backup").countDocuments(), indexesToDrop: 1 };
+  async plan(db, direction): Promise<Record<string, number>> {
+    const exists = await hasIndex(db, "starreds", "stars_user_content_unique");
+    if (direction === "down") return { restore: await db.collection("migration_001_stars_backup").countDocuments(), indexesToDrop: Number(exists) };
     const { ids, duplicates, orphans } = await removals(db);
-    return { duplicates, orphans, remove: ids.length, indexesToCreate: 1 };
+    return { duplicates, orphans, remove: ids.length, indexesToCreate: Number(!exists) };
   },
   async up(db) {
     const { ids } = await removals(db);

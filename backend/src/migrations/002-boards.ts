@@ -1,4 +1,5 @@
 import type { Db, Migration } from "./runner.js";
+import { hasIndex } from "./runner.js";
 
 async function duplicates(db: Db) {
   const groups = await db.collection("links").aggregate([
@@ -10,9 +11,10 @@ async function duplicates(db: Db) {
 }
 export const boardsMigration: Migration = {
   id: "002-boards",
-  async plan(db, direction) {
-    return direction === "down" ? { indexesToDrop: 1 }
-      : { blockingDuplicates: await duplicates(db), indexesToCreate: 1 };
+  async plan(db, direction): Promise<Record<string, number>> {
+    const exists = await hasIndex(db, "links", "board_hash_unique");
+    return direction === "down" ? { indexesToDrop: Number(exists) }
+      : { blockingDuplicates: await duplicates(db), indexesToCreate: Number(!exists) };
   },
   async up(db) {
     if (await duplicates(db)) throw new Error("Board hash duplicates exist; resolve manually before migration");
