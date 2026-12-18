@@ -1,0 +1,49 @@
+import type { mongo } from "mongoose";
+export type Db = mongo.Db;
+
+export interface Migration {
+  id: string;
+  plan(db: Db, direction: "up" | "down"): Promise<Record<string, number>>;
+  up(db: Db): Promise<void>;
+  down(db: Db): Promise<void>;
+}
+interface Options {
+  action: "status" | "up" | "down";
+  dryRun?: boolean;
+  confirmDb?: string;
+  log?: (line: string) => void;
+}
+
+export async function runMigrations(db: Db, migrations: Migration[], options: Options) {
+  const log = options.log ?? console.log;
+  log(`Database: ${db.databaseName}`);
+  const history = db.collection<{ _id: string; appliedAt: Date }>("migrations");
+  const applied = await history.find({ _id: { $ne: "__lock" } }).toArray();
+  const ids = new Set(applied.map(item => item._id));
+  if (options.action === "status") {
+    for (const migration of migrations) log(`${migration.id}: ${ids.has(migration.id) ? "applied" : "pending"}`);
+    return;
+  }
+  const direction = options.action;
+  const selected = direction === "up" ? migrations.filter(item => !ids.has(item.id))
+    : migrations.filter(item => ids.has(item.id)).reverse().slice(0, 1);
+  // Preflight all pending migrations before changing any data or indexes.
+  for (const migration of selected) log(`${migration.id} ${direction}: ${JSON.stringify(await migration.plan(db, direction))}`);
+  if (options.dryRun) return;
+  if (options.confirmDb !== db.databaseName) throw new Error(`Writing requires --confirm-db ${db.databaseName}`);
+  await history.insertOne({ _id: "__lock", appliedAt: new Date() });
+  try {
+    for (const migration of selected) {
+      if (direction === "up") {
+        await migration.up(db);
+        await history.insertOne({ _id: migration.id, appliedAt: new Date() });
+      } else {
+        await migration.down(db);
+        await history.deleteOne({ _id: migration.id });
+      }
+      log(`${migration.id}: ${direction} complete`);
+    }
+  } finally {
+    await history.deleteOne({ _id: "__lock" });
+  }
+}

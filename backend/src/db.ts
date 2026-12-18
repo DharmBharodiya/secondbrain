@@ -3,7 +3,7 @@ import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
-  return mongoose.connect(uri);
+  return mongoose.connect(uri, { autoIndex: env.NODE_ENV !== "production" });
 }
 
 const UserSchema = new Schema({
