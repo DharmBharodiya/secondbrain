@@ -1,9 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ connect: vi.fn(), disconnect: vi.fn(async () => {}), config: vi.fn() }));
 vi.mock("dotenv", () => ({ default: { config: mocks.config } }));
-vi.mock("mongoose", () => ({ default: { connect: mocks.connect, disconnect: mocks.disconnect } }));
+vi.mock("mongoose", () => ({ default: { connect: mocks.connect, disconnect: mocks.disconnect,
+  connection: { db: { databaseName: "archive_security_test", collection: () => ({ find: () => ({ toArray: async () => [] }) }) } },
+} }));
 const originalArgs = process.argv;
 const originalExit = process.exitCode;
+
+it("prints the database name exactly once for a successful CLI status command", async () => {
+  vi.stubEnv("MONGODB_URI", "mongodb://127.0.0.1/archive_security_test");
+  process.argv = ["node", "migrate.ts", "status"];
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  await import("../scripts/migrate.js");
+  expect(log.mock.calls.flat().filter(line => line === "Database: archive_security_test")).toHaveLength(1);
+});
 afterEach(() => {
   process.argv = originalArgs;
   process.exitCode = originalExit;

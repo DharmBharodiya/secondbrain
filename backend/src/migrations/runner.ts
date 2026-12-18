@@ -17,11 +17,12 @@ interface Options {
   dryRun?: boolean;
   confirmDb?: string;
   log?: (line: string) => void;
+  logDatabase?: boolean;
 }
 
 export async function runMigrations(db: Db, migrations: Migration[], options: Options) {
   const log = options.log ?? console.log;
-  log(`Database: ${db.databaseName}`);
+  if (options.logDatabase !== false) log(`Database: ${db.databaseName}`);
   const history = db.collection<{ _id: string; appliedAt: Date }>("migrations");
   const writing = options.action !== "status" && !options.dryRun;
   if (writing && options.confirmDb !== db.databaseName) throw new Error(`Writing requires --confirm-db ${db.databaseName}`);
