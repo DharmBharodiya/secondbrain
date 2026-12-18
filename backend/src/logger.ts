@@ -17,7 +17,7 @@ function redactFields(value: unknown, seen = new WeakSet<object>()): unknown {
   seen.add(value);
   if (Array.isArray(value)) return value.map(item => redactFields(item, seen));
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
-    /password|token|authorization|cookie|secret|api_?key/i.test(key) ? "[REDACTED]" : redactFields(item, seen)]));
+    /password|sharedQuote|token|authorization|cookie|secret|api_?key/i.test(key) ? "[REDACTED]" : redactFields(item, seen)]));
 }
 
 export function createLogger(options: { environment?: string; stream?: DestinationStream } = {}) {

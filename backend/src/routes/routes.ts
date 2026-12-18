@@ -63,10 +63,13 @@ router.param("contentId", (_req, _res, next, value: string) => {
 });
 
 // Zod schemas
+const taglineSchema = z.string().trim().max(120, "Board tagline must be at most 120 characters.");
+const taglinePasswordMessage = "Your tagline can't be the same as your password.";
+const taglinePasswordError = { error: { code: "tagline_matches_password", message: taglinePasswordMessage }, message: taglinePasswordMessage };
 const authSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  sharedQuote: z.string(),
+  sharedQuote: taglineSchema.default(""),
 });
 
 const loginSchema = z.object({
@@ -74,9 +77,10 @@ const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-router.post("/signup", signupLimiter, async (req, res) => {
+router.post("/signup", signupLimiter, async (req, res, next) => {
   try {
     const { username, password, sharedQuote } = authSchema.parse(req.body);
+    if (sharedQuote && sharedQuote === password) return res.status(400).json(taglinePasswordError);
 
     const userAlreadyExists = await UserModel.findOne({ username });
 
@@ -95,7 +99,7 @@ router.post("/signup", signupLimiter, async (req, res) => {
     res.status(201).json({ message: "Signed Up successfully." });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ errors: error });
+      return next(error);
     }
     res.status(500).json({ message: "Server error" });
   }
@@ -173,11 +177,10 @@ router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 
 router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = req.userId;
-  const { sharedQuote } = req.body;
-
-  if (!sharedQuote) {
-    return res.status(400).json({ message: "Shared quote is required." });
-  }
+  const { sharedQuote } = z.object({ sharedQuote: taglineSchema }).parse(req.body);
+  const user = await UserModel.findById(userId).select("+password").lean();
+  if (!user) return res.status(404).json({ message: "User not found." });
+  if (sharedQuote && await bcrypt.compare(sharedQuote, user.password)) return res.status(400).json(taglinePasswordError);
 
   const result = await UserModel.updateOne(
     { _id: new mongoose.Types.ObjectId(userId) },

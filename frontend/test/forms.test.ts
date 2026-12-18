@@ -42,11 +42,11 @@ it.each([[false, "Error-free update", "text-green-600"], [true, "Saved successfu
     expect((await screen.findByText(message)).className).toContain(color);
   });
 it.each([
-  ["signup", () => h(SignupPage), "Sign Up", ["Enter your username", "Enter your password", "Enter your share phrase"]],
+  ["signup", () => h(SignupPage), "Sign Up", ["Enter your username", "Enter your password", "e.g. Things I'm learning about photography"]],
   ["add", () => h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }), /add to your archive/, ["Give it a name.."]],
   ["edit", () => h(EditContent, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }), /update your neuron/, ["Give it a name.."]],
   ["username", () => h(Settings, { username: "Old" }), "Update Username", ["Username"]],
-  ["phrase", () => h(Settings, { username: "Old" }), "Update Quote", ["Enter your shared quote..."]],
+  ["phrase", () => h(Settings, { username: "Old" }), "Update Quote", ["e.g. Things I'm learning about photography"]],
   ["password", () => h(Settings, { username: "Old" }), "Update Password", ["Old password", "New password", "Confirm new password"]],
   ["chat", () => h(ChatPage), "Ask", ["Enter your question..."]],
   ["comment", () => h(CommentsPage, { shareId: "board" }), "Post", ["Add a comment..."]],

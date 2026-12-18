@@ -26,6 +26,7 @@ const ShareBoard = () => {
 
   const userContent = result?.content;
   const userData = result?.shareQuote;
+  const tagline = userData?.sharedQuote?.trim();
 
 
 
@@ -55,7 +56,7 @@ const ShareBoard = () => {
           <h1 className="text-xl md:text-3xl font-advercase mb-2">
             {userData?.username}'s Shared Archive
           </h1>
-          <h1 className="text-sm md:text-base mb-4">{userData?.sharedQuote}</h1>
+          {tagline && <p className="text-sm md:text-base mb-4">{tagline}</p>}
           <Button
             variant="orange"
             text="Create your own archive like this"

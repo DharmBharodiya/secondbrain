@@ -10,6 +10,12 @@ function captured() {
   const stream = new Writable({ write(chunk, _encoding, done) { lines.push(String(chunk)); done(); } });
   return { lines, logger: createLogger({ environment: "production", stream }) };
 }
+it("redacts public-tagline fields too, in case a user entered a credential", () => {
+  const { lines, logger } = captured();
+  logger.info({ sharedQuote: "synthetic-accidental-credential", nested: { sharedQuote: "synthetic-nested-tagline" } }, "Redaction test");
+  expect(lines.join("\n")).not.toContain("synthetic-accidental-credential");
+  expect(lines.join("\n")).not.toContain("synthetic-nested-tagline");
+});
 it("returns generated and incoming request IDs consistently through authentication", async () => {
   const first = await api.get("/healthz").expect(200);
   expect(first.headers["x-request-id"]).toMatch(/^[a-f\d-]{36}$/);

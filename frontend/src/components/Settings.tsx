@@ -1,4 +1,5 @@
-import { Input, Textarea } from "./ui/Fields";
+import { Input } from "./ui/Fields";
+import { BoardTaglineField } from "./ui/BoardTagline";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
@@ -81,20 +82,14 @@ const Settings = ({ username }: { username: string }) => {
   const handleUpdateSharedQuote = async () => {
     if (quoteMutation.isPending) return;
     setStatus("error");
-    if (!sharedQuote.trim()) {
-      setMessage("Shared quote cannot be empty.");
-      return;
-    }
 
     if (token) {
       try {
         const result = await quoteMutation.mutateAsync({ token, sharedQuote: sharedQuote.trim() });
         setStatus("success");
-        setMessage(result.message || "Shared quote updated successfully!");
-        setSharedQuote("");
+        setMessage(result.message || "Board tagline updated successfully!");
       } catch (error: unknown) {
-        setMessage((error instanceof Error ? error.message : "") || "Failed to update shared quote");
-        console.error("Update error:", error);
+        setMessage((error instanceof Error ? error.message : "") || "Failed to update board tagline");
       }
     }
   };
@@ -188,17 +183,7 @@ const Settings = ({ username }: { username: string }) => {
 
       {/* Update Shared Quote Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdateSharedQuote(); }}>
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">
-          Update shared quote:
-        </h2>
-        <Textarea label="Enter your shared quote..."
-          className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-2 border-orange-600 outline-0 mb-3 font-garamond p-3 rounded-md placeholder-orange-500 resize-none`}
-          placeholder="Enter your shared quote..."
-          name="sharedQuote"
-          value={sharedQuote}
-          onChange={(e) => setSharedQuote(e.target.value)}
-          rows={3}
-        />
+        <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
         <button
           className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
           type="submit" disabled={quoteMutation.isPending}
