@@ -29,19 +29,27 @@ export async function startServer() {
     const databaseName = env.MONGODB_URI.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?#]+)/)?.[1] ?? "unknown";
     throw Object.assign(failure, { startupCategory: "database", databaseName });
   }
-  const worker = env.WORKER_ENABLED ? new (await import("./jobs/queue.js")).Worker({}) : undefined;
+  let worker: import("./jobs/queue.js").Worker | undefined;
+  if (env.WORKER_ENABLED) {
+    const { Worker } = await import("./jobs/queue.js");
+    const { enrichContent, reconcileEnrichment } = await import("./enrichment/handler.js");
+    worker = new Worker({ "enrich-content": enrichContent }, { onSettled: reconcileEnrichment });
+  }
   const server = buildApp().listen(env.PORT);
   worker?.start();
 
   const shutdown = () => {
     process.removeListener("SIGINT", shutdown);
     process.removeListener("SIGTERM", shutdown);
+    // Stop claiming immediately; share one bounded drain while HTTP requests finish.
+    const draining = worker?.stop();
     server.close(() => {
-      if (worker) void worker.stop().then(() => mongoose.disconnect());
+      if (draining) void draining.then(completed => {
+        if (!completed) getLogger().warn("Job worker shutdown timed out; lease recovery will retry unfinished work.");
+        return mongoose.disconnect();
+      });
       else void mongoose.disconnect();
     });
-    // Stop new claims immediately while HTTP requests drain.
-    void worker?.stop();
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);

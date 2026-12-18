@@ -2,7 +2,8 @@ import { getLogger } from "../src/logger.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  logger: { error: vi.fn() }, config: vi.fn(), connectDb: vi.fn(), listen: vi.fn(),
+  logger: { error: vi.fn(), warn: vi.fn() }, config: vi.fn(), connectDb: vi.fn(), listen: vi.fn(),
+  workerStart: vi.fn(), workerStop: vi.fn(async () => true),
   close: vi.fn((done: () => void) => done()), disconnect: vi.fn(),
 }));
 vi.mock("../src/logger.js", async original => ({ ...await original<typeof import("../src/logger.js")>(), getLogger: () => mocks.logger }));
@@ -10,6 +11,8 @@ vi.mock("dotenv", () => ({ default: { config: mocks.config } }));
 vi.mock("mongoose", () => ({ default: { disconnect: mocks.disconnect } }));
 vi.mock("../src/db.js", () => ({ connectDb: mocks.connectDb }));
 vi.mock("../src/app.js", () => ({ buildApp: () => ({ listen: mocks.listen }) }));
+vi.mock("../src/jobs/queue.js", () => ({ Worker: class { start = mocks.workerStart; stop = mocks.workerStop; } }));
+vi.mock("../src/enrichment/handler.js", () => ({ enrichContent: vi.fn(), reconcileEnrichment: vi.fn() }));
 
 let signalListeners: Map<string, NodeJS.SignalsListener[]>;
 beforeEach(() => {
@@ -30,6 +33,18 @@ afterEach(() => {
 });
 
 describe("O02 startup ordering", () => {
+  it("starts an enabled worker and waits for its bounded drain before disconnecting", async () => {
+    vi.stubEnv("WORKER_ENABLED", "true");
+    let finish!: (result: boolean) => void;
+    mocks.workerStop.mockImplementationOnce(() => new Promise<boolean>(resolve => { finish = resolve; }));
+    const { startServer } = await import("../src/server.js"); await startServer();
+    expect(mocks.workerStart).toHaveBeenCalledOnce();
+    const handler = process.listeners("SIGTERM").find(listener => !signalListeners.get("SIGTERM")!.includes(listener))!;
+    handler("SIGTERM");
+    expect(mocks.workerStop).toHaveBeenCalledOnce(); expect(mocks.disconnect).not.toHaveBeenCalled();
+    finish(false); await vi.waitFor(() => expect(mocks.disconnect).toHaveBeenCalledOnce());
+    expect(mocks.logger.warn).toHaveBeenCalledOnce();
+  });
   it("prints config key names and rules without printing supplied values", async () => {
     vi.stubEnv("JWT_SECRET_USER", "synthetic-short");
     vi.stubEnv("PUBLIC_APP_URL", "synthetic-invalid-url");

@@ -35,7 +35,7 @@ export async function smokeStart() {
     const port = await availablePort();
     const secret = "synthetic-compiled-production-smoke-secret-at-least-32-characters";
     const environment: NodeJS.ProcessEnv = { ...process.env,
-      NODE_ENV: "production", PORT: String(port), TRUST_PROXY: "1",
+      NODE_ENV: "production", PORT: String(port), TRUST_PROXY: "1", WORKER_ENABLED: "false",
       MONGODB_URI: mongo.getUri("archive_production_smoke"), JWT_SECRET: secret, JWT_SECRET_USER: secret,
       CLOUD_NAME: "smoke-cloud", API_KEY: "synthetic-key", API_SECRET: "synthetic-secret", GEMINI_API_KEY: "synthetic-gemini",
       CORS_ORIGINS: "http://127.0.0.1", PUBLIC_APP_URL: "http://127.0.0.1",

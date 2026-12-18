@@ -28,6 +28,9 @@ jobs:
         with:
           path: backend/.cache/mongodb-binaries
           key: ${{ runner.os }}-mongodb-${{ hashFiles('backend/package-lock.json') }}
+      - name: Prepare MongoDB test binary outside tests
+        working-directory: backend
+        run: node --input-type=module -e "import { MongoBinary } from 'mongodb-memory-server'; await MongoBinary.getPath({ downloadDir: '.cache/mongodb-binaries' });"
       - name: Check backend
         working-directory: backend
         run: |

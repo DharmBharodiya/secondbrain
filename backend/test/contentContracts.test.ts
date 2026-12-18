@@ -1,12 +1,6 @@
 import { expect, it } from "vitest";
 import { api, createUser, models } from "./helpers.js";
-import { z } from "zod";
-
-const dtoSchema = z.object({
-  _id: z.string(), title: z.string(), type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
-  link: z.string(), notes: z.string(), tags: z.array(z.object({ _id: z.string(), title: z.string() }).strict()),
-  imageUrl: z.string(), sharing: z.enum(["public", "private"]), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
-}).strict();
+import { contentDTOSchema as dtoSchema } from "../src/shared/contentSchema.js";
 
 it("advances updatedAt on edit without replacing existing createdAt", async () => {
   const { user, token } = await createUser();
@@ -21,7 +15,7 @@ it("advances updatedAt on edit without replacing existing createdAt", async () =
 it("uses the same populated content DTO for library, stars, board and search", async () => {
   const { user, token } = await createUser();
   const tag = await models.TagModel.create({ title: "Readable tag" });
-  const content = await models.ContentModel.create({ title: "Contract", userId: user._id, sharing: "public", tags: [tag._id] });
+  const content = await models.ContentModel.create({ title: "Contract", userId: user._id, sharing: "public", tags: [tag._id], canonicalUrl: "https://example.com/story", provider: "article", meta: { title: "Metadata", description: "Description" }, enrichment: { status: "done" } });
   await models.StarModel.create({ userId: user._id, contentId: content._id });
   await models.LinkModel.create({ userId: user._id, hash: "contract", share: true });
   const library = await api.get("/api/v1/content").set("Authorization", token).expect(200);
@@ -32,6 +26,7 @@ it("uses the same populated content DTO for library, stars, board and search", a
   for (const item of items) {
     expect(dtoSchema.parse(item)).toEqual(items[0]);
     expect(item.tags).toEqual([{ _id: tag._id.toString(), title: "Readable tag" }]);
+    expect(item).toMatchObject({ canonicalUrl: "https://example.com/story", provider: "article", meta: { title: "Metadata" }, enrichment: { status: "done" } });
   }
 });
 

@@ -49,7 +49,18 @@ const LinkSchema = new Schema({
   },
 });
 
+const MetaSchema = new Schema({
+  title: String, description: String, siteName: String, author: String, thumbnailUrl: String, publishedAt: Date,
+}, { _id: false });
+const EnrichmentSchema = new Schema({
+  status: { type: String, enum: ["pending", "done", "failed", "skipped"], default: "skipped" },
+  fetchedAt: Date, error: String,
+}, { _id: false });
 const ContentSchema = new Schema({
+  canonicalUrl: { type: String, default: "" },
+  provider: { type: String, default: "" },
+  meta: { type: MetaSchema, default: () => ({}) },
+  enrichment: { type: EnrichmentSchema, default: () => ({ status: "skipped" }) },
   link: String,
   type: {
     type: String,
@@ -83,7 +94,7 @@ const ContentSchema = new Schema({
     type: String,
     enum: ["public", "private"],
   },
-}, { timestamps: true });
+}, { timestamps: true, minimize: false });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {
