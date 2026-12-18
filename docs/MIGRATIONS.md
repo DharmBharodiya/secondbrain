@@ -46,6 +46,14 @@ Applied IDs and timestamps are stored in the `migrations` collection. Re-running
 | `003-indexes` | Create `content_owner_created_id` on `{userId:1, createdAt:-1, _id:-1}`, `content_owner_public_created` on `{userId:1, sharing:1, createdAt:-1}`, and `comments_board_created` on `{shareId:1, createdAt:1}`. Also ensure the existing unique username, tag title and board owner indexes exist on fresh production databases now that automatic indexing is disabled (six index ensure operations). | Drop the three new query indexes only. Preserve pre-existing schema uniqueness constraints, including on fresh databases. No content/comment data changes. |
 | `004-assets` | Report `candidates`, `backfill`, and `unparseable` counts for Cloudinary URLs without an asset ID. Report each unparseable URL with its content ID, omitting URL credentials/query/fragment. Back up existing metadata in `migration_004_assets_backup`, then set `imagePublicId` and `imageResourceType` for parseable URLs from the configured cloud only. | Restore the previous two metadata fields (including removing previously absent fields), only where the item still has the backfilled asset ID/type. Preserve subsequent asset changes and records that already had IDs. Clear backup records after restoration. No Cloudinary request is made. |
 
+### Migration 005 credential cleanup
+
+Migration `005-taglines` is a security cleanup: it compares each nonempty `sharedQuote` (including legacy surrounding whitespace) against the stored bcrypt password hash. Its dry-run reports **only** `clear`, the count of matching users; no usernames, phrases, passwords or hashes are printed. `up` clears matching taglines, retaining all other profile fields and password hashes. Conditional writes preserve concurrently changed profiles. Invalid or absent password hashes are skipped.
+
+No plaintext backup is created for 005. Its `down` is intentionally a data no-op, reporting `clear: 0`: it removes the migration history entry through the runner but **never republishes an exposed credential**. A subsequent `up` can safely scan again. Existing exposed taglines remain public until an operator applies 005; deploy the guard and run this cleanup during the release maintenance window before restoring sharing traffic. If a real password was exposed, the owner should change it; clearing the tagline cannot undo prior disclosure.
+
+### Rollback
+
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
 ```powershell
@@ -54,7 +62,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 
@@ -81,3 +89,13 @@ Both repositories are on `dev/m3-data`, created from `dev/m2-contracts`. Full CI
 Backend integration tests used local in-memory MongoDB only; CLI confirmation and production-connection tests mocked database access. No real migration, backup, restore, live server, or real database connection was run. No existing process was stopped and no `.env` value was changed. The production backup/restore rehearsal remains a deployment prerequisite. Frontend build emitted a timing diagnostic for the Tailwind plugin, but completed successfully without a chunk-size warning.
 
 The subsequent migration 004, upload lifecycle, logging, health and export validation is recorded in [OPERATIONS.md](OPERATIONS.md#local-validation--2026-12-18).
+
+## Tagline exposure validation — 2026-12-18
+
+On `fix/share-phrase-exposure`, created from `main` at `4611a33`, the SignupPage request-body regression passed before any application changes: distinct username, password and tagline inputs were already bound correctly. No signup state-binding bug was found. Backend regressions did reproduce acceptance of password-matching taglines, missing normalization and missing length enforcement; those cases now pass. The UI now identifies the optional field as public, separates it from signup credentials, and uses an accessible touch/keyboard popover. The dashboard had no tagline editor, so its existing sharing controls received the same explanation; editing remains in Settings.
+
+Full local CI passed in byte-checked source copies under the workspace's ignored `.cache/tagline-ci-bgtdbM`, without local `.env` files: backend `npm ci`, `npm run typecheck`, `npm test` (**184 tests in 30 files**), `npm run build`; frontend `npm ci`, `npm run typecheck`, `npm run lint` (**zero errors/warnings**), `npm test` (**150 tests in 24 files**), `npm run build` with a dummy `VITE_API_URL`. All 258 backend/frontend source/config/test files matched the working tree after verification. Both clean installs reported zero vulnerabilities. Existing dev processes were untouched.
+
+Tests cover migration 005 dry-run counts/no writes, selective and idempotent cleanup, rollback without credential restoration, concurrent profile changes, legacy whitespace and invalid/absent hashes. UI tests cover signup payload separation, field guidance, optional clearing, password-match errors, empty public taglines, popover click/keyboard/outside dismissal, nested Settings focus return and axe checks (jsdom color contrast excluded). The Popover version is pinned to share the existing Dialog's focus/dismissal primitives, avoiding a nested-popover regression reproduced during testing.
+
+Only in-memory MongoDB and test servers were used, including the existing compiled production-entry smoke test. No real database was accessed, no local environment file was changed, migration 005 was **not** applied to real data, and nothing was pushed. An operator must apply 005 during release to clear existing unsafe taglines.
