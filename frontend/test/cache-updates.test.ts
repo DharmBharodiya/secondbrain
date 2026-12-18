@@ -119,7 +119,7 @@ it("share-phrase updates the displayed query-backed phrase", async () => {
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: true, path: "/brain/owned" });
   client.setQueryData<PublicBoard>(["sharedContent", "owned"], { content: [], shareQuote: { username: "Owner", sharedQuote: "Quote" } });
   const user = userEvent.setup(); mount(h(ProfileSettings));
-  await user.type(screen.getByPlaceholderText("Enter your shared quote..."), "New phrase");
+  await user.type(screen.getByPlaceholderText("e.g. Things I'm learning about photography"), "New phrase");
   await user.click(screen.getByRole("button", { name: "Update Quote" }));
   await waitFor(() => expect(screen.getByTestId("phrase").textContent).toBe("New phrase"));
   expect(client.getQueryData<PublicBoard>(["sharedContent", "owned"])?.shareQuote.sharedQuote).toBe("New phrase");

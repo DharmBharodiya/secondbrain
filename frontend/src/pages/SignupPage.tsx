@@ -1,6 +1,7 @@
 import ResponsiveImage from "../components/ResponsiveImage";
 import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
+import { BoardTaglineField } from "../components/ui/BoardTagline";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 import Navbar from "../components/Navbar";
@@ -42,7 +43,6 @@ const SignupPage = () => {
               ? err.message
               : "Signup failed. Please try again.";
           setMessage(errorMessage);
-          console.log("Signup Error: ", err);
         },
       },
     );
@@ -75,13 +75,7 @@ const SignupPage = () => {
               value={password}
               changeEvent={(e) => setPassword(e.target.value)}
             />
-            <InputBox
-              type="text"
-              placeholder="Enter your share phrase"
-              name="sharedQuote"
-              value={sharedQuote}
-              changeEvent={(e) => setSharedQuote(e.target.value)}
-            />
+            <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer`}
               type="submit" disabled={signupMutation.isPending}
