@@ -244,22 +244,23 @@ router.post(
       return res.status(404).json({ message: "Content not found." });
     }
 
-    const alreadyStarred = await StarModel.findOne({
+    const removed = await StarModel.findOneAndDelete({
       contentId: new mongoose.Types.ObjectId(contentId),
       userId: new mongoose.Types.ObjectId(userId),
     });
 
-    if (alreadyStarred) {
-      await StarModel.deleteOne({
-        userId: new mongoose.Types.ObjectId(userId),
-        contentId: new mongoose.Types.ObjectId(contentId),
-      });
+    if (removed) {
       return res.status(200).send({ message: "Removed from starred" });
     } else {
-      await StarModel.create({
-        contentId: new mongoose.Types.ObjectId(contentId),
-        userId: new mongoose.Types.ObjectId(userId),
-      });
+      try {
+        await StarModel.create({
+          contentId: new mongoose.Types.ObjectId(contentId),
+          userId: new mongoose.Types.ObjectId(userId),
+        });
+      } catch (error) {
+        if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
+        return res.status(200).send({ message: "Already starred." });
+      }
       res.status(200).send({ message: "Starred." });
     }
   },
