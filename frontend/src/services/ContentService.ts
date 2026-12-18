@@ -1,5 +1,5 @@
 import { request } from "../api/client";
-import type { ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
+import type { ArchiveExport, ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null }
 export interface PageOptions { cursor?: string | null; type?: string; search?: string; starred?: boolean; signal?: AbortSignal }
 function pagePath(path: string, options: PageOptions) {
@@ -59,3 +59,4 @@ export function UpdateSharedQuote(token: string, sharedQuote: string) {
 }
 
 export function GetSharingState(token: string) { return request<BoardState>("/brain/share", { token }); }
+export function ExportData(token: string) { return request<ArchiveExport>("/export", { token }); }

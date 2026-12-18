@@ -13,3 +13,8 @@ export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSumm
 export interface CommentItem { _id: string; comment: string; userId: string; shareId: string; createdAt: string }
 export interface BoardState { enabled: boolean; path: string | null }
 export type SharingResponse = BoardState & MessageResult;
+export interface ArchiveExport {
+  schemaVersion: 1; exportedAt: string;
+  profile: { username: string; sharedQuote: string };
+  contents: ContentItem[]; starredItemIds: string[]; board: BoardState;
+}

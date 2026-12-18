@@ -23,3 +23,6 @@ export const chatLimiter = rateLimit({
 export const contentLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 60, keyGenerator: userKey,
 });
+export const exportLimiter = rateLimit({
+  ...common, windowMs: 60 * 60 * 1000, limit: 5, keyGenerator: userKey,
+});

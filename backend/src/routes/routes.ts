@@ -27,10 +27,33 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
-import { signinLimiter, signupLimiter, chatLimiter, contentLimiter } from "../middlewares/rateLimits.js";
+import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
 
 const router = express.Router();
+
+router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, res) => {
+  const userId = new mongoose.Types.ObjectId(req.userId);
+  const profile = await UserModel.findById(userId).select("username sharedQuote -_id").lean();
+  if (!profile) return res.status(401).json({ message: "User no longer exists." });
+  const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
+    .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+  const contents = rows.map(toContentDTO);
+  const ownedIds = new Set(contents.map(item => item._id));
+  const stars = await StarModel.find({ userId }).select("contentId -_id").lean();
+  const starredItemIds = [...new Set(stars.flatMap(star => {
+    const id = star.contentId?.toString();
+    return id && ownedIds.has(id) ? [id] : [];
+  }))];
+  const board = await LinkModel.findOne({ userId }).select("hash share -_id").lean();
+  const exportedAt = new Date().toISOString();
+  res.attachment(`archive-export-${exportedAt.slice(0, 10)}.json`).set("Cache-Control", "no-store").json({
+    schemaVersion: 1, exportedAt,
+    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "" },
+    contents, starredItemIds,
+    board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
+  });
+});
 
 router.param("contentId", (_req, _res, next, value: string) => {
   if (!mongoose.isObjectIdOrHexString(value)) {

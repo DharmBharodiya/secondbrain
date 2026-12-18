@@ -3,7 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
-import { UpdatePassword } from "../services/ContentService";
+import { ExportData, UpdatePassword } from "../services/ContentService";
+import { downloadExport } from "../api/downloadExport";
 
 const Settings = ({ username }: { username: string }) => {
   const [theUsername, setTheUsername] = useState(username);
@@ -18,6 +19,18 @@ const Settings = ({ username }: { username: string }) => {
   const updateMutation = useUpdateUsername();
   const quoteMutation = useUpdateSharedQuote();
   const passwordMutation = useMutation({ mutationFn: (values: { token: string; oldPassword: string; newPassword: string }) => UpdatePassword(values.token, values.oldPassword, values.newPassword) });
+  const exportMutation = useMutation({ mutationFn: (token: string) => ExportData(token) });
+  const handleExport = async () => {
+    if (!token || exportMutation.isPending) return;
+    setMessage("");
+    try {
+      const data = await exportMutation.mutateAsync(token);
+      downloadExport(data);
+      setStatus("success"); setMessage("Your archive has been exported.");
+    } catch (error) {
+      setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to export your archive.");
+    }
+  };
 
   const handleUpdate = async () => {
     if (updateMutation.isPending) return;
@@ -144,6 +157,13 @@ const Settings = ({ username }: { username: string }) => {
           {message}
         </div>
       )}
+
+      <section className="ml-10 mb-12">
+        <h2 className="text-orange-500 text-lg font-semibold mb-3">Your data:</h2>
+        <button type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
+          className="text-white bg-orange-500 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
+      </section>
 
       {/* Update Username Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdate(); }}>
