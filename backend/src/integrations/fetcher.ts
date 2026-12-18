@@ -1,0 +1,81 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import ipaddr from "ipaddr.js";
+import { Agent } from "undici";
+
+export class FetchError extends Error {
+  constructor(public readonly code: string, message: string) { super(message); this.name = "FetchError"; }
+}
+const reject = () => new FetchError("blocked_url", "URL is not allowed for enrichment.");
+function publicAddress(address: string) {
+  try { return ipaddr.parse(address).range() === "unicast"; } catch { return false; }
+}
+export async function safeFetch(input: string): Promise<{ url: string; text: string; contentType: string }> {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 5000);
+  const aborted = new Promise<never>((_resolve, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new FetchError("timeout", "Enrichment request timed out.")), { once: true });
+  });
+  // Every async phase, including DNS and body reads, shares the same deadline.
+  const bounded = <T>(promise: Promise<T>) => Promise.race([promise, aborted]);
+  let url: URL;
+  try { url = new URL(input); } catch { clearTimeout(deadline); throw reject(); }
+  try {
+    for (let hop = 0; ; hop++) {
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password || (url.port && !["80", "443"].includes(url.port))) throw reject();
+      const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
+      if (host === "localhost" || host.endsWith(".localhost")) throw reject();
+      const addresses = isIP(host) ? [{ address: host, family: isIP(host) }]
+        : await bounded(lookup(host, { all: true, verbatim: true }));
+      if (!addresses.length || addresses.some(item => !publicAddress(item.address))) throw reject();
+      const pinned = addresses[0]!;
+      // Keep the original URL/Host/TLS server name. Only the socket's lookup is replaced.
+      const dispatcher = new Agent({ connect: { lookup: (_host, options, callback) => {
+        if (options.all) callback(null, [{ address: pinned.address, family: pinned.family }]);
+        else callback(null, pinned.address, pinned.family);
+      } } });
+      try {
+        const response = await bounded(fetch(url.href, {
+          redirect: "manual", signal: controller.signal, dispatcher,
+          headers: { "User-Agent": "ArchiveBot/1.0 (+https://secondbrain-mocha.vercel.app)", Accept: "text/html, application/json" },
+        } as RequestInit & { dispatcher: Agent }));
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          void response.body?.cancel().catch(() => {});
+          if (hop >= 3) throw new FetchError("redirect_limit", "Too many enrichment redirects.");
+          const location = response.headers.get("location");
+          if (!location) throw reject();
+          url = new URL(location, url);
+          continue;
+        }
+        if (!response.ok) { void response.body?.cancel().catch(() => {}); throw new FetchError("http_error", "Enrichment provider request failed."); }
+        const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+        if (!["text/html", "application/json"].includes(contentType)) {
+          void response.body?.cancel().catch(() => {}); throw new FetchError("content_type", "Unsupported enrichment content type.");
+        }
+        const limit = 2 * 1024 * 1024;
+        if (Number(response.headers.get("content-length")) > limit) {
+          void response.body?.cancel().catch(() => {}); throw new FetchError("too_large", "Enrichment response is too large.");
+        }
+        const reader = response.body?.getReader();
+        const chunks: Uint8Array[] = [];
+        let bytes = 0;
+        try {
+          if (reader) while (true) {
+            const part = await bounded(reader.read());
+            if (part.done) break;
+            bytes += part.value.byteLength;
+            if (bytes > limit) { controller.abort(); throw new FetchError("too_large", "Enrichment response is too large."); }
+            chunks.push(part.value);
+          }
+        } finally {
+          // A hostile stream may never settle its cancel promise; cleanup must not extend the deadline.
+          if (reader) { void reader.cancel().catch(() => {}); reader.releaseLock(); }
+        }
+        return { url: url.href, contentType, text: Buffer.concat(chunks).toString("utf8") };
+      } finally { await dispatcher.destroy(); }
+    }
+  } catch (error) {
+    if (error instanceof FetchError) throw error;
+    throw new FetchError("fetch_failed", "Unable to fetch enrichment metadata.");
+  } finally { clearTimeout(deadline); }
+}
