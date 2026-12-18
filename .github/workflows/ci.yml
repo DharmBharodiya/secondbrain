@@ -39,6 +39,8 @@ jobs:
         run: npm ci
       - name: Check frontend
         working-directory: frontend
+        env:
+          VITE_API_URL: https://api.example.invalid/api/v1
         run: |
           npm run typecheck
           npm run lint

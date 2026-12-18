@@ -1,5 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); });
+it("does not fall back to localhost outside development", async () => {
+  const { request } = await import("../src/api/client");
+  vi.stubEnv("DEV", false);
+  vi.stubEnv("VITE_API_URL", "");
+  const fetch = vi.fn().mockResolvedValue(new Response('{"ok":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await expect(request("/user")).rejects.toMatchObject({ code: "configuration" });
+  expect(fetch).not.toHaveBeenCalled();
+});
 it("uses the configured base URL, Bearer token and AbortSignal", async () => {
   const { request } = await import("../src/api/client");
   vi.stubEnv("VITE_API_URL", "https://api.example/api/v1/");

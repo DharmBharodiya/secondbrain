@@ -28,9 +28,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token.replace(/^Bearer\s+/i, "")}`);
   if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const base = (import.meta.env.VITE_API_URL?.trim() || (import.meta.env.DEV ? "http://localhost:8000/api/v1" : "")).replace(/\/+$/, "");
+  if (!base) throw new ApiError(0, "configuration", "VITE_API_URL is required outside development.");
   let response: Response;
   try {
-    const base = (import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
     response = await fetch(base + "/" + path.replace(/^\/+/, ""), { ...init, headers });
   } catch (error) {
     if (record(error).name === "AbortError") throw error;
