@@ -27,7 +27,7 @@ try {
     throw new Error("Database confirmation mismatch");
   }
   await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
-  await runMigrations(mongoose.connection.db!, migrations, { action, dryRun, logDatabase: false, ...(confirmDb === undefined ? {} : { confirmDb }) });
+  await runMigrations(mongoose.connection.db!, migrations, { action, dryRun, logDatabase: false, log: line => console.log(line), ...(confirmDb === undefined ? {} : { confirmDb }) });
 } catch {
   // Driver/URI errors can include credentials. CLI diagnostics intentionally contain no raw errors.
   console.error("Migration failed. Check database access, confirmation, and the reported preflight counts. No URI is logged.");

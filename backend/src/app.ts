@@ -6,15 +6,19 @@ import { ZodError } from "zod";
 import multer from "multer";
 import { env } from "./config/env.js";
 import { router } from "./routes/routes.js";
+import { getLogger, requestError } from "./logger.js";
+import { requestLogging } from "./middlewares/requestLogging.js";
+import type { Logger } from "pino";
 
 function sendError(res: Response, status: number, code: string, message: string, fields?: unknown) {
   return res.status(status).json({ error: { code, message, ...(fields === undefined ? {} : { fields }) }, message });
 }
 
-export function buildApp() {
+export function buildApp(options: { logger?: Logger } = {}) {
   const app = express();
+  app.use(requestLogging(options.logger ?? getLogger()));
   app.set("trust proxy", env.TRUST_PROXY);
-  app.use(cors({ origin: [...env.CORS_ORIGINS] }));
+  app.use(cors({ origin: [...env.CORS_ORIGINS], exposedHeaders: ["x-request-id"] }));
   app.use(express.json({ limit: "100kb" }));
   app.get("/healthz", (_req, res) => { res.json({ status: "ok" }); });
   app.get("/readyz", (_req, res) => {
@@ -26,7 +30,8 @@ export function buildApp() {
     sendError(res, 404, "not_found", "Route not found.");
   });
 
-  const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _next) => {
+    req.log.error({ err: requestError(error), route: req.route?.path ?? "[unmatched]" }, "Request failed");
     if (error instanceof multer.MulterError) {
       const tooLarge = error.code === "LIMIT_FILE_SIZE";
       sendError(res, tooLarge ? 413 : 400, tooLarge ? "file_too_large" : "invalid_upload", "Upload rejected.");

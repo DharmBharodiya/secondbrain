@@ -15,8 +15,8 @@ const common = {
 export const signinLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 10 });
 export const signupLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 5 });
 
-// These handlers run after AuthMiddleware, which verifies and sets req.id.
-const userKey = (req: CustomRequest) => req.id!;
+// These handlers run after AuthMiddleware, which verifies and sets req.userId.
+const userKey = (req: CustomRequest) => req.userId!;
 export const chatLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey,
 });

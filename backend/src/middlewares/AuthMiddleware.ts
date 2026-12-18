@@ -6,7 +6,7 @@ import { UserModel } from "../db.js";
 
 
 export interface CustomRequest extends Request {
-  id?: string;
+  userId?: string;
 }
 
 export async function AuthMiddleware(
@@ -35,7 +35,7 @@ export async function AuthMiddleware(
       return res.status(401).json({ message: "Invalid token" });
     }
 
-    req.id = decodedData.sub;
+    req.userId = decodedData.sub;
     next();
   } catch (error) {
     res.status(401).json({ message: "Invalid token" });

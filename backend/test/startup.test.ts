@@ -1,9 +1,11 @@
+import { getLogger } from "../src/logger.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  config: vi.fn(), connectDb: vi.fn(), listen: vi.fn(),
+  logger: { error: vi.fn() }, config: vi.fn(), connectDb: vi.fn(), listen: vi.fn(),
   close: vi.fn((done: () => void) => done()), disconnect: vi.fn(),
 }));
+vi.mock("../src/logger.js", async original => ({ ...await original<typeof import("../src/logger.js")>(), getLogger: () => mocks.logger }));
 vi.mock("dotenv", () => ({ default: { config: mocks.config } }));
 vi.mock("mongoose", () => ({ default: { disconnect: mocks.disconnect } }));
 vi.mock("../src/db.js", () => ({ connectDb: mocks.connectDb }));
@@ -31,7 +33,7 @@ describe("O02 startup ordering", () => {
   it("prints config key names and rules without printing supplied values", async () => {
     vi.stubEnv("JWT_SECRET_USER", "synthetic-short");
     vi.stubEnv("PUBLIC_APP_URL", "synthetic-invalid-url");
-    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const output = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
     const { startServer, reportStartupFailure } = await import("../src/server.js");
     try { await startServer(); } catch (error) { reportStartupFailure(error); }
     const printed = output.mock.calls.flat().join("\n");
@@ -45,7 +47,7 @@ describe("O02 startup ordering", () => {
   it("redacts DB URI credentials and prints the database name", async () => {
     vi.stubEnv("MONGODB_URI", "mongodb://synthetic-user:synthetic-password@localhost/archive_dev");
     mocks.connectDb.mockRejectedValue(new Error("Cannot connect to mongodb://synthetic-user:synthetic-password@localhost/archive_dev"));
-    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const output = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
     const { startServer, reportStartupFailure } = await import("../src/server.js");
     try { await startServer(); } catch (error) { reportStartupFailure(error); }
     const printed = output.mock.calls.flat().join("\n");
@@ -58,7 +60,7 @@ describe("O02 startup ordering", () => {
 
   it.each(["production", "development"])("prints general error stacks only outside production (%s)", async (mode) => {
     vi.stubEnv("NODE_ENV", mode);
-    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    const output = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
     const { reportStartupFailure } = await import("../src/server.js");
     const error = new TypeError("Synthetic startup failure");
     error.stack = "TypeError: Synthetic startup failure\n    at synthetic-frame";

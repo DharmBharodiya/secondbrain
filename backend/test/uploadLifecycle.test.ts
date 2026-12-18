@@ -1,3 +1,4 @@
+import { getLogger } from "../src/logger.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { api, createUser, models } from "./helpers.js";
 import { UploadFile } from "../src/utils/UploadFile.js";
@@ -27,7 +28,7 @@ it.each([false, true])("deletes stars and attempts asset cleanup without blockin
     if (failure) throw new Error("Synthetic provider failure");
     return { result: "ok" };
   });
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
   await api.delete(`/api/v1/content/${content._id}`).set("Authorization", token).expect(200);
   expect(await models.ContentModel.findById(content._id)).toBeNull();
   expect(await models.StarModel.countDocuments()).toBe(0);

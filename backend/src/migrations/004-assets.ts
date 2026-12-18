@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
 import type { Db, Migration } from "./runner.js";
 import { parseCloudinaryUrl } from "../utils/cloudinaryUrl.js";
+import { getLogger } from "../logger.js";
 
 interface Candidate { _id: Types.ObjectId; imageUrl: string; imagePublicId?: string | null; imageResourceType?: string | null }
 interface Backup { _id: Types.ObjectId; assignedId: string; previous: Pick<Candidate, "imagePublicId" | "imageResourceType"> }
@@ -14,7 +15,7 @@ async function scan(db: Db, report = false) {
   const parsed = candidates.map(item => ({ item, asset: parseCloudinaryUrl(item.imageUrl, cloudName) }));
   if (report) for (const { item, asset } of parsed) if (!asset) {
     const url = new URL(item.imageUrl);
-    console.warn("004-assets: unparseable Cloudinary URL", { contentId: item._id.toString(), url: url.origin + url.pathname });
+    getLogger().warn({ contentId: item._id.toString(), url: url.origin + url.pathname }, "004-assets: unparseable Cloudinary URL");
   }
   return parsed;
 }

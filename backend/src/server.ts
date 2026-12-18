@@ -1,25 +1,18 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { getLogger, safeText } from "./logger.js";
 import { pathToFileURL } from "node:url";
-
-function redact(text: string) {
-  let safe = text.replace(/(:\/\/)[^\s]*@/g, "$1[REDACTED]@");
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value && /SECRET|PASSWORD|TOKEN|API_KEY/i.test(key)) safe = safe.split(value).join("[REDACTED]");
-  }
-  return safe;
-}
 
 export function reportStartupFailure(error: unknown) {
   const failure = error instanceof Error ? error : new Error(String(error));
   const details = failure as Error & { startupCategory?: string; rules?: string[]; databaseName?: string };
   if (details.startupCategory === "config") {
-    console.error(`Startup failure [config]: ${details.rules?.join("; ") ?? "Invalid configuration"}`);
+    getLogger().error({ category: "config" }, `Startup failure [config]: ${details.rules?.join("; ") ?? "Invalid configuration"}`);
   } else if (details.startupCategory === "database") {
-    console.error(redact(`Startup failure [database] (database: ${details.databaseName}): ${failure.name}: ${failure.message}`));
+    getLogger().error({ category: "database", databaseName: details.databaseName }, safeText(`Startup failure [database] (database: ${details.databaseName}): ${failure.name}: ${failure.message}`));
   } else {
-    console.error(redact(`Startup failure [other]: ${failure.name}: ${failure.message}`));
-    if (process.env.NODE_ENV !== "production" && failure.stack) console.error(redact(failure.stack));
+    getLogger().error({ category: "other" }, safeText(`Startup failure [other]: ${failure.name}: ${failure.message}`));
+    if (process.env.NODE_ENV !== "production" && failure.stack) getLogger().error(safeText(failure.stack));
   }
 }
 

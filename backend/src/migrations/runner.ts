@@ -1,4 +1,5 @@
 import type { mongo } from "mongoose";
+import { getLogger } from "../logger.js";
 export type Db = mongo.Db;
 
 export async function hasIndex(db: Db, collection: string, name: string) {
@@ -21,7 +22,7 @@ interface Options {
 }
 
 export async function runMigrations(db: Db, migrations: Migration[], options: Options) {
-  const log = options.log ?? console.log;
+  const log = options.log ?? ((line: string) => getLogger().info(line));
   if (options.logDatabase !== false) log(`Database: ${db.databaseName}`);
   const history = db.collection<{ _id: string; appliedAt: Date }>("migrations");
   const writing = options.action !== "status" && !options.dryRun;

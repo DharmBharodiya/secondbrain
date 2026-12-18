@@ -15,6 +15,7 @@ import mongoose from "mongoose";
 import { generateBoardSlug } from "../utils/utils.js";
 import { pagination } from "../utils/pagination.js";
 import { readContentPage } from "../utils/contentPage.js";
+import { requestError } from "../logger.js";
 import * as z from "zod";
 import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
@@ -134,7 +135,7 @@ const contentSchema = z.object({
 });
 
 router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
   const username = req.body.username;
 
   const result = await UserModel.updateOne(
@@ -148,7 +149,7 @@ router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 });
 
 router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
   const { sharedQuote } = req.body;
 
   if (!sharedQuote) {
@@ -179,7 +180,7 @@ router.post(
   async (req: CustomRequest, res: Response, next) => {
     let uploaded: Awaited<ReturnType<typeof UploadFile>> | undefined;
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const { title, link, type, notes, tags, sharing } = contentSchema.parse(req.body);
       const file = req.file; // the req.file here is populated my multer
       let fileUrl = null;
@@ -224,7 +225,7 @@ router.post(
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
-      if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type);
+      if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type, req.log.bindings().requestId as string);
       next(e);
     }
   },
@@ -234,7 +235,7 @@ router.post(
   "/star/:contentId",
   AuthMiddleware,
   async (req: CustomRequest, res) => {
-    const userId = req.id;
+    const userId = req.userId;
     const contentId = req.params.contentId as string;
 
     if (!mongoose.isObjectIdOrHexString(contentId)) {
@@ -275,12 +276,12 @@ router.post(
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
   const { limit, boundary } = pagination(req.query);
   const type = contentSchema.shape.type.optional().parse(req.query.type);
-  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.id), ...boundary, ...(type ? { type } : {}) }, limit, true);
+  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit, true);
   res.json({ starredPosts: result.contents.map(contentId => ({ contentId })), nextCursor: result.nextCursor });
 });
 
 router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
@@ -295,7 +296,7 @@ router.get(
   async (req: CustomRequest, res: Response) => {
     const { limit, boundary } = pagination(req.query);
     const type = contentSchema.shape.type.optional().parse(req.query.type);
-    res.json(await readContentPage({ userId: new mongoose.Types.ObjectId(req.id), ...boundary, ...(type ? { type } : {}) }, limit));
+    res.json(await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit));
   },
 );
 
@@ -304,7 +305,7 @@ router.delete(
   AuthMiddleware,
   async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.params.contentId as string;
 
       const deleted = await ContentModel.findOneAndDelete({
@@ -314,7 +315,7 @@ router.delete(
 
       if (deleted) {
         await StarModel.deleteMany({ contentId: deleted._id });
-        if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image");
+        if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
         res.status(404).json({ message: "Content not found." });
@@ -338,7 +339,7 @@ router.put(
   AuthMiddleware,
   async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.params.contentId as string;
 
       const { title, link, tags, type, notes, sharing } = contentUpdateSchema.parse(
@@ -391,7 +392,7 @@ const shareSchema = z.boolean();
 
 // router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
 //   try {
-//     const userId = req.id;
+//     const userId = req.userId;
 //     const share = shareSchema.parse(req.body.share);
 
 //     if (share) {
@@ -432,19 +433,17 @@ const shareSchema = z.boolean();
 
 // router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
 //   try {
-//     const userId = req.id;
+//     const userId = req.userId;
 //     const share = shareSchema.parse(req.body.share);
 
 //     if (share) {
 //       const isAlreadySharing = await LinkModel.findOne({
 //         userId: new mongoose.Types.ObjectId(userId),
 //       });
-//       console.log("Checkpoint 1:", isAlreadySharing);
 //       if (isAlreadySharing?.share) {
 //         res.json({
 //           message: "/brain/" + isAlreadySharing.hash,
 //         });
-//         console.log("Checkpoint 2:", isAlreadySharing?.share);
 //         return;
 //       }
 
@@ -464,13 +463,11 @@ const shareSchema = z.boolean();
 //       // });
 //     } else {
 //       const hash = generateHash(10);
-//       console.log("Checkpoint 3:", hash);
 //       const newLink = await LinkModel.create({
 //         userId: new mongoose.Types.ObjectId(userId),
 //         hash: hash,
 //         share: true,
 //       });
-//       console.log("Checkpoint 4:", newLink);
 
 //       res.json({ message: "Link removed." });
 //     }
@@ -483,13 +480,13 @@ const shareSchema = z.boolean();
 // });
 
 router.get("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
-  const board = await LinkModel.findOne({ userId: new mongoose.Types.ObjectId(req.id) }).lean();
+  const board = await LinkModel.findOne({ userId: new mongoose.Types.ObjectId(req.userId) }).lean();
   res.json({ enabled: board?.share === true, path: board ? "/brain/" + board.hash : null });
 });
 
 router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
   const share = z.boolean().parse(req.body?.share);
-  const userId = new mongoose.Types.ObjectId(req.id);
+  const userId = new mongoose.Types.ObjectId(req.userId);
   const board = share
     ? await LinkModel.findOneAndUpdate({ userId }, {
         $set: { share: true }, $setOnInsert: { hash: generateBoardSlug(), userId },
@@ -533,7 +530,7 @@ router.get("/brain/:shareId", async (req, res) => {
       return res.status(403).json({ message: "This brain is not shared." });
     }
   } catch (e) {
-    console.log("Error: " + e);
+    req.log.error({ err: requestError(e) }, "Public board lookup failed");
     return res.status(500).json({ message: "Server error" });
   }
 });
@@ -543,7 +540,7 @@ router.post(
   AuthMiddleware,
   async (req: CustomRequest, res) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.body.contentId as string;
 
       const findContent = await ContentModel.findOne({
@@ -585,7 +582,7 @@ router.get(
   AuthMiddleware,
   async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
       const { limit, boundary } = pagination(req.query);
       const type = contentSchema.shape.type.optional().parse(req.query.type);
@@ -604,7 +601,7 @@ router.get(
 );
 
 router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res, next) => {
-  const userId = req.id;
+  const userId = req.userId;
   try {
     const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
 
@@ -734,7 +731,7 @@ router.post(
   "/comments/:shareId",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
+    const userId = req.userId;
     const shareId = req.params.shareId as string;
 
     if (!userId) {
@@ -789,7 +786,7 @@ router.put(
   "/password",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
+    const userId = req.userId;
     const { oldPassword, newPassword } = passUpdateSchema.parse(req.body);
 
     if (!oldPassword || !newPassword) {

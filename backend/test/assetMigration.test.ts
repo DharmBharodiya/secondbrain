@@ -1,3 +1,4 @@
+import { getLogger } from "../src/logger.js";
 import { afterEach, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import { models } from "./helpers.js";
@@ -23,7 +24,7 @@ it("plans and reports unparseable URLs, backfills parseable assets only, and rol
   const skipped = await models.ContentModel.create({ title: "Ambiguous", imageUrl: base + "fetch/unsafe.jpg?token=synthetic-private" });
   await models.ContentModel.create({ title: "New", imageUrl: base + "upload/v123/archive/new.jpg", imagePublicId: "archive/new", imageResourceType: "image" });
   await models.ContentModel.create({ title: "External", imageUrl: "https://example.com/cat.jpg" });
-  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const log = vi.spyOn(getLogger(), "warn").mockImplementation(() => {});
   expect(await assetsMigration.plan(db, "up")).toMatchObject({ candidates: 2, backfill: 1, unparseable: 1 });
   expect(await models.ContentModel.findById(old._id).lean()).not.toHaveProperty("imagePublicId");
   const output = JSON.stringify(log.mock.calls);
