@@ -103,3 +103,5 @@ render.yaml             # Backend deployment Blueprint
 ```
 
 Further reading: [operations](docs/OPERATIONS.md), [dependency audit](docs/DEPENDENCY_AUDIT.md), and the [roadmap](docs/ARCHIVE_PRODUCT_TRANSFORMATION_ROADMAP.md). The roadmap and [original audit](docs/ARCHIVE_COMPLETE_TECHNICAL_KNOWLEDGE_BASE.md) include historical findings and future work; they are not a checklist of shipped features.
+
+Architecture decisions: [001 Auth](docs/adr/001-jwt-token-version.md) · [002 Hosting](docs/adr/002-render-vercel-hosting.md) · [003 Migrations](docs/adr/003-migration-runner.md) · [004 Pagination](docs/adr/004-cursor-pagination.md).
