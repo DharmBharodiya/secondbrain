@@ -10,6 +10,10 @@ const valid = {
 };
 
 describe("O02/S03 validated configuration", () => {
+  it("accepts Render's one-hop trust proxy setting as a number", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+  });
   it("rejects missing and short JWT secrets", async () => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(() => loadEnv({})).toThrow(/JWT_SECRET/);

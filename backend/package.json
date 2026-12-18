@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
+    "smoke:start": "npm run build && tsx scripts/smoke-start.ts",
     "migrate:status": "tsx scripts/migrate.ts status",
     "migrate:dry": "tsx scripts/migrate.ts up --dry-run",
     "migrate:up": "tsx scripts/migrate.ts up",

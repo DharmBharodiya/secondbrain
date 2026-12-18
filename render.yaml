@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: secondbrain-api
+    runtime: node
+    repo: https://github.com/DharmBharodiya/secondbrain.git
+    branch: main
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /readyz
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"
+      # Build tools are devDependencies, even though the service runs in production.
+      - key: NPM_CONFIG_INCLUDE
+        value: dev
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "true"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET_USER
+        sync: false
+      - key: CLOUD_NAME
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: API_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
