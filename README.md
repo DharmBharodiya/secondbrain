@@ -10,3 +10,15 @@ Archive is a personal knowledge library for collecting links, images and quotes,
 - Share a public board with comments; anyone can read, signed-in visitors can comment.
 - Ask AI about your saved items.
 - Export your content, stars, board settings and profile as JSON.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["React / Vite · Vercel"] -->|HTTPS JSON / Bearer JWT| API["Express · Render"]
+  API --> DB["MongoDB Atlas"]
+  API --> Images["Cloudinary"]
+  API --> AI["Gemini"]
+```
+
+The browser calls the API; database and provider credentials stay on the backend. Hosting configuration: [Render Blueprint](render.yaml), [Vercel SPA routing](frontend/vercel.json), and [release environment notes](docs/RELEASE.md).
