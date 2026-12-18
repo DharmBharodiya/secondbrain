@@ -1,0 +1,21 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { createElement as h } from "react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Routes, Route } from "react-router";
+import ShareBoard from "../src/pages/Shareboard";
+import { request } from "../src/api/client";
+vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
+let client: QueryClient;
+afterEach(() => { cleanup(); client.clear(); vi.clearAllMocks(); });
+it.each([undefined, "", "   ", "Learning photography"])("renders only a nonempty tagline without an empty heading (%s)", async sharedQuote => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.mocked(request).mockResolvedValue({ content: [], shareQuote: { username: "Owner", sharedQuote } });
+  render(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: ["/brain/board"] }, h(Routes, null, h(Route, { path: "/brain/:shareId", element: h(ShareBoard) })))));
+  const heading = await screen.findByRole("heading", { name: "Owner's Shared Archive" });
+  const header = heading.parentElement!;
+  expect(header.querySelectorAll("h1")).toHaveLength(1);
+  const tagline = header.querySelector("p");
+  if (sharedQuote?.trim()) expect(tagline?.textContent).toBe(sharedQuote.trim());
+  else expect(tagline).toBeNull();
+});
