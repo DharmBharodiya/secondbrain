@@ -20,6 +20,9 @@ vi.mock("../src/utils/UploadFile.js", () => ({
     throw new Error("External uploads are forbidden in tests");
   }),
 }));
+vi.mock("../src/config/cloudinary.js", () => ({ default: { uploader: { destroy: vi.fn(async () => {
+  throw new Error("External asset deletion is forbidden in tests");
+}) } } }));
 
 const originalUri = process.env.MONGODB_URI;
 const originalSecret = process.env.JWT_SECRET_USER;

@@ -20,6 +20,7 @@ import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
 import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
+import { deleteAsset } from "../utils/assets.js";
 import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
@@ -176,6 +177,7 @@ router.post(
   contentLimiter,
   upload.single("file"),
   async (req: CustomRequest, res: Response, next) => {
+    let uploaded: Awaited<ReturnType<typeof UploadFile>> | undefined;
     try {
       const userId = req.id;
       const { title, link, type, notes, tags, sharing } = contentSchema.parse(req.body);
@@ -186,8 +188,8 @@ router.post(
         if (req.body.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
           throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
         }
-        const fileUploadRes: any = await UploadFile(file.buffer);
-        fileUrl = fileUploadRes.secure_url;
+        uploaded = await UploadFile(file.buffer);
+        fileUrl = uploaded.secure_url;
       }
 
       let tagIds: mongoose.Types.ObjectId[] = [];
@@ -216,11 +218,13 @@ router.post(
         userId: new mongoose.Types.ObjectId(userId),
         tags: tagIds || [],
         imageUrl: fileUrl || "",
+        ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
       });
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
+      if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type);
       next(e);
     }
   },
@@ -303,12 +307,14 @@ router.delete(
       const userId = req.id;
       const contentId = req.params.contentId as string;
 
-      const deleted = await ContentModel.deleteOne({
+      const deleted = await ContentModel.findOneAndDelete({
         _id: new mongoose.Types.ObjectId(contentId),
         userId: new mongoose.Types.ObjectId(userId),
       });
 
-      if (deleted.deletedCount > 0) {
+      if (deleted) {
+        await StarModel.deleteMany({ contentId: deleted._id });
+        if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image");
         res.json({ message: "Content deleted successfully." });
       } else {
         res.status(404).json({ message: "Content not found." });

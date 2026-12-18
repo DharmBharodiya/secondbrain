@@ -75,6 +75,8 @@ const ContentSchema = new Schema({
     ref: "Users",
   },
   imageUrl: String,
+  imagePublicId: String,
+  imageResourceType: String,
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
   sharing: {
