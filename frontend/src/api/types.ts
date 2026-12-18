@@ -6,6 +6,7 @@ export interface ContentItem {
   sharing: "public" | "private";
 }
 export interface MessageResult { message: string }
+export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[] }
 export interface UserSummary { _id: string; username: string; sharedQuote?: string }
 export interface UserResult { user: UserSummary | null }
 export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote"> }

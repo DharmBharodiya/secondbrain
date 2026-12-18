@@ -1,3 +1,4 @@
+import { contentData } from "../src/api/contentCache";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -20,8 +21,8 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   localStorage.setItem("token", "synthetic");
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  client.setQueryData(["userContent", "synthetic"], [item]);
-  client.setQueryData(["starredContent", "synthetic"], []);
+  client.setQueryData(["userContent", "synthetic"], contentData([item]));
+  client.setQueryData(["starredContent", "synthetic"], contentData([]));
   client.setQueryData(["user", "synthetic"], { user: { username: "Owner" } });
   client.setQueryData(["boardSharing", "synthetic"], { enabled: true, path: "/brain/board" });
   vi.mocked(request).mockResolvedValue({ content: [item], shareQuote: { username: "Owner" }, comments: [] });

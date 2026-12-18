@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUser: () => state.user,
   useFetchUserContent: () => ({ data: [] }),
+  useSearchContent: () => ({ data: [] }),
   useFetchStarredContent: () => ({ data: [] }),
   useSetSharedBoard: () => ({}),
   useBoardSharing: () => ({ data: { enabled: false, path: null } }),

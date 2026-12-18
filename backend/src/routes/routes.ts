@@ -13,6 +13,8 @@ import { AuthMiddleware } from "../middlewares/AuthMiddleware.js";
 import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
 import { generateBoardSlug } from "../utils/utils.js";
+import { pagination } from "../utils/pagination.js";
+import { readContentPage } from "../utils/contentPage.js";
 import * as z from "zod";
 import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
@@ -267,17 +269,10 @@ router.post(
 );
 
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
-
-  const stars = await StarModel.find({ userId: new mongoose.Types.ObjectId(userId) })
-    .select("contentId")
-    .populate<{ contentId: Parameters<typeof toContentDTO>[0] | null }>({
-      path: "contentId", match: { userId: new mongoose.Types.ObjectId(userId) },
-      select: contentProjection, populate: { path: "tags", select: "_id title" },
-    }).lean();
-  const starredPosts = stars.flatMap(star => star.contentId ? [{ contentId: toContentDTO(star.contentId) }] : []);
-
-  res.json({ starredPosts });
+  const { limit, boundary } = pagination(req.query);
+  const type = contentSchema.shape.type.optional().parse(req.query.type);
+  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.id), ...boundary, ...(type ? { type } : {}) }, limit, true);
+  res.json({ starredPosts: result.contents.map(contentId => ({ contentId })), nextCursor: result.nextCursor });
 });
 
 router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
@@ -294,20 +289,9 @@ router.get(
   "/content",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    try {
-      const userId = req.id;
-
-      //populate helps you fill in the information, as references were used during schema definition
-      const contents = await ContentModel.find({
-        userId: new mongoose.Types.ObjectId(userId),
-      })
-        .select(contentProjection)
-        .populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-
-      res.json({ contents: contents.map(toContentDTO) });
-    } catch (e) {
-      res.status(500).json({ message: "Server error" });
-    }
+    const { limit, boundary } = pagination(req.query);
+    const type = contentSchema.shape.type.optional().parse(req.query.type);
+    res.json(await readContentPage({ userId: new mongoose.Types.ObjectId(req.id), ...boundary, ...(type ? { type } : {}) }, limit));
   },
 );
 
@@ -591,23 +575,22 @@ router.post(
 
 //search route
 router.get(
-  "/content/search/:querySearch",
+  ["/content/search", "/content/search/:querySearch"],
   AuthMiddleware,
   async (req: CustomRequest, res, next) => {
     try {
       const userId = req.id;
-      const querySearch = z.string().min(1).max(100).parse(req.params.querySearch);
-
-      if (!querySearch) {
-        return res.json({ message: "Please enter something to be searched." });
-      }
-
-      const results = await ContentModel.find({
-        userId: new mongoose.Types.ObjectId(userId),
-        title: { $regex: querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" },
-      }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").limit(20).lean();
-
-      res.json({ searchResults: results.map(toContentDTO) });
+      const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
+      const { limit, boundary } = pagination(req.query);
+      const type = contentSchema.shape.type.optional().parse(req.query.type);
+      const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
+      const regex = new RegExp(querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const tags = await TagModel.find({ title: regex }).select("_id").lean();
+      const result = await readContentPage({
+        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}),
+        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
+      }, limit, starred);
+      res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
     } catch (e) {
       next(e);
     }

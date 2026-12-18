@@ -1,8 +1,20 @@
 import { request } from "../api/client";
-import type { ContentItem, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
+import type { ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null }
-export async function FetchContentService(token: string) {
-  return (await request<{ contents: ContentItem[] }>("/content", { token })).contents;
+export interface PageOptions { cursor?: string | null; type?: string; search?: string; starred?: boolean; signal?: AbortSignal }
+function pagePath(path: string, options: PageOptions) {
+  const params = new URLSearchParams();
+  if (options.cursor) params.set("cursor", options.cursor);
+  if (options.type && options.type !== "all") params.set("type", options.type);
+  if (options.search) { params.set("q", options.search); params.set("starred", String(!!options.starred)); }
+  return path + (params.size ? "?" + params : "");
+}
+export async function FetchContentService(token: string, options: PageOptions = {}): Promise<ContentPage> {
+  if (options.search) {
+    const result = await request<{ searchResults: ContentItem[]; nextCursor: string | null; starredIds?: string[] }>(pagePath("/content/search", options), { token, signal: options.signal });
+    return { ...result, contents: result.searchResults };
+  }
+  return request<ContentPage>(pagePath("/content", options), { token, signal: options.signal });
 }
 export async function UploadContentService({ token, formData }: { token: string; formData: FormData }) {
   return (await request<MessageResult>("/content", { token, method: "POST", body: formData })).message;
@@ -20,9 +32,9 @@ export function GetSharedContent(shareId: string | undefined) { return request<P
 export async function StarContent(contentId: string, token: string) {
   return (await request<MessageResult>("/star/" + contentId, { token, method: "POST" })).message;
 }
-export async function GetStarredContent(token: string) {
-  const data = await request<{ starredPosts: { contentId: ContentItem }[] }>("/star", { token });
-  return data.starredPosts.map(post => post.contentId);
+export async function GetStarredContent(token: string, options: PageOptions = {}): Promise<ContentPage> {
+  const data = await request<{ starredPosts: { contentId: ContentItem }[]; nextCursor: string | null }>(pagePath("/star", options), { token, signal: options.signal });
+  return { contents: data.starredPosts.map(post => post.contentId), nextCursor: data.nextCursor };
 }
 export function UpdateUsername(newUsername: string, token: string) {
   return request<MessageResult>("/user", { token, method: "PUT", body: JSON.stringify({ username: newUsername }) });

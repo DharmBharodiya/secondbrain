@@ -1,12 +1,18 @@
-import { useContext } from "react";
+import { useContext, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { contentItems, contentKeys, type ContentData } from "../../api/contentCache";
 import { AuthContext } from "../../Context/AuthContext";
 import { useFetchStarredContent, useStarContent } from "../../hooks/useContentQueries";
 
 const StarComponent = ({ contentId }: { contentId: string }) => {
   const { token } = useContext(AuthContext);
-  const { data: items = [] } = useFetchStarredContent(token ?? "");
+  useFetchStarredContent(token ?? "");
+  const client = useQueryClient();
   const mutation = useStarContent();
-  const starred = items.some(item => item?._id === contentId);
+  const starred = useSyncExternalStore(listener => client.getQueryCache().subscribe(listener), () =>
+    contentKeys.some(prefix => client.getQueriesData<ContentData>({ queryKey: [prefix, token] }).some(([key, data]) =>
+      key[0] === "starredContent" ? contentItems(data).some(item => item._id === contentId)
+        : data?.pages.some(page => page.starredIds?.includes(contentId)) === true)));
   return <>
     <button aria-label={starred ? "Unstar content" : "Star content"} className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
       aria-pressed={starred} disabled={!token || mutation.isPending}

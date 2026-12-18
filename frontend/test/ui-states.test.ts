@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUser: () => ({ data: { user: { username: "Owner" } } }),
-  useFetchUserContent: () => state.library, useFetchStarredContent: () => state.library,
+  useSearchContent: () => ({ ...state.library, data: [] }), useFetchUserContent: () => state.library, useFetchStarredContent: () => state.library,
   useSetSharedBoard: () => ({}), useShareBoard: () => state.board,
   useBoardSharing: () => ({ data: { enabled: true, path: "/brain/test" }, isPending: false, isError: false }),
 }));
@@ -67,6 +67,7 @@ it("distinguishes no search results from an empty collection", async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "unmatched");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
   expect(container.textContent).toContain("No search results");
   expect(container.textContent).not.toContain("No links yet");
 });

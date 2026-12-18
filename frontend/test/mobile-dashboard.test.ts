@@ -1,3 +1,4 @@
+import { contentData } from "../src/api/contentCache";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -11,8 +12,8 @@ let client: QueryClient;
 beforeEach(() => {
   localStorage.setItem("token", "synthetic");
   client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  client.setQueryData(["userContent", "synthetic"], []);
-  client.setQueryData(["starredContent", "synthetic"], []);
+  client.setQueryData(["userContent", "synthetic"], contentData([]));
+  client.setQueryData(["starredContent", "synthetic"], contentData([]));
   client.setQueryData(["user", "synthetic"], { user: { username: "Owner" } });
   client.setQueryData(["boardSharing", "synthetic"], { enabled: true, path: "/brain/" + "long".repeat(100) });
   vi.mocked(request).mockRejectedValue(new Error("Unexpected request"));

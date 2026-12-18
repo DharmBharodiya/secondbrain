@@ -13,6 +13,7 @@ import {
   useFetchUserContent,
   useSetSharedBoard,
   useBoardSharing,
+  useSearchContent,
 } from "../hooks/useContentQueries";
 
 import {
@@ -36,6 +37,7 @@ const ChatPage = lazy(() => import("./ChatPage"));
 
 const Dashboard = () => {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const [contentCardOpen, setContentCardOpen] = useState(false);
@@ -46,6 +48,7 @@ const Dashboard = () => {
   const { folders } = useContext(FolderContent);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const context = useContext(AuthContext);
   const token = context?.token as string;
@@ -53,38 +56,25 @@ const Dashboard = () => {
   const { theme, starredOpened, setStarredOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
-  const contentQuery = useFetchUserContent(token);
+  const contentQuery = useFetchUserContent(token, folders ?? undefined);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
-  const starQuery = useFetchStarredContent(token);
+  const starQuery = useFetchStarredContent(token, folders ?? undefined);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
+  const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened);
+  const activeQuery = debouncedSearch ? searchQuery : starredOpened ? starQuery : contentQuery;
+  const searchUserContent = useMemo(() => activeQuery.data ?? [], [activeQuery.data]);
   const selectedContent = useMemo(() => {
-    const item = userContent.find(item => item._id === selectedContentId) ?? starredContent.find(item => item._id === selectedContentId);
+    const item = searchUserContent.find(item => item._id === selectedContentId) ?? userContent.find(item => item._id === selectedContentId) ?? starredContent.find(item => item._id === selectedContentId);
     return item;
-  }, [userContent, starredContent, selectedContentId]);
+  }, [userContent, starredContent, searchUserContent, selectedContentId]);
   const shareBrainMutation = useSetSharedBoard();
   const sharingQuery = useBoardSharing(token);
   const sharing = sharingQuery.data;
-  const collectionPending = contentQuery.isPending || (starredOpened && starQuery.isPending);
-  const collectionError = contentQuery.isError || (starredOpened && starQuery.isError);
-  const retryContent = () => { void contentQuery.refetch(); if (starredOpened) void starQuery.refetch(); };
+  const collectionPending = activeQuery.isPending;
+  const collectionError = activeQuery.isError;
+  const retryContent = () => { void activeQuery.refetch(); };
 
   const username = UserDetails?.user?.username ?? "";
-
-  // Filter out null values from starred content (deleted items)
-  const displayContent = useMemo(() => {
-    let filtered = starredOpened
-      ? starredContent
-      : userContent;
-
-    // Filter by content type if a specific folder is selected
-    if (folders && folders !== "all") {
-      filtered = filtered.filter(
-        (content: ContentItem) => content.type === folders,
-      );
-    }
-
-    return filtered;
-  }, [starredOpened, starredContent, userContent, folders]);
 
   const queryClient = useQueryClient();
 
@@ -93,23 +83,19 @@ const Dashboard = () => {
   }, [setStarredOpened]);
 
   useEffect(() => {
-    console.log("Starred Content: ", starredContent);
-  }, [starredContent]);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  // Derive searchUserContent from displayContent and search without setState
-  const searchUserContent = useMemo(() => {
-    if (search.trim() === "") {
-      return displayContent;
-    } else {
-      return displayContent.filter(
-        (content: ContentItem) =>
-          content.title.toLowerCase().includes(search.toLowerCase()) ||
-          content.notes?.toLowerCase().includes(search.toLowerCase()) ||
-          content.link?.toLowerCase().includes(search.toLowerCase()) ||
-          content.type?.toLowerCase().includes(search.toLowerCase()),
-      );
-    }
-  }, [search, displayContent]);
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = activeQuery;
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage || isFetchNextPageError || typeof IntersectionObserver === "undefined" || !loadMoreRef.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
+    }, { root: contentScrollRef.current, rootMargin: "400px" });
+    observer.observe(loadMoreRef.current);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   useEffect(() => {
     if (shareMessage) {
@@ -125,6 +111,7 @@ const Dashboard = () => {
   const handleContentAdded = () => {
     queryClient.invalidateQueries({ queryKey: ["userContent"] });
     queryClient.invalidateQueries({ queryKey: ["starredContent"] });
+    queryClient.invalidateQueries({ queryKey: ["contentSearch"] });
   };
 
   const handleShare = async () => {
@@ -178,7 +165,7 @@ const Dashboard = () => {
             {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
           </Modal>
           <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
-            {collectionError ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
+            {collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
               : collectionPending ? <p role="status">Loading your collection...</p>
               : searchUserContent.length ? searchUserContent.map((content: ContentItem) => <article key={content._id} className="break-inside-avoid relative group mb-2.5 w-full max-h-fit">
                 <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>
@@ -189,6 +176,10 @@ const Dashboard = () => {
                   {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + content.title} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
               </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
+          </div>
+          <div ref={loadMoreRef} className="py-4">
+            {isFetchNextPageError && <p role="alert">Unable to load more items. Try again.</p>}
+            {hasNextPage && <button type="button" onClick={() => { void fetchNextPage(); }} disabled={isFetchingNextPage}>{isFetchingNextPage ? "Loading more..." : "Load more"}</button>}
           </div>
         </main>
       </div>

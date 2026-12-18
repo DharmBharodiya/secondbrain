@@ -1,15 +1,25 @@
-import type { QueryClient } from "@tanstack/react-query";
-import type { ContentItem } from "./types";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { ContentItem, ContentPage } from "./types";
 
-export function patchContent(client: QueryClient, token: string, id: string,
-  patch: Partial<Omit<ContentItem, "tags">>) {
-  client.setQueryData<ContentItem[]>(["userContent", token], items => items?.map(item => item._id === id ? { ...item, ...patch } : item));
-  client.setQueryData<ContentItem[]>(["starredContent", token], items => items?.map(item => item._id === id ? { ...item, ...patch } : item));
+export type ContentData = InfiniteData<ContentPage, string | null>;
+export const contentKeys = ["userContent", "starredContent", "contentSearch"];
+export function contentData(items: ContentItem[]): ContentData {
+  return { pages: [{ contents: items, nextCursor: null }], pageParams: [null] };
+}
+export function contentItems(data: ContentData | undefined): ContentItem[] {
+  return data?.pages.flatMap(page => page.contents) ?? [];
+}
+export function mapContent(client: QueryClient, token: string, transform: (page: ContentPage, key: readonly unknown[], index: number) => ContentPage) {
+  for (const prefix of contentKeys) for (const [key, data] of client.getQueriesData<ContentData>({ queryKey: [prefix, token] })) {
+    if (data) client.setQueryData(key, { ...data, pages: data.pages.map((page, index) => transform(page, key, index)) });
+  }
+}
+export function patchContent(client: QueryClient, token: string, id: string, patch: Partial<Omit<ContentItem, "tags">>) {
+  mapContent(client, token, page => ({ ...page, contents: page.contents.map(item => item._id === id ? { ...item, ...patch } : item) }));
+}
+export function removeContent(client: QueryClient, token: string, id: string) {
+  mapContent(client, token, page => ({ ...page, contents: page.contents.filter(item => item._id !== id), starredIds: page.starredIds?.filter(value => value !== id) }));
 }
 export function invalidateContent(client: QueryClient, token: string) {
-  return Promise.all([
-    client.invalidateQueries({ queryKey: ["userContent", token] }),
-    client.invalidateQueries({ queryKey: ["starredContent", token] }),
-    client.invalidateQueries({ queryKey: ["sharedContent"] }),
-  ]);
+  return Promise.all([...contentKeys.map(key => client.invalidateQueries({ queryKey: [key, token] })), client.invalidateQueries({ queryKey: ["sharedContent"] })]);
 }

@@ -1,3 +1,4 @@
+import { contentData, contentItems, type ContentData } from "../src/api/contentCache";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, Fragment, type ReactNode } from "react";
 import { render, screen, cleanup, waitFor, within, act } from "@testing-library/react";
@@ -29,8 +30,8 @@ beforeEach(() => {
   content = { _id: "item", title: "Original title", type: "default", link: "", notes: "Notes", tags: [], imageUrl: "", createdAt: "2026-01-01", updatedAt: "2026-01-01", sharing: "private" };
   profile = { _id: "owner", username: "Owner", sharedQuote: "Quote" };
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["userContent", "synthetic-token"], [content]);
-  client.setQueryData(["starredContent", "synthetic-token"], []);
+  client.setQueryData(["userContent", "synthetic-token"], contentData([content]));
+  client.setQueryData(["starredContent", "synthetic-token"], contentData([]));
   client.setQueryData(["user", "synthetic-token"], { user: profile });
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: false, path: null });
   vi.mocked(request).mockImplementation(async (path, options) => {
@@ -94,8 +95,8 @@ it("shows populated tag names when opening a starred item", async () => {
   content.tags = [{ _id: "tag", title: "Readable tag" }];
   const user = userEvent.setup(); mount();
   act(() => {
-    client.setQueryData(["userContent", "synthetic-token"], []);
-    client.setQueryData(["starredContent", "synthetic-token"], [content]);
+    client.setQueryData(["userContent", "synthetic-token"], contentData([]));
+    client.setQueryData(["starredContent", "synthetic-token"], contentData([content]));
   });
   await user.click(screen.getByRole("button", { name: "starred" }));
   await screen.findByRole("button", { name: "Open Original title" });
@@ -126,7 +127,7 @@ it("share-phrase updates the displayed query-backed phrase", async () => {
 it("visibility updates both caches optimistically and rolls back on failure", async () => {
   const { user, detail } = await openDetail();
   await user.click(within(detail).getByRole("button", { name: "Toggle visibility" }));
-  await waitFor(() => expect(client.getQueryData<ContentItem[]>(["userContent", "synthetic-token"])![0].sharing).toBe("public"));
+  await waitFor(() => expect(contentItems(client.getQueryData<ContentData>(["userContent", "synthetic-token"]))![0].sharing).toBe("public"));
   await waitFor(() => expect(failVisibility).toBeDefined());
   failVisibility!(new ApiError(500, "internal", "Visibility failed"));
   await waitFor(() => expect(within(detail).getByRole("button", { name: "Toggle visibility" }).textContent).toContain("private"));
@@ -135,14 +136,14 @@ it("visibility updates both caches optimistically and rolls back on failure", as
 it("star state follows updates to the starred query after mount", async () => {
   mount();
   const button = screen.getByText("★").closest("button")!;
-  await act(async () => { client.setQueryData(["starredContent", "synthetic-token"], [{ ...content, tags: [] }]); });
+  await act(async () => { client.setQueryData(["starredContent", "synthetic-token"], contentData([{ ...content, tags: [] }])); });
   await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
 });
 it("an optimistic star toggle rolls back on an API error", async () => {
   const user = userEvent.setup(); mount();
   const button = screen.getByText("★").closest("button")!;
   await user.click(button);
-  await waitFor(() => expect(client.getQueryData<ContentItem[]>(["starredContent", "synthetic-token"])?.some(item => item._id === content._id)).toBe(true));
+  await waitFor(() => expect(contentItems(client.getQueryData<ContentData>(["starredContent", "synthetic-token"]))?.some(item => item._id === content._id)).toBe(true));
   await waitFor(() => expect(failStar).toBeDefined());
   await act(async () => failStar!(new ApiError(500, "internal", "Star failed")));
   await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("false"));
@@ -164,5 +165,5 @@ it("successful deletion closes the detail only after the API succeeds", async ()
   await waitFor(() => expect(finishDelete).toBeDefined());
   await act(async () => finishDelete!());
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Original title" })).toBeNull());
-  expect(client.getQueryData<ContentItem[]>(["userContent", "synthetic-token"])).toEqual([]);
+  expect(contentItems(client.getQueryData<ContentData>(["userContent", "synthetic-token"]))).toEqual([]);
 });
