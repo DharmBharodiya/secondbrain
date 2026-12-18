@@ -1,10 +1,10 @@
+import ResponsiveImage from "../components/ResponsiveImage";
 import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 import Navbar from "../components/Navbar";
 import { useSignup } from "../hooks/useContentQueries";
-import orange3 from "../assets/images/orange-3.jpeg";
 
 const SignupPage = () => {
   const [username, setUsername] = useState<string>("");
@@ -16,26 +16,32 @@ const SignupPage = () => {
   const { theme } = useContext(AuthContext);
 
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"success" | "error">("error");
 
   const signupMutation = useSignup();
 
   const handleSignup = async () => {
+    if (signupMutation.isPending) return;
     signupMutation.mutate(
       { username, password, sharedQuote },
       {
         onSuccess: (result) => {
-          if (result) {
-            setMessage(result);
-            console.log("Signup Successful.");
-            setTimeout(() => {
-              navigate("/login");
-            }, 1000);
-          } else {
-            setMessage(result);
-            console.log("Error");
-          }
+          setStatus("success");
+          setMessage(
+            result.message || "Signup successful! Redirecting to login...",
+          );
+          console.log("Signup Successful.");
+          setTimeout(() => {
+            navigate("/login");
+          }, 1000);
         },
         onError: (err) => {
+          setStatus("error");
+          const errorMessage =
+            err instanceof Error
+              ? err.message
+              : "Signup failed. Please try again.";
+          setMessage(errorMessage);
           console.log("Signup Error: ", err);
         },
       },
@@ -47,25 +53,25 @@ const SignupPage = () => {
       <Navbar />
       <div className="mt-30 md:mt-4 flex-col md:flex md:flex-row justify-center items-center">
         <div className="hidden md:block rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange3} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-3" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
         <div className="md:ml-10 w-80">
           <div className="flex justify-center items-center flex-col">
             <h1 className="font-advercase text-2xl ">Create your archive</h1>
             <p>Start collecting what matters</p>
           </div>
-          <div className="flex flex-col mt-3">
+          <form className="flex flex-col mt-3" onSubmit={event => { event.preventDefault(); void handleSignup(); }}>
             <InputBox
               type="text"
               placeholder="Enter your username"
-              name="username"
+              name="username" autoComplete="username"
               value={username}
               changeEvent={(e) => setUsername(e.target.value)}
             />
             <InputBox
               type="password"
               placeholder="Enter your password"
-              name="password"
+              name="password" autoComplete="new-password"
               value={password}
               changeEvent={(e) => setPassword(e.target.value)}
             />
@@ -78,21 +84,21 @@ const SignupPage = () => {
             />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer`}
-              onClick={handleSignup}
+              type="submit" disabled={signupMutation.isPending}
             >
               Sign Up
             </button>
-            <p className="text-sm text-red-600 text-center">{message}</p>
+            <p className={`text-sm text-center ${status === "error" ? "text-red-600" : "text-green-600"}`}>{message}</p>
             <p className="text-sm text-center mt-2">
               already an user →
               <NavLink to="/login" className="text-orange-600">
                 login
               </NavLink>
             </p>
-          </div>
+          </form>
         </div>
         <div className="block md:hidden mt-4 md:mt-0 rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange3} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-3" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
       </div>
     </>

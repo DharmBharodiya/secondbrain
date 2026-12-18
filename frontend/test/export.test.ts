@@ -1,0 +1,38 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { createElement as h } from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider } from "../src/Context/AuthProvider";
+import Settings from "../src/components/Settings";
+import { request } from "../src/api/client";
+vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it("downloads the export from Settings and disables the button while pending", async () => {
+  localStorage.setItem("token", "synthetic");
+  const client = new QueryClient();
+  let finish!: (data: unknown) => void;
+  vi.mocked(request).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const create = vi.fn(() => "blob:synthetic-export");
+  const revoke = vi.fn();
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, value: create });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revoke });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    expect(this.download).toBe("archive-export-2026-12-18.json");
+    expect(this.href).toBe("blob:synthetic-export");
+  });
+  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(Settings, { username: "Owner" }))));
+  const user = userEvent.setup();
+  const button = screen.getByRole("button", { name: "Export my data" });
+  await user.click(button);
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  await user.click(button);
+  expect(vi.mocked(request)).toHaveBeenCalledTimes(1);
+  finish({ schemaVersion: 1, exportedAt: "2026-12-18T12:00:00Z", profile: { username: "Owner", sharedQuote: "Quote" }, contents: [], starredItemIds: [], board: { enabled: false, path: null } });
+  await waitFor(() => expect(click).toHaveBeenCalledOnce());
+  expect(create).toHaveBeenCalledWith(expect.any(Blob));
+  expect(revoke).toHaveBeenCalledWith("blob:synthetic-export");
+  expect(document.querySelector('a[download]')).toBeNull();
+  expect(vi.mocked(request).mock.calls[0][0]).toBe("/export");
+  client.clear();
+});

@@ -1,12 +1,10 @@
 import { v2 as cloudinary } from "cloudinary";
-import dotnev from "dotenv";
-
-dotnev.config();
+import { env } from "./env.js";
 
 cloudinary.config({
-  cloud_name: process.env.CLOUD_NAME || "",
-  api_key: process.env.API_KEY || "",
-  api_secret: process.env.API_SECRET || "",
+  cloud_name: env.CLOUD_NAME,
+  api_key: env.API_KEY,
+  api_secret: env.API_SECRET,
 });
 
 export default cloudinary;

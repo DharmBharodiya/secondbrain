@@ -1,72 +1,13 @@
-import { BACKEND_URL } from "../config/config";
+import { request } from "../api/client";
+import type { MessageResult, UserResult } from "../api/types";
 
-type AuthServiceProps = {
-  username: string;
-  password: string;
-};
+export type LoginInput = { username: string; password: string };
+export type SignupInput = LoginInput & { sharedQuote: string };
 
-export async function SignupService({ username, password }: AuthServiceProps) {
-  const data = {
-    username,
-    password,
-  };
-
-  const res = await fetch(BACKEND_URL + "/signup", {
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-    method: "POST",
-  });
-
-  const message = await res.json();
-
-  return message.message;
+export function SignupService({ username, password, sharedQuote }: SignupInput) {
+  return request<MessageResult>("/signup", { method: "POST", body: JSON.stringify({ username, password, sharedQuote }) });
 }
-
-export async function LoginService({ username, password }: AuthServiceProps) {
-  const data = {
-    username,
-    password,
-  };
-
-  const res = await fetch(BACKEND_URL + "/signin", {
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-    method: "POST",
-  });
-
-  const result = await res.json();
-
-  // Return the full result - let the component handle success/error
-  return result;
+export function LoginService({ username, password }: LoginInput) {
+  return request<MessageResult & { token: string }>("/signin", { method: "POST", body: JSON.stringify({ username, password }) });
 }
-
-export async function UserFetchService(token: string) {
-  console.log("Token:", token);
-
-  const result = await fetch(BACKEND_URL + "/user", {
-    headers: {
-      authorization: token,
-    },
-    method: "GET",
-  });
-
-  const data = await result.json();
-  console.log("data:" + JSON.stringify(data));
-
-  return data;
-}
-
-export async function SharedUserService(userId: string) {
-  console.log("userId: ", userId);
-  const result = await fetch(BACKEND_URL + "/brain/user/" + userId, {
-    method: "GET",
-  });
-
-  const data = await result.json();
-  console.log("fetched user: ", data);
-  return data.user;
-}
+export function UserFetchService(token: string) { return request<UserResult>("/user", { token }); }

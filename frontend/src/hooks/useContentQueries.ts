@@ -1,9 +1,13 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { LoginInput } from "../services/AuthService";
+import type { PageOptions, UpdateContentProps } from "../services/ContentService";
+import type { ContentItem, ContentType } from "../api/types";
+import { patchContent, invalidateContent, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
+import { updateProfile } from "../api/profileCache";
 import {
   LoginService,
   SignupService,
   UserFetchService,
-  SharedUserService,
 } from "../services/AuthService";
 import {
   DeleteContentService,
@@ -11,10 +15,13 @@ import {
   GetSharedContent,
   GetStarredContent,
   SetSharedBrainService,
+  GetSharingState,
   StarContent,
   UpdateContentService,
   UpdateUsername,
   UploadContentService,
+  MakeContentPublic,
+  UpdateSharedQuote,
 } from "../services/ContentService";
 
 //hook for fetching user information
@@ -26,23 +33,9 @@ export const useFetchUser = (token: string) => {
   });
 };
 
-//hook for fetching shared user information
-export const useFetchSharedUser = (userId: string) => {
-  return useQuery({
-    queryKey: ["sharedUser", userId],
-    queryFn: () => SharedUserService(userId),
-    enabled: !!userId,
-  });
-};
-
-type LoginProps = {
-  username: string;
-  password: string;
-};
-
 export const useLogin = () => {
   return useMutation({
-    mutationFn: (params: LoginProps) => LoginService(params),
+    mutationFn: (params: LoginInput) => LoginService(params),
   });
 };
 
@@ -58,21 +51,31 @@ export const useSignup = () => {
   });
 };
 
-export const useFetchStarredContent = (token: string) => {
-  return useQuery({
-    queryKey: ["starredContent", token],
-    queryFn: () => GetStarredContent(token),
-    enabled: !!token,
-  });
-};
+export const useFetchStarredContent = (token: string, type?: string) => useInfiniteQuery({
+  queryKey: type && type !== "all" ? ["starredContent", token, type] : ["starredContent", token],
+  initialPageParam: null as string | null,
+  queryFn: ({ pageParam, signal }) => GetStarredContent(token, { cursor: pageParam, type, signal }),
+  getNextPageParam: page => page.nextCursor ?? undefined,
+  select: contentItems,
+  enabled: !!token,
+});
 
-export const useFetchUserContent = (token: string) => {
-  return useQuery({
-    queryKey: ["userContent", token],
-    queryFn: () => FetchContentService(token),
-    enabled: !!token,
-  });
-};
+export const useFetchUserContent = (token: string, type?: string) => useInfiniteQuery({
+  queryKey: type && type !== "all" ? ["userContent", token, type] : ["userContent", token],
+  initialPageParam: null as string | null,
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, signal }),
+  getNextPageParam: page => page.nextCursor ?? undefined,
+  select: contentItems,
+  enabled: !!token,
+});
+export const useSearchContent = (token: string, search: string, type?: string, starred = false) => useInfiniteQuery({
+  queryKey: ["contentSearch", token, { search, type, starred }],
+  initialPageParam: null as string | null,
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, signal } satisfies PageOptions),
+  getNextPageParam: page => page.nextCursor ?? undefined,
+  select: contentItems,
+  enabled: !!token && !!search,
+});
 
 interface UploadContentProps {
   token: string;
@@ -85,14 +88,6 @@ export const useUploadNewContent = () => {
   });
 };
 
-interface UpdateContentProps {
-  title?: string;
-  link?: string;
-  type?: string;
-  notes?: string;
-  tags?: string[];
-}
-
 interface UpdateContentParams {
   contentId: string;
   token: string;
@@ -100,9 +95,38 @@ interface UpdateContentParams {
 }
 
 export const useUpdateContent = () => {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (params: UpdateContentParams) =>
       UpdateContentService(params.contentId, params.token, params.data),
+    onSuccess: (_result, params) => {
+      const patch: Partial<Omit<ContentItem, "tags">> = {};
+      if (params.data.title?.trim()) patch.title = params.data.title.trim();
+      if (params.data.link !== undefined) patch.link = params.data.link?.trim() ?? "";
+      if (params.data.notes !== undefined) patch.notes = params.data.notes?.trim() ?? "";
+      if (params.data.type?.trim()) patch.type = params.data.type.trim() as ContentType;
+      patchContent(client, params.token, params.contentId, patch);
+      return invalidateContent(client, params.token);
+    },
+  });
+};
+
+export const useToggleVisibility = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { token: string; contentId: string }) => MakeContentPublic(params.token, params.contentId),
+    onMutate: async ({ token, contentId }) => {
+      await Promise.all(contentKeys.map(key => client.cancelQueries({ queryKey: [key, token] })));
+      const previous = contentKeys.flatMap(key => client.getQueriesData<ContentData>({ queryKey: [key, token] }));
+      const item = previous.flatMap(([, data]) => contentItems(data)).find(item => item._id === contentId);
+      if (item) patchContent(client, token, contentId, { sharing: item.sharing === "public" ? "private" : "public" });
+      return { sharing: item?.sharing };
+    },
+    onError: (_error, { token, contentId }, previous) => {
+      if (previous?.sharing) patchContent(client, token, contentId, { sharing: previous.sharing });
+    },
+    onSuccess: (sharing, params) => patchContent(client, params.token, params.contentId, { sharing }),
+    onSettled: (_data, _error, params) => invalidateContent(client, params.token),
   });
 };
 
@@ -112,14 +136,12 @@ interface DeleteContentProps {
 }
 
 export const useDeleteContent = () => {
-  const queryClient = useQueryClient();
-
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (params: DeleteContentProps) => DeleteContentService(params),
-    onSuccess: () => {
-      // Invalidate queries to refresh dashboard
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
+    onSuccess: (_result, { token, contentId }) => {
+      removeContent(client, token, contentId);
+      void invalidateContent(client, token);
     },
   });
 };
@@ -130,15 +152,43 @@ type StarContent = {
 };
 
 export const useStarContent = () => {
-  const queryClient = useQueryClient();
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: StarContent) =>
-      StarContent(params.contentId, params.token),
-
-    onSuccess: () => {
-      // Invalidate queries to refresh dashboard
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
+    mutationKey: ["starToggle"],
+    mutationFn: (params: StarContent) => StarContent(params.contentId, params.token),
+    onMutate: async ({ token, contentId }) => {
+      await Promise.all(contentKeys.map(key => client.cancelQueries({ queryKey: [key, token] })));
+      const previous = contentKeys.flatMap(key => client.getQueriesData<ContentData>({ queryKey: [key, token] }));
+      const content = previous.flatMap(([, data]) => contentItems(data)).find(item => item._id === contentId);
+      const starred = previous.some(([key, data]) => key[0] === "starredContent"
+        ? contentItems(data).some(item => item._id === contentId)
+        : data?.pages.some(page => page.starredIds?.includes(contentId)));
+      mapContent(client, token, (page, key, index) => {
+        let contents = page.contents;
+        if (key[0] === "starredContent") contents = starred ? contents.filter(item => item._id !== contentId)
+          : content && index === 0 && !contents.some(item => item._id === contentId) && (key.length < 3 || key[2] === content.type) ? [content, ...contents] : contents;
+        return { ...page, contents, starredIds: starred ? page.starredIds?.filter(id => id !== contentId) : [...(page.starredIds ?? []), contentId] };
+      });
+      return { previous };
+    },
+    onError: (_error, { token, contentId }, context) => {
+      // Restore only this item's state, preserving concurrent toggles on other items.
+      for (const [key, before] of context?.previous ?? []) {
+        if (!client.getQueryState(key)) continue;
+        client.setQueryData<ContentData>(key, current => current && ({ ...current, pages: current.pages.map((page, index) => {
+          const original = before?.pages[index];
+          const item = original?.contents.find(item => item._id === contentId);
+          const contents = page.contents.filter(item => item._id !== contentId);
+          if (item) contents.splice(Math.min(original!.contents.indexOf(item), contents.length), 0, item);
+          const starredIds = (page.starredIds ?? []).filter(id => id !== contentId);
+          if (original?.starredIds?.includes(contentId)) starredIds.push(contentId);
+          return { ...page, contents, starredIds };
+        }) }));
+      }
+      void token;
+    },
+    onSettled: (_data, _error, { token }) => {
+      if (client.isMutating({ mutationKey: ["starToggle"] }) === 1) return invalidateContent(client, token);
     },
   });
 };
@@ -149,15 +199,18 @@ type UsernameUpdate = {
 };
 
 export const useUpdateUsername = () => {
-  const queryClient = useQueryClient();
-
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: UsernameUpdate) =>
-      UpdateUsername(params.newUsername, params.token),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["userContent"] });
-      queryClient.invalidateQueries({ queryKey: ["starredContent"] });
-    },
+    mutationFn: (params: UsernameUpdate) => UpdateUsername(params.newUsername, params.token),
+    onSuccess: (_result, params) => updateProfile(client, params.token, { username: params.newUsername }),
+  });
+};
+
+export const useUpdateSharedQuote = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { token: string; sharedQuote: string }) => UpdateSharedQuote(params.token, params.sharedQuote),
+    onSuccess: (_result, params) => updateProfile(client, params.token, { sharedQuote: params.sharedQuote }),
   });
 };
 
@@ -174,7 +227,13 @@ interface ShareContentProps {
 }
 
 export const useSetSharedBoard = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: ShareContentProps) => SetSharedBrainService(params),
+    onSuccess: (data, params) => { queryClient.setQueryData(["boardSharing", params.token], data); },
   });
 };
+
+export const useBoardSharing = (token: string) => useQuery({
+  queryKey: ["boardSharing", token], queryFn: () => GetSharingState(token), enabled: !!token,
+});

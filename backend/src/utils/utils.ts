@@ -1,12 +1,5 @@
-export function generateHash(length: number) {
-  const options =
-    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ12345678910";
+import { randomBytes } from "node:crypto";
 
-  let hash = "";
-
-  for (let i = 0; i < length; i++) {
-    hash += options[Math.floor(Math.random() * length)];
-  }
-
-  return hash;
+export function generateBoardSlug() {
+  return randomBytes(16).toString("base64url");
 }

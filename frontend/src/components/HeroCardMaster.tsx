@@ -1,9 +1,5 @@
 import HeroCard from "./HeroCard";
 import { motion } from "framer-motion";
-import orange1 from "../assets/images/orange-1.jpeg";
-import orange2 from "../assets/images/orange-2.jpeg";
-import orange3 from "../assets/images/orange-3.jpeg";
-import orange4 from "../assets/images/orange-4.jpeg";
 
 const container = {
   hidden: {},
@@ -41,7 +37,7 @@ const HeroCardMaster = () => {
           <HeroCard
             title="Capture"
             description="Instantly save fragments of inspiration, web clippings, and fleeting ideas. No folders, no friction. Just the essence"
-            src={orange1}
+            image="orange-1"
             icon="INTENTIONAL ENTRY"
           />
         </motion.div>
@@ -49,7 +45,7 @@ const HeroCardMaster = () => {
           <HeroCard
             title="Collect"
             description="Archive bridges connnections between your notes. Watch your knowledge map itself in real-time"
-            src={orange4}
+            image="orange-4"
             icon="SEMANTIC HUB"
           />
         </motion.div>
@@ -57,7 +53,7 @@ const HeroCardMaster = () => {
           <HeroCard
             title="Reflect"
             description="Turn raw data into refined insights with an interface that stays out of your way."
-            src={orange2}
+            image="orange-2"
             icon="COGNITIVE SPACE "
           />
         </motion.div>
@@ -65,7 +61,7 @@ const HeroCardMaster = () => {
           <HeroCard
             title="Archive"
             description="Your life's work, securely stored. Searchable by concept, color or feeling. Never lose a spark of genius again."
-            src={orange3}
+            image="orange-3"
             icon={"ETERNAL STORAGE"}
           />
         </motion.div>

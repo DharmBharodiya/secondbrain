@@ -1,64 +1,23 @@
-import { useContext, useState } from "react";
+import { useContext, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { contentItems, contentKeys, type ContentData } from "../../api/contentCache";
 import { AuthContext } from "../../Context/AuthContext";
-import { useStarContent } from "../../hooks/useContentQueries";
+import { useFetchStarredContent, useStarContent } from "../../hooks/useContentQueries";
 
-interface starredContent {
-  _id: string;
-  userId: string;
-  imageUrl?: string;
-  link?: string;
-  notes?: string;
-  sharing: "public" | "private";
-  tags: string[];
-  type: string;
-  title: string;
-}
-
-const StarComponent = ({
-  contentId,
-  starredContent = [],
-}: {
-  contentId: string;
-  starredContent?: starredContent[];
-}) => {
-  // const [starred, setStarred] = useState(false);
-
-  const [starred, setStarred] = useState(() => {
-    if (starredContent && starredContent.length > 0) {
-      return starredContent
-        .filter((cont) => cont !== null && cont !== undefined)
-        .some((cont) => cont._id === contentId);
-    }
-    return false;
-  });
-
+const StarComponent = ({ contentId }: { contentId: string }) => {
   const { token } = useContext(AuthContext);
-
-  const starMutation = useStarContent();
-
-  const starContent = async () => {
-    if (token) {
-      //   console.log("Token: ", token, " ContentId: ", contentId);
-      // const res = await StarContent(contentId, token);
-      const res = starMutation.mutateAsync({ contentId, token });
-
-      console.log(res);
-    }
-  };
-
-  const handleStarClick = () => {
-    setStarred((prev) => !prev);
-    starContent();
-  };
-
-  return (
-    <button
-      className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
-      onClick={handleStarClick}
-    >
-      ★
-    </button>
-  );
+  useFetchStarredContent(token ?? "");
+  const client = useQueryClient();
+  const mutation = useStarContent();
+  const starred = useSyncExternalStore(listener => client.getQueryCache().subscribe(listener), () =>
+    contentKeys.some(prefix => client.getQueriesData<ContentData>({ queryKey: [prefix, token] }).some(([key, data]) =>
+      key[0] === "starredContent" ? contentItems(data).some(item => item._id === contentId)
+        : data?.pages.some(page => page.starredIds?.includes(contentId)) === true)));
+  return <>
+    <button aria-label={starred ? "Unstar content" : "Star content"} className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
+      aria-pressed={starred} disabled={!token || mutation.isPending}
+      onClick={() => { if (token) mutation.mutate({ token, contentId }); }}>★</button>
+    {mutation.isError && <span role="alert">{mutation.error instanceof Error ? mutation.error.message : "Unable to update star."}</span>}
+  </>;
 };
-
 export default StarComponent;

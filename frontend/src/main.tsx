@@ -4,9 +4,9 @@ import "./index.css";
 // import App from "./App.tsx";
 import App from "@/App.tsx";
 import { BrowserRouter } from "react-router";
-import { AuthProvider } from "./Context/AuthContext.tsx";
+import { AuthProvider } from "./Context/AuthProvider.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FolderProvider } from "./Context/FolderContext.tsx";
+import { FolderProvider } from "./Context/FolderProvider.tsx";
 
 const queryClient = new QueryClient();
 

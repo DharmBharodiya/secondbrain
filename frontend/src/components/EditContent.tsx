@@ -1,18 +1,19 @@
+import ResponsiveImage from "./ResponsiveImage";
+import { Input, Select } from "./ui/Fields";
 import { useContext, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { AuthContext } from "../Context/AuthContext";
 import { Link, X } from "lucide-react";
-import whiteLogo from "../assets/images/white-logo.PNG";
 import { useUpdateContent } from "../hooks/useContentQueries";
 
 interface EditContentProps {
+  showClose?: boolean;
   handleClick: () => void;
   onContentAdded?: () => void;
   contentFormOpenFunction: (value: boolean) => void;
 }
 
 const EditContent = ({
-  handleClick,
+  handleClick, showClose = true,
   onContentAdded,
   contentFormOpenFunction,
 }: EditContentProps) => {
@@ -22,13 +23,13 @@ const EditContent = ({
 
   const [title, setTitle] = useState<string>(editData.title);
   const [type, setType] = useState<string>(editData.type);
-  const [notes, setNotes] = useState<string>(editData.notes);
-  const [link, setLink] = useState<string>(editData.link);
+  const [notes, setNotes] = useState<string>(editData.notes ?? "");
+  const [link, setLink] = useState<string>(editData.link ?? "");
   const [tags, setTags] = useState<string>(tagsJoinedString);
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"success" | "error">("error");
 
   const editContentMutation = useUpdateContent();
-  const queryClient = useQueryClient();
 
   const tagsSorted = () => {
     const newTags = tags
@@ -39,6 +40,8 @@ const EditContent = ({
   };
 
   const handleSubmit = async () => {
+    if (editContentMutation.isPending) return;
+    setStatus("error");
     // Validate title
     if (!title.trim()) {
       setMessage("Please enter a title");
@@ -62,20 +65,17 @@ const EditContent = ({
           contentId: editData._id,
           token: token,
           data: {
-            ...(title && { title: title.trim() }),
-            ...(link && { link: link.trim() }),
-            ...(type && { type: type.trim() }),
-            ...(tags &&
-              separatedTagsArray.length > 0 && { tags: separatedTagsArray }),
-            ...(notes && { notes: notes.trim() }),
+            title: title.trim(),
+            link: link.trim() || null,
+            type: type.trim(),
+            tags: separatedTagsArray.length ? separatedTagsArray : null,
+            notes: notes.trim() || null,
           },
         });
 
+        setStatus("success");
         setMessage(result);
 
-        // Invalidate queries to refresh dashboard
-        queryClient.invalidateQueries({ queryKey: ["userContent"] });
-        queryClient.invalidateQueries({ queryKey: ["starredContent"] });
 
         // Reset form fields
         setTitle("");
@@ -93,25 +93,25 @@ const EditContent = ({
           onContentAdded();
         }
       }
-    } catch (e: any) {
-      console.log("Error:", e.message);
-      setMessage(e.message || "Failed to update content");
+    } catch (e: unknown) {
+      console.log("Error:", (e instanceof Error ? e.message : ""));
+      setMessage((e instanceof Error ? e.message : "") || "Failed to update content");
     }
   };
 
   return (
     <div className="w-full p-5 rounded-md relative bg-white flex justify-center items-center flex-col">
-      <button
+      {showClose && (<button
         className="bg-orange-600 rounded-full absolute -right-4 -top-4 p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl"
-        onClick={handleClick}
+        aria-label="Close form" onClick={handleClick}
       >
         <X />
-      </button>
+      </button>)}
       <div>
         <h1 className="font-advercase text-xl">add something worth keeping</h1>
       </div>
-      <div className="w-full flex justify-center items-center flex-col mt-5">
-        <input
+      <form className="w-full flex justify-center items-center flex-col mt-5" onSubmit={event => { event.preventDefault(); void handleSubmit(); }}>
+        <Input label="Give it a name.."
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
           type="text"
           placeholder="Give it a name.."
@@ -120,7 +120,7 @@ const EditContent = ({
           onChange={(e) => setTitle(e.target.value)}
         />
 
-        <input
+        <Input label="Add your thoughts.."
           type="text"
           name="notes"
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
@@ -130,7 +130,7 @@ const EditContent = ({
         />
         <div className="w-full flex justify-center items-center">
           <Link className="text-orange-600" />
-          <input
+          <Input label="link"
             type="text"
             name="link"
             className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
@@ -139,7 +139,7 @@ const EditContent = ({
             placeholder="Paste a link or source.."
           />
         </div>
-        <input
+        <Input label="tags"
           type="text"
           name="tags"
           value={tags}
@@ -149,7 +149,7 @@ const EditContent = ({
         />
         <div className="flex justify-center w-full my-2 mt-2">
           <p className="font-garamond text-xl">Type : </p>
-          <select
+          <Select label="Content type"
             name="type"
             id="type"
             value={type}
@@ -164,21 +164,19 @@ const EditContent = ({
             <option value="quote">quote</option>
             <option value="image">image</option>
             <option value="default">default</option>
-          </select>
+          </Select>
         </div>
         <button
           className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-orange-600 px-3 py-2 rounded-md text-white mt-3"
-          onClick={handleSubmit}
+          type="submit" disabled={editContentMutation.isPending}
         >
           update your neuron
-          <img className="ml-2 w-6 h-6" src={whiteLogo} alt="logo" />
+          <ResponsiveImage className="ml-2 w-6 h-6" name="white-logo" sizes="32px" alt="logo" />
         </button>
         {message !== "" && (
           <p
             className={`text-center text-sm mt-3 ${
-              message.includes("Please") ||
-              message.includes("long") ||
-              message.includes("Error")
+              status === "error"
                 ? "text-red-600"
                 : "text-green-600"
             }`}
@@ -190,7 +188,7 @@ const EditContent = ({
         {/* {title.length <= 0 && (
           <p className="text-red-600">Please enter title</p>
         )} */}
-      </div>
+      </form>
     </div>
   );
 };

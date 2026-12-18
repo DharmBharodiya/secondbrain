@@ -1,0 +1,83 @@
+# Database migrations
+
+M3 migrations are release operations, not application startup actions. Production uses `autoIndex: false`; run migrations during every release before starting the new API. Existing board hashes are preserved. No migration is run against a real database as part of automated tests.
+
+## Back up and rehearse first
+
+1. Schedule a maintenance window and stop application writes through your deployment controls. The migration lock coordinates migration runners only; it does not block API writes. Keep writes paused until migration verification completes.
+2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control. Never paste connection strings into reports, shell history or logs.
+3. Restore into a separate disposable database and check collection counts, representative content, existing board URLs and indexes. Rehearse both migration and rollback against that restored copy before production. Do not change the development `.env` away from `archive_dev`.
+
+Example MongoDB Database Tools commands below are **operator instructions, not commands executed in this task**. Use a restricted-permission, gitignored YAML config file supported by the tools to provide credentials; these commands contain only database names and local paths:
+
+```powershell
+# Run from backend/. The config holds connection credentials; never commit it.
+New-Item -ItemType Directory -Force .cache/backups
+mongodump --config .cache/mongotools.yml --db archive_dev --archive=.cache/backups/before-m3.archive.gz --gzip
+# Restore into a separate database; never restore over the source for rehearsal.
+mongorestore --config .cache/mongotools.yml --archive=.cache/backups/before-m3.archive.gz --gzip --nsFrom="archive_dev.*" --nsTo="archive_restore_check.*"
+```
+
+Validate the restored copy using an operator tool with an explicit target. The migration CLI accepts an environment-provided `MONGODB_URI`, which takes precedence over dotenv; it does not need JWT or provider API credentials. Migration 004 also requires `CLOUD_NAME` to verify ownership of legacy image URLs. For production, use the release environment's secret injection. Never print secret variables. MongoDB Database Tools must be installed separately. A backup is not considered verified until a restore has succeeded.
+
+## Inspect, dry-run and apply
+
+Use Node 22 and `npm ci` from `backend/`, including development dependencies (`tsx` runs the TypeScript CLI). The commands load startup settings from `backend/.env` when not supplied by the environment. **Status and dry-run still connect to the selected database**; they perform reads only. Do not use them as offline checks.
+
+```powershell
+npm.cmd run migrate:status
+npm.cmd run migrate:dry
+npm.cmd run migrate:up -- --confirm-db archive_dev
+npm.cmd run migrate:status
+```
+
+The CLI prints the database **name**, never its URI. A write requires `--confirm-db` to match that name exactly, and confirmation is checked before connecting. For production, replace `archive_dev` in the command with the intended production database name. Dry-run lists counts of candidate document changes and missing indexes and writes no documents, migration records, backups or indexes. Existing named indexes are excluded from creation counts. On a partially completed migration, index creation is retryable and an existing compatible index may already be present.
+
+All pending `up` plans are checked before the first migration writes. Duplicate board hashes are reported as a count of conflicting hash groups (`blockingDuplicates`), and halt the run without changing links or any earlier pending migration. Investigate those groups through a secure operator session; decide manually which board owns each existing capability URL and how to reconcile its comments. The tool never rotates, merges or deletes conflicting board links automatically.
+
+Applied IDs and timestamps are stored in the `migrations` collection. Re-running `up` skips completed IDs. A temporary `__lock` record in that collection rejects concurrent writers. If a runner is killed, investigate the incomplete migration and ensure no runner remains active before manually clearing that lock. Do not delete all migration history. Keep the maintenance window open when a migration fails; multiple collections/index operations are not wrapped in a transaction, so failures may leave partial work. Inspect and retry before resuming traffic.
+
+## Migration inventory and rollback
+
+| ID | Up / dry-run counts | Down |
+| --- | --- | --- |
+| `001-stars` | Keep the lowest `_id` for each `(userId, contentId)` pair. Report duplicate records, orphan records and the distinct union to remove (counts may overlap). Back up removed documents in `migration_001_stars_backup`, remove them, then create unique `stars_user_content_unique` on `{userId:1, contentId:1}`. | Drop the unique index, restore saved documents with their original IDs, and clear the backup records. This intentionally restores duplicates/orphans. It cannot reconstruct new application changes made since migration; use the full backup for disaster recovery. |
+| `002-boards` | Report conflicting hash groups and stop if any exist. Otherwise create unique `board_hash_unique` on `{hash:1}`. No link or comment values change. | Drop this unique index. Existing and new board hashes remain unchanged; rolling back does not regenerate legacy hashes. |
+| `003-indexes` | Create `content_owner_created_id` on `{userId:1, createdAt:-1, _id:-1}`, `content_owner_public_created` on `{userId:1, sharing:1, createdAt:-1}`, and `comments_board_created` on `{shareId:1, createdAt:1}`. Also ensure the existing unique username, tag title and board owner indexes exist on fresh production databases now that automatic indexing is disabled (six index ensure operations). | Drop the three new query indexes only. Preserve pre-existing schema uniqueness constraints, including on fresh databases. No content/comment data changes. |
+| `004-assets` | Report `candidates`, `backfill`, and `unparseable` counts for Cloudinary URLs without an asset ID. Report each unparseable URL with its content ID, omitting URL credentials/query/fragment. Back up existing metadata in `migration_004_assets_backup`, then set `imagePublicId` and `imageResourceType` for parseable URLs from the configured cloud only. | Restore the previous two metadata fields (including removing previously absent fields), only where the item still has the backfilled asset ID/type. Preserve subsequent asset changes and records that already had IDs. Clear backup records after restoration. No Cloudinary request is made. |
+
+`down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
+
+```powershell
+npm.cmd run migrate:down -- --dry-run
+npm.cmd run migrate:down -- --confirm-db archive_dev
+npm.cmd run migrate:status
+```
+
+Repeat to roll back 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+
+### Migration 004 parsing and review
+
+Migration 004 supports standard `res.cloudinary.com/<CLOUD_NAME>/image/upload/...` URLs. Versioned URLs may include transformations before the version; folder names, encoded filenames and versionless plain upload paths are supported. Versionless transformation paths, other clouds, fetch URLs and unsupported delivery/resource paths are left unchanged and reported for review. Custom CDN domains cannot be reliably identified as Cloudinary and are excluded from candidates. Inspect the dry-run before applying; confirm mappings in the Cloudinary console for ambiguous items rather than guessing. A follow-up reviewed migration or explicit operator mapping is needed for unresolved items after 004 is recorded as applied; do not delete history to force a rerun.
+
+Existing metadata is never rotated, `imageUrl` is retained, and the backfill does not change content timestamps. Rolling back metadata does not resurrect assets deleted later. Preserve a complete backup and the 004 backup collection until the release has been verified. Runtime upload/delete failures are described in [OPERATIONS.md](OPERATIONS.md).
+
+## API paging and release verification
+
+`GET /content` and `GET /star` always paginate, including calls without parameters: default `limit=50`, allowed range 1–100. Content is sorted by `createdAt` descending, then `_id` descending. Pass `nextCursor` back as `cursor` without interpreting it. The last page returns `nextCursor: null`. Invalid limits/cursors return a validation 400. The star response retains `starredPosts: [{contentId: <content DTO>}]` plus `nextCursor`; library responses retain `contents`. Library/search page metadata contains `starredIds` for the returned items, keeping icons accurate when the full star collection is not loaded.
+
+Search uses `GET /content/search?q=...` with `limit`, `cursor`, optional `type` and `starred=true`. The existing `/content/search/:querySearch` path remains supported. Search matches title, notes, links and tag names literally, case-insensitively, and only within the caller's content. Search responses retain `searchResults` and add `nextCursor`. Type filters are applied before pagination. Public-board response shapes remain unchanged.
+
+Paging is a keyset traversal, not a snapshot: concurrent insertion, deletion, starring or edits to search matches can change subsequent pages. For an unchanged collection, the timestamp/ID tie-breaker prevents duplicates and omissions. The frontend debounces searches by 300 ms, cancels obsolete requests, and supports both scroll loading and a Load more button. Cache patches, invalidation and optimistic rollback operate across all loaded pages and filter variants.
+
+Release verification should check migration status, unique indexes, existing share links, star/unstar, page continuation and query plans. Automated tests use isolated in-memory MongoDB, including unhinted `explain()` checks for Library/public-board `IXSCAN`, migration cleanup/rollback, duplicate-hash refusal, slug generation and cursor traversal. A production backup/restore and real-data rehearsal remain operator release prerequisites; they were not performed by this task.
+
+References: [Mongoose autoIndex](https://mongoosejs.com/docs/guide.html#autoIndex), [TanStack infinite queries](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries).
+
+## Local validation — 2026-12-18, initial M3 data changes
+
+Both repositories are on `dev/m3-data`, created from `dev/m2-contracts`. Full CI commands passed locally: backend `npm ci`, `npm run typecheck`, `npm test` (**139 tests in 22 files**), `npm run build`; frontend `npm ci`, `npm run typecheck`, `npm run lint` (zero errors/warnings), `npm test` (**129 tests in 18 files**), `npm run build`. The CLI was additionally typechecked with `npx tsc --noEmit --module nodenext --target esnext --strict --skipLibCheck scripts/migrate.ts`. After refining dry-run index counts, all seven migration integration tests passed again. Regression tests were run red before implementing the runner, migrations, pagination and scroll/search changes; obsolete frontend mocks and validation-time type errors were corrected before the final green runs.
+
+Backend integration tests used local in-memory MongoDB only; CLI confirmation and production-connection tests mocked database access. No real migration, backup, restore, live server, or real database connection was run. No existing process was stopped and no `.env` value was changed. The production backup/restore rehearsal remains a deployment prerequisite. Frontend build emitted a timing diagnostic for the Tailwind plugin, but completed successfully without a chunk-size warning.
+
+The subsequent migration 004, upload lifecycle, logging, health and export validation is recorded in [OPERATIONS.md](OPERATIONS.md#local-validation--2026-12-18).

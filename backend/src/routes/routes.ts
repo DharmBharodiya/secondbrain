@@ -9,20 +9,58 @@ import {
   StarModel,
   CommentModel,
 } from "../db.js";
-import jwt from "jsonwebtoken";
 import { AuthMiddleware } from "../middlewares/AuthMiddleware.js";
 import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
-import { generateHash } from "../utils/utils.js";
+import { generateBoardSlug } from "../utils/utils.js";
+import { pagination } from "../utils/pagination.js";
+import { readContentPage } from "../utils/contentPage.js";
+import { requestError } from "../logger.js";
 import * as z from "zod";
-import upload from "../middlewares/UploadFile.js";
+import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
+import multer from "multer";
+import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
-import bodyParser from "body-parser";
+import { deleteAsset } from "../utils/assets.js";
 import { model } from "../config/gemini.js";
+import { signToken } from "../utils/tokens.js";
+import { hashPassword } from "../utils/passwords.js";
+import { env } from "../config/env.js";
+import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
+import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
-const JWT_SECRET = process.env.JWT_SECRET_USER || "thisisactuallyasecret";
 
 const router = express.Router();
+
+router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, res) => {
+  const userId = new mongoose.Types.ObjectId(req.userId);
+  const profile = await UserModel.findById(userId).select("username sharedQuote -_id").lean();
+  if (!profile) return res.status(401).json({ message: "User no longer exists." });
+  const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
+    .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+  const contents = rows.map(toContentDTO);
+  const ownedIds = new Set(contents.map(item => item._id));
+  const stars = await StarModel.find({ userId }).select("contentId -_id").lean();
+  const starredItemIds = [...new Set(stars.flatMap(star => {
+    const id = star.contentId?.toString();
+    return id && ownedIds.has(id) ? [id] : [];
+  }))];
+  const board = await LinkModel.findOne({ userId }).select("hash share -_id").lean();
+  const exportedAt = new Date().toISOString();
+  res.attachment(`archive-export-${exportedAt.slice(0, 10)}.json`).set("Cache-Control", "no-store").json({
+    schemaVersion: 1, exportedAt,
+    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "" },
+    contents, starredItemIds,
+    board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
+  });
+});
+
+router.param("contentId", (_req, _res, next, value: string) => {
+  if (!mongoose.isObjectIdOrHexString(value)) {
+    return next(new mongoose.Error.CastError("ObjectId", value, "contentId"));
+  }
+  next();
+});
 
 // Zod schemas
 const authSchema = z.object({
@@ -36,7 +74,7 @@ const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-router.post("/signup", async (req, res) => {
+router.post("/signup", signupLimiter, async (req, res) => {
   try {
     const { username, password, sharedQuote } = authSchema.parse(req.body);
 
@@ -46,7 +84,7 @@ router.post("/signup", async (req, res) => {
       return res.status(400).json({ message: "The user already exists." });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await hashPassword(password);
 
     await UserModel.create({
       username: username,
@@ -63,7 +101,7 @@ router.post("/signup", async (req, res) => {
   }
 });
 
-router.post("/signin", async (req, res) => {
+router.post("/signin", signinLimiter, async (req, res) => {
   // const JWT_SECRET = process.env.JWT_SECRET_USER;
 
   // if (!JWT_SECRET) {
@@ -78,7 +116,9 @@ router.post("/signin", async (req, res) => {
         .json({ message: "Username and password are required" });
     }
 
-    const verifiedUser = await UserModel.findOne({ username: username });
+    const verifiedUser = await UserModel.findOne({ username: username }).select(
+      "+password",
+    );
 
     if (!verifiedUser) {
       return res.status(401).json({ message: "Invalid credentials" });
@@ -90,7 +130,12 @@ router.post("/signin", async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: verifiedUser._id.toString() }, JWT_SECRET);
+    if (bcrypt.getRounds(verifiedUser.password) < env.BCRYPT_COST) {
+      verifiedUser.password = await hashPassword(password);
+      await verifiedUser.save();
+    }
+
+    const token = signToken(verifiedUser._id.toString(), verifiedUser.tokenVersion);
 
     res.status(200).json({ message: "Signed In Successfully.", token: token });
   } catch (e) {
@@ -102,19 +147,18 @@ router.post("/signin", async (req, res) => {
 });
 
 const contentSchema = z.object({
-  title: z.string().min(3, "Please give proper title."),
-  link: z
-    .string()
-    .transform((val) => (val === "" ? undefined : val))
-    .pipe(z.string().url().optional()),
-  type: z.string(),
-  notes: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  imageUrl: z.string(),
+  title: z.string().trim().min(1).max(200),
+  type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
+  link: z.preprocess((value) => value === "" ? undefined : value,
+    z.url().refine((value) => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").optional()),
+  notes: z.string().max(5000).optional(),
+  tags: z.preprocess((value) => typeof value === "string" ? (value === "" ? [] : value.split(",")) : value,
+    z.array(z.string().trim().min(1).max(40)).max(20).optional()),
+  sharing: z.enum(["public", "private"]).default("private"),
 });
 
 router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
   const username = req.body.username;
 
   const result = await UserModel.updateOne(
@@ -128,7 +172,7 @@ router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 });
 
 router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
   const { sharedQuote } = req.body;
 
   if (!sharedQuote) {
@@ -154,36 +198,27 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
 router.post(
   "/content",
   AuthMiddleware,
+  contentLimiter,
   upload.single("file"),
-  async (req: CustomRequest, res: Response) => {
+  async (req: CustomRequest, res: Response, next) => {
+    let uploaded: Awaited<ReturnType<typeof UploadFile>> | undefined;
     try {
-      const userId = req.id;
+      const userId = req.userId;
+      const { title, link, type, notes, tags, sharing } = contentSchema.parse(req.body);
       const file = req.file; // the req.file here is populated my multer
       let fileUrl = null;
       if (file) {
-        const fileUploadRes: any = await UploadFile(file.buffer);
-        fileUrl = fileUploadRes.secure_url;
+        const detected = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
+        if (req.body.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
+          throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
+        }
+        uploaded = await UploadFile(file.buffer);
+        fileUrl = uploaded.secure_url;
       }
-
-      // const { title, link, type, notes, tags } = contentSchema.parse({
-      //   ...req.body,
-      //   imageUrl: fileUrl || "",
-      // });
-
-      const { title, link, type, notes, tags, sharing } = req.body;
 
       let tagIds: mongoose.Types.ObjectId[] = [];
 
-      // Handle tags - convert to array if it's a string
-      let tagsArray = tags;
-      if (typeof tags === "string") {
-        tagsArray = tags
-          .split(",")
-          .map((tag: string) => tag.trim())
-          .filter((tag: string) => tag !== "");
-      } else if (!Array.isArray(tags)) {
-        tagsArray = [];
-      }
+      const tagsArray = tags ?? [];
 
       if (tagsArray && tagsArray.length > 0) {
         for (let tagname of tagsArray) {
@@ -207,15 +242,14 @@ router.post(
         userId: new mongoose.Types.ObjectId(userId),
         tags: tagIds || [],
         imageUrl: fileUrl || "",
+        ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
       });
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
-      if (e instanceof z.ZodError) {
-        return res.status(400).json({ message: e.issues });
-      }
-      res.status(500).json({ message: "Server error" });
+      if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type, req.log.bindings().requestId as string);
+      next(e);
     }
   },
 );
@@ -224,46 +258,57 @@ router.post(
   "/star/:contentId",
   AuthMiddleware,
   async (req: CustomRequest, res) => {
-    const userId = req.id;
+    const userId = req.userId;
     const contentId = req.params.contentId as string;
 
-    const alreadyStarred = await StarModel.findOne({
+    if (!mongoose.isObjectIdOrHexString(contentId)) {
+      return res.status(400).json({ message: "Invalid content ID." });
+    }
+
+    const content = await ContentModel.findOne({
+      _id: new mongoose.Types.ObjectId(contentId),
+      userId: new mongoose.Types.ObjectId(userId),
+    }).select("_id");
+
+    if (!content) {
+      return res.status(404).json({ message: "Content not found." });
+    }
+
+    const removed = await StarModel.findOneAndDelete({
       contentId: new mongoose.Types.ObjectId(contentId),
       userId: new mongoose.Types.ObjectId(userId),
     });
 
-    if (alreadyStarred) {
-      await StarModel.deleteOne({
-        userId: new mongoose.Types.ObjectId(userId),
-        contentId: new mongoose.Types.ObjectId(contentId),
-      });
+    if (removed) {
       return res.status(200).send({ message: "Removed from starred" });
     } else {
-      await StarModel.create({
-        contentId: new mongoose.Types.ObjectId(contentId),
-        userId: new mongoose.Types.ObjectId(userId),
-      });
+      try {
+        await StarModel.create({
+          contentId: new mongoose.Types.ObjectId(contentId),
+          userId: new mongoose.Types.ObjectId(userId),
+        });
+      } catch (error) {
+        if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
+        return res.status(200).send({ message: "Already starred." });
+      }
       res.status(200).send({ message: "Starred." });
     }
   },
 );
 
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
-
-  const starredPosts = await StarModel.find({
-    userId: new mongoose.Types.ObjectId(userId),
-  }).populate("contentId");
-
-  res.json({ starredPosts });
+  const { limit, boundary } = pagination(req.query);
+  const type = contentSchema.shape.type.optional().parse(req.query.type);
+  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit, true);
+  res.json({ starredPosts: result.contents.map(contentId => ({ contentId })), nextCursor: result.nextCursor });
 });
 
 router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
+  const userId = req.userId;
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
-  });
+  }).select("_id username sharedQuote").lean();
 
   return res.status(200).json({ user: userInfo });
 });
@@ -272,64 +317,55 @@ router.get(
   "/content",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    try {
-      const userId = req.id;
-
-      //populate helps you fill in the information, as references were used during schema definition
-      const contents = await ContentModel.find({
-        userId: new mongoose.Types.ObjectId(userId),
-      })
-        .populate("userId", "username")
-        .populate("tags", "title");
-
-      res.json({ contents });
-    } catch (e) {
-      res.status(500).json({ message: "Server error" });
-    }
+    const { limit, boundary } = pagination(req.query);
+    const type = contentSchema.shape.type.optional().parse(req.query.type);
+    res.json(await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit));
   },
 );
 
 router.delete(
   "/content/:contentId",
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.params.contentId as string;
 
-      const deleted = await ContentModel.deleteOne({
+      const deleted = await ContentModel.findOneAndDelete({
         _id: new mongoose.Types.ObjectId(contentId),
         userId: new mongoose.Types.ObjectId(userId),
       });
 
-      if (deleted.deletedCount > 0) {
+      if (deleted) {
+        await StarModel.deleteMany({ contentId: deleted._id });
+        if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
         res.status(404).json({ message: "Content not found." });
       }
     } catch (e) {
-      res.status(500).json({ message: "Server error" });
+      next(e);
     }
   },
 );
 
-const contentUpdateSchema = z.object({
-  title: z.string().min(3, "Please give proper title.").optional(),
-  link: z.url().optional(),
-  type: z.string().optional(),
-  notes: z.string().optional(),
-  tags: z.array(z.string()).optional(),
+const contentUpdateSchema = contentSchema.partial().extend({
+  link: z.preprocess(value => value === "" ? null : value,
+    z.url().refine(value => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").nullable().optional()),
+  notes: z.preprocess(value => value === "" ? null : value, z.string().max(5000).nullable().optional()),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).nullable().optional(),
+  sharing: z.enum(["public", "private"]).optional(),
 });
 
 router.put(
   "/content/:contentId",
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.params.contentId as string;
 
-      const { title, link, tags, type, notes } = contentUpdateSchema.parse(
+      const { title, link, tags, type, notes, sharing } = contentUpdateSchema.parse(
         req.body,
       );
 
@@ -352,6 +388,7 @@ router.put(
       if (link !== undefined) updateData.link = link;
       if (tags !== undefined) updateData.tags = tagIds;
       if (notes !== undefined) updateData.notes = notes;
+      if (sharing !== undefined) updateData.sharing = sharing;
 
       const result = await ContentModel.updateOne(
         {
@@ -369,10 +406,7 @@ router.put(
 
       res.json({ message: "Content updated successfully." });
     } catch (e) {
-      if (e instanceof z.ZodError) {
-        return res.status(400).json({ errors: e.issues });
-      }
-      res.status(500).json({ message: "Server error" });
+      next(e);
     }
   },
 );
@@ -381,7 +415,7 @@ const shareSchema = z.boolean();
 
 // router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
 //   try {
-//     const userId = req.id;
+//     const userId = req.userId;
 //     const share = shareSchema.parse(req.body.share);
 
 //     if (share) {
@@ -422,19 +456,17 @@ const shareSchema = z.boolean();
 
 // router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
 //   try {
-//     const userId = req.id;
+//     const userId = req.userId;
 //     const share = shareSchema.parse(req.body.share);
 
 //     if (share) {
 //       const isAlreadySharing = await LinkModel.findOne({
 //         userId: new mongoose.Types.ObjectId(userId),
 //       });
-//       console.log("Checkpoint 1:", isAlreadySharing);
 //       if (isAlreadySharing?.share) {
 //         res.json({
 //           message: "/brain/" + isAlreadySharing.hash,
 //         });
-//         console.log("Checkpoint 2:", isAlreadySharing?.share);
 //         return;
 //       }
 
@@ -454,13 +486,11 @@ const shareSchema = z.boolean();
 //       // });
 //     } else {
 //       const hash = generateHash(10);
-//       console.log("Checkpoint 3:", hash);
 //       const newLink = await LinkModel.create({
 //         userId: new mongoose.Types.ObjectId(userId),
 //         hash: hash,
 //         share: true,
 //       });
-//       console.log("Checkpoint 4:", newLink);
 
 //       res.json({ message: "Link removed." });
 //     }
@@ -472,88 +502,22 @@ const shareSchema = z.boolean();
 //   }
 // });
 
-router.put(
-  "/seed",
-  AuthMiddleware,
-  async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
+router.get("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
+  const board = await LinkModel.findOne({ userId: new mongoose.Types.ObjectId(req.userId) }).lean();
+  res.json({ enabled: board?.share === true, path: board ? "/brain/" + board.hash : null });
+});
 
-    const updateContent = await ContentModel.updateMany(
-      {
-        userId: new mongoose.Types.ObjectId(userId),
-      },
-      {
-        $set: {
-          sharing: "public",
-        },
-      },
-    );
-    res.json({ message: "seeded" });
-  },
-);
-
-router.post(
-  "/brain/share",
-  AuthMiddleware,
-  async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
-    const share = req.body.share;
-
-    if (share) {
-      const isAlreadyExisting = await LinkModel.findOne({
-        userId: new mongoose.Types.ObjectId(userId),
-      });
-
-      if (isAlreadyExisting) {
-        // Update share status to true if it was previously false
-        await LinkModel.updateOne(
-          {
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          {
-            $set: {
-              share: true,
-            },
-          },
-        );
-        return res.json({ message: "/brain/" + isAlreadyExisting?.hash });
-      } else {
-        const hash = generateHash(10);
-        const newLink = await LinkModel.create({
-          userId: new mongoose.Types.ObjectId(userId),
-          hash: hash,
-          share: true,
-        });
-
-        return res.json({
-          message: "Sharing now.",
-          at: "/brain/" + newLink.hash,
-        });
-      }
-    } else {
-      const isAlreadyExisting = await LinkModel.findOne({
-        userId: new mongoose.Types.ObjectId(userId),
-      });
-
-      if (isAlreadyExisting) {
-        const updateStatus = await LinkModel.updateOne(
-          {
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          {
-            $set: {
-              share: false,
-            },
-          },
-        );
-
-        return res.json({ message: "sharing restricted" });
-      } else {
-        return res.status(404).json({ message: "Not authorized" });
-      }
-    }
-  },
-);
+router.post("/brain/share", AuthMiddleware, async (req: CustomRequest, res) => {
+  const share = z.boolean().parse(req.body?.share);
+  const userId = new mongoose.Types.ObjectId(req.userId);
+  const board = share
+    ? await LinkModel.findOneAndUpdate({ userId }, {
+        $set: { share: true }, $setOnInsert: { hash: generateBoardSlug(), userId },
+      }, { upsert: true, returnDocument: "after" })
+    : await LinkModel.findOneAndUpdate({ userId }, { $set: { share: false } }, { returnDocument: "after" });
+  if (!board) return res.status(404).json({ error: { code: "not_found", message: "Board not found." }, message: "Board not found." });
+  res.json({ enabled: share, path: "/brain/" + board.hash, message: share ? "Sharing enabled." : "Sharing restricted." });
+});
 
 router.get("/brain/:shareId", async (req, res) => {
   try {
@@ -569,18 +533,27 @@ router.get("/brain/:shareId", async (req, res) => {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
-      });
+      }).sort({ createdAt: -1 }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
 
-      const shareQuote = await UserModel.findOne({
-        _id: brain.userId,
-      });
+      const owner = await UserModel.findById(brain.userId)
+        .select("username sharedQuote")
+        .lean();
 
-      return res.json({ content: content, shareQuote });
+      if (!owner) {
+        return res.status(404).json({ message: "Sorry! No such brains." });
+      }
+
+      const shareQuote = {
+        username: owner.username,
+        sharedQuote: owner.sharedQuote,
+      };
+
+      return res.json({ content: content.map(toContentDTO), shareQuote });
     } else {
       return res.status(403).json({ message: "This brain is not shared." });
     }
   } catch (e) {
-    console.log("Error: " + e);
+    req.log.error({ err: requestError(e) }, "Public board lookup failed");
     return res.status(500).json({ message: "Server error" });
   }
 });
@@ -590,7 +563,7 @@ router.post(
   AuthMiddleware,
   async (req: CustomRequest, res) => {
     try {
-      const userId = req.id;
+      const userId = req.userId;
       const contentId = req.body.contentId as string;
 
       const findContent = await ContentModel.findOne({
@@ -628,47 +601,32 @@ router.post(
 
 //search route
 router.get(
-  "/content/search/:querySearch",
+  ["/content/search", "/content/search/:querySearch"],
   AuthMiddleware,
-  async (req: CustomRequest, res) => {
+  async (req: CustomRequest, res, next) => {
     try {
-      const userId = req.id;
-      const querySearch = req.params.querySearch as string;
-
-      if (!querySearch) {
-        return res.json({ message: "Please enter something to be searched." });
-      }
-
-      const results = await ContentModel.find({
-        userId: new mongoose.Types.ObjectId(userId),
-        title: { $regex: querySearch, $options: "i" },
-      }).limit(20);
-
-      res.json({ searchResults: results });
+      const userId = req.userId;
+      const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
+      const { limit, boundary } = pagination(req.query);
+      const type = contentSchema.shape.type.optional().parse(req.query.type);
+      const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
+      const regex = new RegExp(querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const tags = await TagModel.find({ title: regex }).select("_id").lean();
+      const result = await readContentPage({
+        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}),
+        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
+      }, limit, starred);
+      res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
     } catch (e) {
-      console.log("Error: " + e);
+      next(e);
     }
   },
 );
 
-router.get("/chat", async (req: CustomRequest, res) => {
+router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res, next) => {
+  const userId = req.userId;
   try {
-    const result = await model.generateContent("explain react in simple terms");
-    const response = await result.response;
-
-    res.json({
-      answer: response.text(),
-    });
-  } catch (e) {
-    console.log("chat error: ", e);
-    res.json({ message: "cannot find answer" });
-  }
-});
-
-router.post("/chat-ai", AuthMiddleware, async (req: CustomRequest, res) => {
-  const userId = req.id;
-  try {
-    const { question } = req.body;
+    const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
 
     const userContent = await ContentModel.find({
       userId: new mongoose.Types.ObjectId(userId),
@@ -775,38 +733,49 @@ Instructions:
 
     // 7. Send response
     res.json({ answer });
-  } catch (e: any) {
-    console.error("Chat error:", e);
-
-    // Handle service unavailability
-    if (e.status === 503) {
-      return res.status(503).json({
-        error: "AI service is currently busy. Please try again in a moment.",
-      });
+  } catch (error: unknown) {
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 503) {
+      const message = "AI service is currently busy. Please try again in a moment.";
+      return res.status(503).json({ error: { code: "provider_busy", message }, message });
     }
-
-    res.status(500).json({ error: "Something went wrong" });
+    next(error);
   }
 });
+
+const commentSchema = z.object({
+  comment: z.string().trim().min(1).max(1000),
+});
+
+function getEnabledBoardByShareId(shareId: string) {
+  return LinkModel.findOne({ hash: shareId, share: true });
+}
 
 router.post(
   "/comments/:shareId",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
+    const userId = req.userId;
     const shareId = req.params.shareId as string;
-    const userComment = req.body.comment;
 
-    if (!shareId || !userId) {
-      return res.json({ message: "Please provide shareId or userId" });
+    if (!userId) {
+      return res.status(401).json({ message: "Authentication required." });
     }
 
-    if (!userComment) {
-      return res.json({ message: "Please enter a comment to publish." });
+    const board = await getEnabledBoardByShareId(shareId);
+    if (!board) {
+      return res.status(404).json({ message: "Board not found." });
+    }
+
+    const parsed = commentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Invalid comment.",
+        errors: parsed.error.issues,
+      });
     }
 
     const createComment = await CommentModel.create({
-      comment: userComment,
+      comment: parsed.data.comment,
       userId,
       shareId,
     });
@@ -817,17 +786,17 @@ router.post(
 
 router.get(
   "/comments/:shareId",
-  AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
     const shareId = req.params.shareId as string;
 
-    if (!shareId) {
-      return res.json({ message: "Shareid not provided" });
+    const board = await getEnabledBoardByShareId(shareId);
+    if (!board) {
+      return res.status(404).json({ message: "Board not found." });
     }
 
     const getComments = await CommentModel.find({
       shareId: shareId,
-    });
+    }).sort({ createdAt: 1 });
 
     return res.json({ message: "Comments fetched.", comments: getComments });
   },
@@ -840,14 +809,14 @@ router.put(
   "/password",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    const userId = req.id;
+    const userId = req.userId;
     const { oldPassword, newPassword } = passUpdateSchema.parse(req.body);
 
     if (!oldPassword || !newPassword) {
       return res.json({ message: "Old or New Password is empty." });
     }
 
-    const findUser = await UserModel.findById(userId);
+    const findUser = await UserModel.findById(userId).select("+password");
     if (!findUser) {
       return res.json({ message: "No user found to update password for." });
     }
@@ -855,14 +824,22 @@ router.put(
     const comparePass = await bcrypt.compare(oldPassword, findUser.password);
 
     if (comparePass) {
-      const hashPass = await bcrypt.hash(newPassword, 3);
-      await UserModel.findByIdAndUpdate(userId, {
+      const hashPass = await hashPassword(newPassword);
+      const updatedUser = await UserModel.findByIdAndUpdate(userId, {
         $set: {
           password: hashPass,
         },
-      });
+        $inc: { tokenVersion: 1 },
+      }, { returnDocument: "after" });
 
-      return res.json({ message: "Password updated." });
+      if (!updatedUser) {
+        return res.status(401).json({ message: "User no longer exists." });
+      }
+
+      return res.json({
+        message: "Password updated.",
+        token: signToken(updatedUser._id.toString(), updatedUser.tokenVersion),
+      });
     } else {
       return res.status(401).json({ message: "Old password is incorrect." });
     }

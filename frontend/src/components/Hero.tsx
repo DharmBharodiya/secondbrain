@@ -1,11 +1,6 @@
+import ResponsiveImage from "./ResponsiveImage";
 import Button from "./Button";
-import { NavLink } from "react-router";
-// import bgImage from "../assets/images/bg-trans-3.png";
-// import bgImage2 from "../assets/images/bg-trans-3.png";
-import whiteLogo from "../assets/images/white-logo.PNG";
-import bgImage3 from "../assets/images/solar2.jpg";
-import bgDarkImage from "../assets/images/solardark1.jpg";
-// import orangeLogo from "../assets/images/orange-logo.PNG";
+import { useNavigate } from "react-router";
 import { useContext } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import {
@@ -17,28 +12,18 @@ import {
   MessageCircleHeart,
 } from "lucide-react";
 import FloatingElement from "./FloatingElement";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 const Hero = () => {
+  const reducedMotion = useReducedMotion();
+  const navigate = useNavigate();
   const { theme } = useContext(AuthContext);
-  // let image = bgImage;
-  let image = bgImage3;
-  if (theme === "dark") {
-    image = bgDarkImage;
-  } else {
-    image = bgImage3;
-  }
-
   return (
     <div
-      className="w-full overflow-x-hidden flex flex-col justify-center items-center h-[80vh] md:h-screen relative"
-      style={{
-        backgroundImage: `url(${image})`,
-        backgroundSize: "cover",
-        backgroundPosition: "bottom",
-        width: "100vw",
-      }}
+      className="w-full overflow-x-hidden flex flex-col justify-center items-center h-[80vh] md:h-screen relative isolate"
+      style={{ width: "100vw" }}
     >
+      <ResponsiveImage name={theme === "dark" ? "solardark1" : "solar2"} sizes="100vw" priority alt="" pictureClassName="absolute inset-0 -z-10" className="w-full h-full object-cover object-bottom" />
       {/* <div className="bg-orange-500/40 backdrop-blur-2xl p-2.5 shadow-orange-500 rounded-full absolute top-105 left-40">
         <Link size={20} className="z-10" />
         <div className="w-full h-full bg-orange-500 blur-md absolute top-0 left-0 z-5 opacity-40"></div>
@@ -66,8 +51,8 @@ const Hero = () => {
         <div className="bg-white/70 backdrop-blur-sm shadow-md flex justify-center items-center gap-3 px-4 py-2 rounded-3xl">
           <motion.div
             className="w-2 h-2 bg-orange-500 rounded-full relative"
-            animate={{ opacity: [1, 0.3, 1] }}
-            transition={{ duration: 0.8, repeat: Infinity }}
+            animate={{ opacity: reducedMotion ? 1 : [1, 0.3, 1] }}
+            transition={{ duration: 0.8, repeat: reducedMotion ? 0 : Infinity }}
           >
             <div className="absolute -top-1/2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-orange-400 rounded-full blur opacity-70"></div>
           </motion.div>
@@ -90,23 +75,21 @@ const Hero = () => {
         </p>
       </div>
       <div className="mt-8 flex gap-4">
-        <NavLink to="/dashboard">
-          <Button
+        <Button to="/dashboard"
             text="Start your archive"
             variant="orange"
             extraStyles={
               " shadow-orange-500 shadow-lg font-semibold flex justify-center items-center"
             }
           >
-            <img
-              src={whiteLogo}
+            <ResponsiveImage name="white-logo" sizes="28px"
               className="w-7 h-7 ml-2 self-start"
               alt="logo"
             />
           </Button>
-        </NavLink>
         <Button
           text="learn more →"
+          clickEvent={() => navigate("/info/How%20it%20works")}
           variant={theme == "dark" ? "dark" : "normal"}
           extraStyles="text-black"
         />

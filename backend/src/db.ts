@@ -1,13 +1,10 @@
 import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
-import dotenv from "dotenv";
+import { env } from "./config/env.js";
 
-dotenv.config();
-
-mongoose
-  .connect(process.env.MONGODB_URI || "")
-  .then(() => console.log("Database connected."))
-  .catch((err) => console.log("Error in DB: " + err));
+export function connectDb(uri = env.MONGODB_URI) {
+  return mongoose.connect(uri, { autoIndex: env.NODE_ENV !== "production" });
+}
 
 const UserSchema = new Schema({
   username: {
@@ -18,9 +15,14 @@ const UserSchema = new Schema({
   password: {
     type: String,
     required: true,
+    select: false,
   },
   sharedQuote: {
     type: String,
+  },
+  tokenVersion: {
+    type: Number,
+    default: 0,
   },
 });
 
@@ -73,13 +75,15 @@ const ContentSchema = new Schema({
     ref: "Users",
   },
   imageUrl: String,
+  imagePublicId: String,
+  imageResourceType: String,
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
   sharing: {
     type: String,
     enum: ["public", "private"],
   },
-});
+}, { timestamps: true });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {

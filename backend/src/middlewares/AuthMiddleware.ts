@@ -1,26 +1,41 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
+import mongoose from "mongoose";
+import { UserModel } from "../db.js";
 
-const JWT_SECRET = process.env.JWT_SECRET_USER || "thisisactuallyasecret";
 
 export interface CustomRequest extends Request {
-  id?: string;
+  userId?: string;
 }
 
-export function AuthMiddleware(
+export async function AuthMiddleware(
   req: CustomRequest,
   res: Response,
   next: NextFunction,
 ) {
-  const token = req.headers["authorization"];
+  const authorization = req.headers["authorization"];
 
-  if (!token) {
+  if (!authorization) {
     return res.status(401).json({ message: "No token provided" });
   }
 
   try {
-    const decodedData = jwt.verify(token, JWT_SECRET) as { id: string };
-    req.id = decodedData.id;
+    const token = authorization.replace(/^Bearer\s+/i, "").trim();
+    const decodedData = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
+    if (typeof decodedData === "string" || typeof decodedData.sub !== "string"
+      || !mongoose.isObjectIdOrHexString(decodedData.sub)
+      || typeof decodedData.tv !== "number" || !Number.isInteger(decodedData.tv)
+      || decodedData.tv < 0 || typeof decodedData.exp !== "number") {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+
+    const user = await UserModel.findById(decodedData.sub).select("tokenVersion").lean();
+    if (!user || (user.tokenVersion ?? 0) !== decodedData.tv) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+
+    req.userId = decodedData.sub;
     next();
   } catch (error) {
     res.status(401).json({ message: "Invalid token" });

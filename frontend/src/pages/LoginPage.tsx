@@ -1,10 +1,10 @@
+import ResponsiveImage from "../components/ResponsiveImage";
 import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 import Navbar from "../components/Navbar";
 import { useLogin } from "../hooks/useContentQueries";
-import orange1 from "../assets/images/orange-1.jpeg";
 
 const LoginPage = () => {
   const [username, setUsername] = useState("");
@@ -71,6 +71,7 @@ const LoginPage = () => {
   // };
 
   const handleLogin = () => {
+    if (loginMutation.isPending) return;
     if (!username.trim()) {
       setError("Username is required");
       return;
@@ -128,7 +129,7 @@ const LoginPage = () => {
       <Navbar />
       <div className="mt-30 md:mt-4 flex-col md:flex md:flex-row justify-center items-center">
         <div className="hidden md:block rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange1} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-1" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
         <div className="md:ml-10 w-80">
           <div className="flex justify-center items-center flex-col">
@@ -141,24 +142,24 @@ const LoginPage = () => {
               Step back into your space
             </p>
           </div>
-          <div className="flex flex-col mt-3">
+          <form className="flex flex-col mt-3" onSubmit={event => { event.preventDefault(); void handleLogin(); }}>
             <InputBox
               type="text"
               placeholder="Enter your username"
-              name="username"
+              name="username" autoComplete="username"
               value={username}
               changeEvent={handleUsernameChange}
             />
             <InputBox
               type="password"
               placeholder="Enter your password"
-              name="password"
+              name="password" autoComplete="current-password"
               value={password}
               changeEvent={handlePasswordChange}
             />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer transition-opacity ${loginMutation.isPending ? "opacity-60 cursor-not-allowed" : ""}`}
-              onClick={handleLogin}
+              type="submit"
               disabled={loginMutation.isPending}
             >
               {loginMutation.isPending ? "Logging in..." : "Log In"}
@@ -182,10 +183,10 @@ const LoginPage = () => {
                 register yourself
               </NavLink>
             </p>
-          </div>
+          </form>
         </div>
         <div className="block md:hidden mt-4 md:mt-0 rounded-lg md:mb-0 mb-5">
-          <img className="w-80 h-80 rounded-lg" src={orange1} alt="image" />
+          <ResponsiveImage className="w-80 h-80 rounded-lg" name="orange-1" sizes="(min-width: 768px) 320px, 100vw" alt="image" />
         </div>
       </div>
     </>

@@ -36,6 +36,14 @@ const InfoPage = () => {
   const { topic } = useParams();
   const currentContent = infoContent.find((item) => item.title === topic);
 
+  if (!currentContent) return <>
+    <Navbar />
+    <div className="w-full min-h-screen bg-black text-white flex flex-col items-center justify-center">
+      <h1 className="text-3xl font-advercase">Topic not found</h1>
+      <NavLink to="/" className="mt-4 text-orange-500 underline">Go home</NavLink>
+    </div>
+  </>;
+
   return (
     <>
       <Navbar />
@@ -54,9 +62,7 @@ const InfoPage = () => {
             <p className="text-lg text-gray-700 leading-relaxed">
               {currentContent?.content}
             </p>
-            <button className="bg-orange-500 w-fit mt-5 text-white px-4 py-2 rounded-md">
-              <NavLink to={"/"}>Go back</NavLink>
-            </button>
+            <NavLink className="bg-orange-500 w-fit mt-5 text-white px-4 py-2 rounded-md" to="/">Go back</NavLink>
           </div>
         </div>
       </div>

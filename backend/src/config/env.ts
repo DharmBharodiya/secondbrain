@@ -1,0 +1,53 @@
+import * as z from "zod";
+import type { SignOptions } from "jsonwebtoken";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8000),
+  TRUST_PROXY: z.enum(["false", "true", "1"]).default("false").transform((value) => value === "1" ? 1 : value === "true"),
+  MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/[^/]+\/.+/),
+  JWT_SECRET: z.string().min(32),
+  CLOUD_NAME: z.string().min(1),
+  CLOUDINARY_FOLDER: z.string().trim().min(1).default("archive"),
+  API_KEY: z.string().min(1),
+  API_SECRET: z.string().min(1),
+  GEMINI_API_KEY: z.string().min(1),
+  CORS_ORIGINS: z.string().transform((value) => value.split(",").map((origin) => origin.trim()))
+    .pipe(z.array(z.url()).min(1)).transform((origins) => Object.freeze(origins)),
+  PUBLIC_APP_URL: z.url(),
+  BCRYPT_COST: z.coerce.number().int().min(4).max(31).default(12),
+  JWT_TTL: z.string().regex(/^[1-9]\d*(?:s|m|h|d|w)$/).default("7d")
+    .transform((value) => value as NonNullable<SignOptions["expiresIn"]>),
+  UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+});
+
+export function loadEnv(source: Record<string, string | undefined> = process.env) {
+  const parsed = envSchema.safeParse({
+    ...source,
+    JWT_SECRET: source.JWT_SECRET ?? source.JWT_SECRET_USER,
+  });
+  if (!parsed.success) {
+    const keys = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    // Never include input values or Zod's raw issues in a startup error.
+    const rules = parsed.error.issues.map((issue) => {
+      const schemaKey = String(issue.path[0]);
+      const key = schemaKey === "JWT_SECRET" && source.JWT_SECRET === undefined
+        ? "JWT_SECRET_USER" : schemaKey;
+      const rule = source[key] === undefined ? "missing (required)"
+        : issue.code === "too_small" ? "too short or below minimum"
+        : issue.code === "too_big" ? "above maximum"
+        : issue.code === "invalid_format" && "format" in issue && issue.format === "url" ? "invalid URL"
+        : schemaKey === "JWT_SECRET" ? "must contain at least 32 characters"
+        : schemaKey === "JWT_TTL" ? "expected a positive duration such as 7d"
+        : schemaKey === "MONGODB_URI" ? "expected a mongodb:// or mongodb+srv:// URI with a database name"
+        : "invalid type, format or allowed value";
+      return `${key}: ${rule}`;
+    });
+    throw Object.assign(new Error(`Invalid environment variables: ${keys.join(", ")}`), {
+      startupCategory: "config", rules,
+    });
+  }
+  return Object.freeze(parsed.data);
+}
+
+export const env = loadEnv();

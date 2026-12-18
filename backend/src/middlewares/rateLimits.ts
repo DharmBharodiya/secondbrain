@@ -1,0 +1,28 @@
+import { rateLimit } from "express-rate-limit";
+import type { Request, Response } from "express";
+import type { CustomRequest } from "./AuthMiddleware.js";
+
+const common = {
+  standardHeaders: "draft-8" as const,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      error: { code: "rate_limited", message: "Too many requests. Please try again later." },
+    });
+  },
+};
+
+export const signinLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 10 });
+export const signupLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 5 });
+
+// These handlers run after AuthMiddleware, which verifies and sets req.userId.
+const userKey = (req: CustomRequest) => req.userId!;
+export const chatLimiter = rateLimit({
+  ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey,
+});
+export const contentLimiter = rateLimit({
+  ...common, windowMs: 60 * 60 * 1000, limit: 60, keyGenerator: userKey,
+});
+export const exportLimiter = rateLimit({
+  ...common, windowMs: 60 * 60 * 1000, limit: 5, keyGenerator: userKey,
+});

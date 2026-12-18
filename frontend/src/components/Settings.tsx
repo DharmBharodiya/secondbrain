@@ -1,26 +1,40 @@
+import { Input, Textarea } from "./ui/Fields";
+import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
-import { useUpdateUsername } from "../hooks/useContentQueries";
-import { UpdatePassword, UpdateSharedQuote } from "../services/ContentService";
+import { useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
+import { ExportData, UpdatePassword } from "../services/ContentService";
+import { downloadExport } from "../api/downloadExport";
 
-const Settings = ({
-  username,
-  setUsername,
-}: {
-  username: string;
-  setUsername: (value: string) => void;
-}) => {
+const Settings = ({ username }: { username: string }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"success" | "error">("error");
   const [sharedQuote, setSharedQuote] = useState("");
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const { token, theme } = useContext(AuthContext);
+  const { token, theme, setToken } = useContext(AuthContext);
 
   const updateMutation = useUpdateUsername();
+  const quoteMutation = useUpdateSharedQuote();
+  const passwordMutation = useMutation({ mutationFn: (values: { token: string; oldPassword: string; newPassword: string }) => UpdatePassword(values.token, values.oldPassword, values.newPassword) });
+  const exportMutation = useMutation({ mutationFn: (token: string) => ExportData(token) });
+  const handleExport = async () => {
+    if (!token || exportMutation.isPending) return;
+    setMessage("");
+    try {
+      const data = await exportMutation.mutateAsync(token);
+      downloadExport(data);
+      setStatus("success"); setMessage("Your archive has been exported.");
+    } catch (error) {
+      setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to export your archive.");
+    }
+  };
 
   const handleUpdate = async () => {
+    if (updateMutation.isPending) return;
+    setStatus("error");
     // Check if username is the same as current
     if (theUsername === username) {
       setMessage("Enter a new username.");
@@ -46,12 +60,12 @@ const Settings = ({
           token,
         });
 
+        setStatus("success");
         setMessage(result.message || "Username updated successfully!");
         console.log("Result: ", result.message);
-        setUsername(theUsername.trim());
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Display specific error messages
-        let errorMsg = error.message || "Failed to update username";
+        let errorMsg = (error instanceof Error ? error.message : "") || "Failed to update username";
 
         // Detect 500 error (username duplicate/already exists)
         if (errorMsg.includes("400")) {
@@ -65,6 +79,8 @@ const Settings = ({
   };
 
   const handleUpdateSharedQuote = async () => {
+    if (quoteMutation.isPending) return;
+    setStatus("error");
     if (!sharedQuote.trim()) {
       setMessage("Shared quote cannot be empty.");
       return;
@@ -72,17 +88,20 @@ const Settings = ({
 
     if (token) {
       try {
-        const result = await UpdateSharedQuote(token, sharedQuote.trim());
+        const result = await quoteMutation.mutateAsync({ token, sharedQuote: sharedQuote.trim() });
+        setStatus("success");
         setMessage(result.message || "Shared quote updated successfully!");
         setSharedQuote("");
-      } catch (error: any) {
-        setMessage(error.message || "Failed to update shared quote");
+      } catch (error: unknown) {
+        setMessage((error instanceof Error ? error.message : "") || "Failed to update shared quote");
         console.error("Update error:", error);
       }
     }
   };
 
   const handleUpdatePassword = async () => {
+    if (passwordMutation.isPending) return;
+    setStatus("error");
     if (!oldPassword.trim() || !newPassword.trim()) {
       setMessage("Both passwords are required.");
       return;
@@ -110,13 +129,16 @@ const Settings = ({
 
     if (token) {
       try {
-        const result = await UpdatePassword(token, oldPassword, newPassword);
+        const result = await passwordMutation.mutateAsync({ token, oldPassword, newPassword });
+        localStorage.setItem("token", result.token);
+        setToken(result.token);
+        setStatus("success");
         setMessage(result.message || "Password updated successfully!");
         setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
-      } catch (error: any) {
-        setMessage(error.message || "Failed to update password");
+      } catch (error: unknown) {
+        setMessage((error instanceof Error ? error.message : "") || "Failed to update password");
         console.error("Update error:", error);
       }
     }
@@ -131,17 +153,24 @@ const Settings = ({
 
       {/* Message Display */}
       {message && (
-        <div className="ml-10 mb-6 p-3 rounded-md bg-orange-300 text-orange-800">
+        <div role={status === "error" ? "alert" : "status"} className={`ml-10 mb-6 p-3 rounded-md ${status === "error" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}>
           {message}
         </div>
       )}
 
+      <section className="ml-10 mb-12">
+        <h2 className="text-orange-500 text-lg font-semibold mb-3">Your data:</h2>
+        <button type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
+          className="text-white bg-orange-500 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
+      </section>
+
       {/* Update Username Section */}
-      <div className="ml-10 w-fit mb-12">
+      <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdate(); }}>
         <h2 className="text-orange-500 text-lg font-semibold mb-3">
           Update username:
         </h2>
-        <input
+        <Input label="Username"
           className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500`}
           type="text"
           placeholder="Username"
@@ -151,18 +180,18 @@ const Settings = ({
         />
         <button
           className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
-          onClick={handleUpdate}
+          type="submit" disabled={updateMutation.isPending}
         >
           Update Username
         </button>
-      </div>
+      </form>
 
       {/* Update Shared Quote Section */}
-      <div className="ml-10 w-fit mb-12">
+      <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdateSharedQuote(); }}>
         <h2 className="text-orange-500 text-lg font-semibold mb-3">
           Update shared quote:
         </h2>
-        <textarea
+        <Textarea label="Enter your shared quote..."
           className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-2 border-orange-600 outline-0 mb-3 font-garamond p-3 rounded-md placeholder-orange-500 resize-none`}
           placeholder="Enter your shared quote..."
           name="sharedQuote"
@@ -172,50 +201,50 @@ const Settings = ({
         />
         <button
           className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
-          onClick={handleUpdateSharedQuote}
+          type="submit" disabled={quoteMutation.isPending}
         >
           Update Quote
         </button>
-      </div>
+      </form>
 
       {/* Update Password Section */}
-      <div className="ml-10 w-fit mb-12">
+      <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdatePassword(); }}>
         <h2 className="text-orange-500 text-lg font-semibold mb-3">
           Update password:
         </h2>
         <div className="space-y-3">
-          <input
+          <Input label="Old password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="Old password"
-            name="oldPassword"
+            name="oldPassword" autoComplete="current-password"
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
           />
-          <input
+          <Input label="New password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="New password"
-            name="newPassword"
+            name="newPassword" autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
           />
-          <input
+          <Input label="Confirm new password"
             className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
             type="password"
             placeholder="Confirm new password"
-            name="confirmPassword"
+            name="confirmPassword" autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
         </div>
         <button
           className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
-          onClick={handleUpdatePassword}
+          type="submit" disabled={passwordMutation.isPending}
         >
           Update Password
         </button>
-      </div>
+      </form>
     </div>
   );
 };

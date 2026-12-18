@@ -1,7 +1,6 @@
+import ResponsiveImage from "../ResponsiveImage";
 import { NavLink, useNavigate } from "react-router";
 
-import BlackLogo from "../../assets/images/black-logo.PNG";
-import WhiteLogo from "../../assets/images/white-logo.PNG";
 import { useContext, useState } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 import Button from "../Button";
@@ -73,8 +72,8 @@ const Sidebar = ({
     >
       <div className="ml-4 mt-6 flex">
         <NavLink to="/" className="flex justify-center items-center">
-          <img
-            src={theme === "dark" ? WhiteLogo : BlackLogo}
+          <ResponsiveImage
+            name={theme === "dark" ? "white-logo" : "black-logo"} sizes="28px"
             className="w-7 h-7 mr-2"
             alt="logo"
           />{" "}
@@ -205,7 +204,7 @@ const Sidebar = ({
           </button>
           <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
         </div>
-        <button className="ml-3 cursor-pointer" onClick={handleTheme}>
+        <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
           {theme === "dark" ? <Sun /> : <Moon />}
         </button>
       </div>
@@ -213,16 +212,12 @@ const Sidebar = ({
         {" "}
         {!loggedIn ? (
           <>
-            <NavLink to="/login">
-              <Button text={"Log in"} variant="normal" extraStyles="w-full" />
-            </NavLink>
-            <NavLink to="/signup">
-              <Button
+            <Button to="/login" text={"Log in"} variant="normal" extraStyles="w-full" />
+            <Button to="/signup"
                 text={"Sign Up"}
                 variant="orange"
                 extraStyles="w-full hover:shadow-orange-500 hover:shadow-lg transition-all duration-75"
               />
-            </NavLink>
           </>
         ) : (
           <>

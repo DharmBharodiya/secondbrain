@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 
 const FloatingElement = ({
@@ -8,6 +8,7 @@ const FloatingElement = ({
   children: React.ReactNode;
   position: string;
 }) => {
+  const reducedMotion = useReducedMotion();
   // ✅ generate random values once using state initializer
   const [config] = useState(() => ({
     yMove: Math.random() * 6 + 4, // 4–10px
@@ -19,14 +20,14 @@ const FloatingElement = ({
   return (
     <motion.div
       className={`bg-orange-500/60 backdrop-blur-2xl p-2.5 shadow-orange-500 rounded-full absolute ${position}`}
-      animate={{
+      animate={reducedMotion ? { x: 0, y: 0 } : {
         y: [0, -config.yMove, 0],
         x: [0, config.xMove, 0],
       }}
       transition={{
         duration: config.duration,
         delay: config.delay,
-        repeat: Infinity,
+        repeat: reducedMotion ? 0 : Infinity,
         ease: "easeInOut",
       }}
     >

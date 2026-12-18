@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+const valid = {
+  MONGODB_URI: "mongodb://127.0.0.1:27017/archive_security_test",
+  JWT_SECRET_USER: "synthetic-test-secret-with-at-least-32-characters",
+  CLOUD_NAME: "test-cloud", API_KEY: "test-key", API_SECRET: "synthetic-api-secret",
+  GEMINI_API_KEY: "synthetic-gemini-key",
+  CORS_ORIGINS: "http://localhost:5173, https://archive.example",
+  PUBLIC_APP_URL: "https://archive.example",
+};
+
+describe("O02/S03 validated configuration", () => {
+  it("accepts Render's one-hop trust proxy setting as a number", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+  });
+  it("rejects missing and short JWT secrets", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(() => loadEnv({})).toThrow(/JWT_SECRET/);
+    expect(() => loadEnv({ ...valid, JWT_SECRET_USER: undefined })).toThrow(/JWT_SECRET/);
+    expect(() => loadEnv({ ...valid, JWT_SECRET_USER: "too-short" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("uses the compatibility secret and freezes parsed defaults", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    const parsed = loadEnv(valid);
+    expect(parsed.JWT_SECRET === valid.JWT_SECRET_USER).toBe(true);
+    expect(Object.isFrozen(parsed)).toBe(true);
+    expect(Object.isFrozen(parsed.CORS_ORIGINS)).toBe(true);
+    expect(parsed).toMatchObject({
+      NODE_ENV: "development", PORT: 8000, BCRYPT_COST: 12,
+      JWT_TTL: "7d", UPLOAD_MAX_BYTES: 10 * 1024 * 1024,
+      TRUST_PROXY: false,
+      CORS_ORIGINS: ["http://localhost:5173", "https://archive.example"],
+    });
+  });
+
+  it("accepts JWT_SECRET as the canonical key", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    const secret = "canonical-synthetic-secret-at-least-32-characters";
+    expect(loadEnv({ ...valid, JWT_SECRET: secret }).JWT_SECRET === secret).toBe(true);
+  });
+
+  it.each([
+    ["PORT", "0"], ["MONGODB_URI", "not-a-mongo-uri"],
+    ["BCRYPT_COST", "3"], ["JWT_TTL", "forever"],
+    ["UPLOAD_MAX_BYTES", "0"], ["CORS_ORIGINS", "not-an-origin"],
+    ["PUBLIC_APP_URL", "not-a-url"],
+    ["TRUST_PROXY", "maybe"],
+  ])("rejects an invalid %s while reporting keys only", async (key, value) => {
+    const { loadEnv } = await import("../src/config/env.js");
+    try {
+      loadEnv({ ...valid, [key]: value });
+      expect.fail("Expected invalid configuration to throw");
+    } catch (error) {
+      expect((error as Error).message).toBe(`Invalid environment variables: ${key}`);
+    }
+  });
+
+  it("parses an explicitly enabled trust proxy setting", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv({ ...valid, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
+  });
+});
