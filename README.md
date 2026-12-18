@@ -22,3 +22,13 @@ flowchart LR
 ```
 
 The browser calls the API; database and provider credentials stay on the backend. Hosting configuration: [Render Blueprint](render.yaml), [Vercel SPA routing](frontend/vercel.json), and [release environment notes](docs/RELEASE.md).
+
+## Engineering highlights
+
+- **Access control (S01/S02):** public responses allowlist user fields, and stars are owner-only. [Negative integration tests](backend/test/security.test.ts) check password-key leakage, foreign public/private IDs and invalid stored stars.
+- **JWT lifecycle:** expiring HS256 tokens carry `sub`/`tv`; password changes bump `tokenVersion`, invalidate older sessions and return a fresh token. [Middleware](backend/src/middlewares/AuthMiddleware.ts) · [revocation tests](backend/test/auth.test.ts).
+- **Guarded migrations:** tracked up/down migrations, dry-run plans and an exact `--confirm-db` write guard. [Runner](backend/src/migrations/runner.ts) · [CLI safety tests](backend/test/migrationSafety.test.ts) · [operator guide](docs/MIGRATIONS.md).
+- **Cursor pagination and indexes:** library, stars and search use a `createdAt`/`_id` cursor; integration tests verify stable pages and unhinted `explain()` plans containing `IXSCAN`. [Pagination tests](backend/test/pagination.test.ts) · [index tests](backend/test/indexes.test.ts).
+- **Typed API client:** shared `request<T>`/`ApiError` handles the backend error envelope, abort signals and centralized 401 recovery. [Client](frontend/src/api/client.ts) · [contract tests](frontend/test/client.test.ts).
+- **Image optimization:** recorded 1920px hero assets went from **7,868,049 → 52,118 bytes** (light) and **13,138,988 → 94,710 bytes** (dark), using AVIF with WebP fallbacks. [Measurements and method](docs/PERFORMANCE.md#image-bytes-per-theme); these are asset sizes, not live latency benchmarks.
+- **CI:** clean installs, typechecks, tests and builds for both apps, plus frontend lint; npm and MongoDB test binaries are cached. [GitHub Actions workflow](.github/workflows/ci.yml).
