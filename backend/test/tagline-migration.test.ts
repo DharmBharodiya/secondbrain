@@ -14,7 +14,7 @@ async function exposedUser() {
   return result;
 }
 it("registers migration 005 after 004", () => {
-  expect(migrations.at(-1)).toBe(taglineMigration);
+  expect(migrations.find(migration => migration.id === "005-taglines")).toBe(taglineMigration);
   expect(taglineMigration.id).toBe("005-taglines");
 });
 it("dry-run reports only the matching count and writes neither users nor history", async () => {

@@ -1,6 +1,7 @@
 // Synthetic configuration only. Tests must never load backend/.env.
 Object.assign(process.env, {
   NODE_ENV: "test",
+  WORKER_ENABLED: "false",
   MONGODB_URI: "mongodb://127.0.0.1:27017/archive_security_test",
   JWT_SECRET_USER: "isolated-security-test-secret-at-least-32-characters",
   CLOUD_NAME: "test-cloud",

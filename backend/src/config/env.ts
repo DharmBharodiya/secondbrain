@@ -3,6 +3,7 @@ import type { SignOptions } from "jsonwebtoken";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  WORKER_ENABLED: z.enum(["true", "false"]).default("true").transform(value => value === "true"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8000),
   TRUST_PROXY: z.enum(["false", "true", "1"]).default("false").transform((value) => value === "1" ? 1 : value === "true"),
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/[^/]+\/.+/),

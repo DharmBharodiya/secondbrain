@@ -4,5 +4,6 @@ import { boardsMigration } from "./002-boards.js";
 import { indexesMigration } from "./003-indexes.js";
 import { assetsMigration } from "./004-assets.js";
 import { taglineMigration } from "./005-taglines.js";
+import { jobsMigration } from "./006-jobs.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration];

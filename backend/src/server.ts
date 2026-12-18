@@ -29,12 +29,19 @@ export async function startServer() {
     const databaseName = env.MONGODB_URI.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?#]+)/)?.[1] ?? "unknown";
     throw Object.assign(failure, { startupCategory: "database", databaseName });
   }
+  const worker = env.WORKER_ENABLED ? new (await import("./jobs/queue.js")).Worker({}) : undefined;
   const server = buildApp().listen(env.PORT);
+  worker?.start();
 
   const shutdown = () => {
     process.removeListener("SIGINT", shutdown);
     process.removeListener("SIGTERM", shutdown);
-    server.close(() => { void mongoose.disconnect(); });
+    server.close(() => {
+      if (worker) void worker.stop().then(() => mongoose.disconnect());
+      else void mongoose.disconnect();
+    });
+    // Stop new claims immediately while HTTP requests drain.
+    void worker?.stop();
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
