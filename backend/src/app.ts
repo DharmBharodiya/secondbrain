@@ -16,6 +16,11 @@ export function buildApp() {
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(cors({ origin: [...env.CORS_ORIGINS] }));
   app.use(express.json({ limit: "100kb" }));
+  app.get("/healthz", (_req, res) => { res.json({ status: "ok" }); });
+  app.get("/readyz", (_req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
+  });
   app.use("/api/v1", router);
   app.use((_req, res) => {
     sendError(res, 404, "not_found", "Route not found.");
