@@ -10,6 +10,12 @@ const valid = {
 };
 
 describe("O02/S03 validated configuration", () => {
+  it("enables the worker by default and permits explicitly disabling it", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv(valid).WORKER_ENABLED).toBe(true);
+    expect(loadEnv({ ...valid, WORKER_ENABLED: "false" }).WORKER_ENABLED).toBe(false);
+    expect(() => loadEnv({ ...valid, WORKER_ENABLED: "maybe" })).toThrow(/WORKER_ENABLED/);
+  });
   it("accepts Render's one-hop trust proxy setting as a number", async () => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(loadEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);

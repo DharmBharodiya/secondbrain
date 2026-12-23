@@ -1,0 +1,23 @@
+# 005: Background jobs in MongoDB
+
+## Context
+
+Roadmap sections 6.2/8.6 require durable enrichment before later capture/intent work. This task adds no intent UI and introduces no Redis service.
+
+## Decision
+
+Use a MongoDB `jobs` collection and an API-process worker, controlled by `WORKER_ENABLED` (default true; false in tests). Atomic claims grant renewable 60-second leases. Claim IDs fence stale acknowledgements. Errors increment attempts and reschedule with exponential backoff plus jitter; five failed attempts produce `failed`. Graceful shutdown stops claims and waits up to ten seconds for active work.
+
+Migration **006-jobs** supplies due-time/lease indexes, an active-job dedupe key (unique/sparse), and a seven-day TTL restricted to completed jobs. Terminal jobs release their key. Failed records remain for inspection. Enrichment checks the original link before writing and reconciles pending edits after dedupe releases; user title/notes stay untouched.
+
+## Alternatives
+
+BullMQ/Redis adds infrastructure; in-process callbacks alone lose work on restart and have no durable retry history. Neither is used here.
+
+## Consequences
+
+Delivery is **at least once**: a process stall can outlive its lease, so handlers must be idempotent. Apply 006 before enabling production workers; disable/drain workers before rolling indexes back. Rollback retains documents. No replay UI/API or bulk enrichment of existing content is added.
+
+Content creation and enqueue are separate writes, not a transactional outbox. Scheduling failures preserve content and mark a safe failure when the database is writable; a crash between writes can leave pending content without a job and needs operator reconciliation.
+
+Evidence: [queue](../../backend/src/jobs/queue.ts), [migration](../../backend/src/migrations/006-jobs.ts), [worker tests](../../backend/test/jobs.test.ts), [enrichment/race tests](../../backend/test/enrichment.test.ts), [startup tests](../../backend/test/startup.test.ts), [runbook](../MIGRATIONS.md).

@@ -54,6 +54,8 @@ No plaintext backup is created for 005. Its `down` is intentionally a data no-op
 
 ### Rollback
 
+Migration **006-jobs** creates four indexes: `jobs_due` on `{status:1, runAt:1}`, `jobs_lease` on `{lockedUntil:1}`, unique sparse `jobs_dedupe` on `{dedupeKey:1}`, and `jobs_done_ttl` on `{updatedAt:1}` with a seven-day TTL restricted to `status: done`. Dry-run reports missing-index counts. `down` drops these indexes and retains documents. Apply 006 before enabling production workers; set `WORKER_ENABLED=false` and drain workers before rollback. Failed jobs do not expire automatically. See [ADR 005](adr/005-background-jobs-in-mongodb.md) for delivery and recovery limits. Roll back 006 before the older migrations listed below.
+
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
 ```powershell
@@ -62,7 +64,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 

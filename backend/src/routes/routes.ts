@@ -26,6 +26,7 @@ import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
+import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
@@ -154,7 +155,7 @@ const contentSchema = z.object({
   title: z.string().trim().min(1).max(200),
   type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
   link: z.preprocess((value) => value === "" ? undefined : value,
-    z.url().refine((value) => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").optional()),
+    z.url().refine((value) => /^https?:\/\//i.test(value) && URL.canParse(value) && !new URL(value).username && !new URL(value).password, "Link must use HTTP or HTTPS without credentials").optional()),
   notes: z.string().max(5000).optional(),
   tags: z.preprocess((value) => typeof value === "string" ? (value === "" ? [] : value.split(",")) : value,
     z.array(z.string().trim().min(1).max(40)).max(20).optional()),
@@ -237,7 +238,7 @@ router.post(
         }
       }
 
-      await ContentModel.create({
+      const content = await ContentModel.create({
         title: title,
         link: link || null,
         type: type,
@@ -247,7 +248,10 @@ router.post(
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
+        ...enrichmentFields(link),
       });
+      // Keep optional background scheduling failures outside upload compensation.
+      await scheduleEnrichment(content._id.toString());
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
@@ -354,7 +358,7 @@ router.delete(
 
 const contentUpdateSchema = contentSchema.partial().extend({
   link: z.preprocess(value => value === "" ? null : value,
-    z.url().refine(value => /^https?:\/\//i.test(value), "Link must use HTTP or HTTPS").nullable().optional()),
+    z.url().refine(value => /^https?:\/\//i.test(value) && URL.canParse(value) && !new URL(value).username && !new URL(value).password, "Link must use HTTP or HTTPS without credentials").nullable().optional()),
   notes: z.preprocess(value => value === "" ? null : value, z.string().max(5000).nullable().optional()),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).nullable().optional(),
   sharing: z.enum(["public", "private"]).optional(),
@@ -392,6 +396,9 @@ router.put(
       if (tags !== undefined) updateData.tags = tagIds;
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
+      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link").lean() : null;
+      const linkChanged = !!previous && link !== undefined && link !== previous.link;
+      if (linkChanged) Object.assign(updateData, enrichmentFields(link));
 
       const result = await ContentModel.updateOne(
         {
@@ -406,7 +413,7 @@ router.put(
       if (result.matchedCount === 0) {
         return res.status(404).json({ message: "Content not found." });
       }
-
+      if (linkChanged) await scheduleEnrichment(contentId);
       res.json({ message: "Content updated successfully." });
     } catch (e) {
       next(e);

@@ -49,7 +49,18 @@ const LinkSchema = new Schema({
   },
 });
 
+const MetaSchema = new Schema({
+  title: String, description: String, siteName: String, author: String, thumbnailUrl: String, publishedAt: Date,
+}, { _id: false });
+const EnrichmentSchema = new Schema({
+  status: { type: String, enum: ["pending", "done", "failed", "skipped"], default: "skipped" },
+  fetchedAt: Date, error: String,
+}, { _id: false });
 const ContentSchema = new Schema({
+  canonicalUrl: { type: String, default: "" },
+  provider: { type: String, default: "" },
+  meta: { type: MetaSchema, default: () => ({}) },
+  enrichment: { type: EnrichmentSchema, default: () => ({ status: "skipped" }) },
   link: String,
   type: {
     type: String,
@@ -83,7 +94,7 @@ const ContentSchema = new Schema({
     type: String,
     enum: ["public", "private"],
   },
-}, { timestamps: true });
+}, { timestamps: true, minimize: false });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {
@@ -112,6 +123,23 @@ const CommentSchema = new Schema({
 });
 
 const UserModel = model("Users", UserSchema);
+const JobSchema = new Schema({
+  type: { type: String, required: true },
+  payload: { type: Schema.Types.Mixed, required: true },
+  status: { type: String, enum: ["queued", "running", "done", "failed"], default: "queued" },
+  runAt: { type: Date, default: Date.now },
+  attempts: { type: Number, default: 0 },
+  maxAttempts: { type: Number, default: 5 },
+  lockedUntil: { type: Date, default: null },
+  leaseId: String,
+  lastError: { type: String, default: null },
+  dedupeKey: String,
+}, { timestamps: true, minimize: false });
+JobSchema.index({ status: 1, runAt: 1 }, { name: "jobs_due" });
+JobSchema.index({ lockedUntil: 1 }, { name: "jobs_lease" });
+JobSchema.index({ dedupeKey: 1 }, { name: "jobs_dedupe", unique: true, sparse: true });
+JobSchema.index({ updatedAt: 1 }, { name: "jobs_done_ttl", expireAfterSeconds: 604800, partialFilterExpression: { status: "done" } });
+const JobModel = model("Job", JobSchema, "jobs");
 const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
 const ContentModel = model("Content", ContentSchema);
@@ -119,6 +147,7 @@ const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
 export {
+  JobModel,
   UserModel,
   ContentModel,
   LinkModel,

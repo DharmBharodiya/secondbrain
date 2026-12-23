@@ -1,9 +1,14 @@
 export type ContentType = "youtube" | "twitter" | "instagram" | "article" | "spotify" | "note" | "quote" | "default" | "pinterest" | "image";
 export interface Tag { _id: string; title: string }
+export interface ContentMeta {
+  title?: string; description?: string; siteName?: string; author?: string; thumbnailUrl?: string; publishedAt?: string;
+}
 export interface ContentItem {
   _id: string; title: string; type: ContentType;
   link: string; notes: string; tags: Tag[]; imageUrl: string; createdAt: string; updatedAt: string;
   sharing: "public" | "private";
+  canonicalUrl?: string; provider?: string; meta?: ContentMeta;
+  enrichment?: { status: "pending" | "done" | "failed" | "skipped" };
 }
 export interface MessageResult { message: string }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[] }
