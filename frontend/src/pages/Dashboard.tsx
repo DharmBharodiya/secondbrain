@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
-import { captureUrl } from "../lib/content";
+import { captureUrl, displayTitle } from "../lib/content";
 import { BoardTaglineHelp } from "../components/ui/BoardTagline";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
@@ -60,9 +60,9 @@ const Dashboard = () => {
   const { theme, starredOpened, setStarredOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
-  const contentQuery = useFetchUserContent(token, folders ?? undefined);
+  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !debouncedSearch);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
-  const starQuery = useFetchStarredContent(token, folders ?? undefined);
+  const starQuery = useFetchStarredContent(token, folders ?? undefined, starredOpened && !debouncedSearch);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
   const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened);
   const activeQuery = debouncedSearch ? searchQuery : starredOpened ? starQuery : contentQuery;
@@ -84,7 +84,8 @@ const Dashboard = () => {
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const target = document.activeElement;
-      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      const editable = (node: EventTarget | null) => node instanceof HTMLElement && node.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
+      if (editable(target) || editable(event.target)) return;
       if (target && target !== document.body && !dashboardRoot.current?.contains(target)) return;
       const value = captureUrl(event.clipboardData?.getData("text/plain") ?? "");
       if (!value) return;
@@ -192,9 +193,9 @@ const Dashboard = () => {
                 <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>
                 <div className="flex justify-between items-center px-3 mt-1 mb-1 text-xs"><span>{formatContentDate(content.createdAt)}</span><span>{new Date(content.createdAt).toLocaleDateString("en-US", { weekday: "short", year: "2-digit", month: "short", day: "numeric" })}</span></div>
                 <div className="flex gap-3 items-center px-3 py-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions">
-                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + content.title}>Open</button>
+                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + displayTitle(content)}>Open</button>
                   <StarComponent contentId={content._id} />
-                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + content.title} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
+                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
               </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
           </div>

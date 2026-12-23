@@ -43,15 +43,11 @@ const EditContent = ({
     if (editContentMutation.isPending) return;
     setStatus("error");
     // Validate title
-    if (!title.trim()) {
+    if (!title.trim() && !link.trim() && !editData.imageUrl) {
       setMessage("Please enter a title");
       return;
     }
 
-    if (title.trim().length < 3) {
-      setMessage("Title must be at least 3 characters long");
-      return;
-    }
 
     const separatedTagsArray = tagsSorted();
     // console.log("tagsjoine: ", tagsJoined);
@@ -65,7 +61,7 @@ const EditContent = ({
           contentId: editData._id,
           token: token,
           data: {
-            title: title.trim(),
+            ...(title.trim() ? { title: title.trim() } : {}),
             link: link.trim() || null,
             type: type.trim(),
             tags: separatedTagsArray.length ? separatedTagsArray : null,

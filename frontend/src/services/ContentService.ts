@@ -60,3 +60,6 @@ export function UpdateSharedQuote(token: string, sharedQuote: string) {
 
 export function GetSharingState(token: string) { return request<BoardState>("/brain/share", { token }); }
 export function ExportData(token: string) { return request<ArchiveExport>("/export", { token }); }
+export function RefreshPreview(token: string, contentId: string) {
+  return request<MessageResult>(`/content/${contentId}/enrich`, { token, method: "POST" });
+}

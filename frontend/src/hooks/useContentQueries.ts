@@ -1,4 +1,7 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { createEnrichmentInterval } from "../api/enrichmentPolling";
+import type { PublicBoard } from "../api/types";
 import type { LoginInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
@@ -22,6 +25,7 @@ import {
   UploadContentService,
   MakeContentPublic,
   UpdateSharedQuote,
+  RefreshPreview,
 } from "../services/ContentService";
 
 //hook for fetching user information
@@ -51,31 +55,51 @@ export const useSignup = () => {
   });
 };
 
-export const useFetchStarredContent = (token: string, type?: string) => useInfiniteQuery({
+export const useFetchStarredContent = (token: string, type?: string, poll = true) => {
+  const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
+  return useInfiniteQuery({
   queryKey: type && type !== "all" ? ["starredContent", token, type] : ["starredContent", token],
   initialPageParam: null as string | null,
   queryFn: ({ pageParam, signal }) => GetStarredContent(token, { cursor: pageParam, type, signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
-});
+  refetchInterval,
+}); };
 
-export const useFetchUserContent = (token: string, type?: string) => useInfiniteQuery({
+export const useFetchUserContent = (token: string, type?: string, poll = true) => {
+  const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
+  return useInfiniteQuery({
   queryKey: type && type !== "all" ? ["userContent", token, type] : ["userContent", token],
   initialPageParam: null as string | null,
   queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
-});
-export const useSearchContent = (token: string, search: string, type?: string, starred = false) => useInfiniteQuery({
+  refetchInterval,
+}); };
+export const useSearchContent = (token: string, search: string, type?: string, starred = false, poll = true) => {
+  const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
+  return useInfiniteQuery({
   queryKey: ["contentSearch", token, { search, type, starred }],
   initialPageParam: null as string | null,
   queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, signal } satisfies PageOptions),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token && !!search,
-});
+  refetchInterval,
+}); };
+
+export const useRefreshPreview = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ token, contentId }: { token: string; contentId: string }) => RefreshPreview(token, contentId),
+    onSuccess: (_result, { token, contentId }) => {
+      patchContent(client, token, contentId, { enrichment: { status: "pending" } });
+      return invalidateContent(client, token);
+    },
+  });
+};
 
 interface UploadContentProps {
   token: string;
@@ -215,9 +239,11 @@ export const useUpdateSharedQuote = () => {
 };
 
 export const useShareBoard = (shareId: string | undefined) => {
+  const refetchInterval = useMemo(() => createEnrichmentInterval<PublicBoard>(data => data?.content ?? []), []);
   return useQuery({
     queryKey: ["sharedContent", shareId],
     queryFn: () => GetSharedContent(shareId),
+    refetchInterval,
   });
 };
 
