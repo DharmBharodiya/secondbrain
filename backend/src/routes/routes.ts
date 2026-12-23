@@ -645,7 +645,7 @@ router.get(
       const tags = await TagModel.find({ title: regex }).select("_id").lean();
       const result = await readContentPage({
         userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}),
-        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
+        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
       }, limit, starred);
       res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
     } catch (e) {
