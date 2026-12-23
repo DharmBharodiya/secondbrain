@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
+import { captureUrl } from "../lib/content";
 import { BoardTaglineHelp } from "../components/ui/BoardTagline";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
@@ -41,6 +42,8 @@ const Dashboard = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
+  const [captureValue, setCaptureValue] = useState("");
+  const dashboardRoot = useRef<HTMLDivElement>(null);
   const [contentCardOpen, setContentCardOpen] = useState(false);
   const [selectedContentId, setSelectedContentId] = useState<string>();
   const [shareMessage, setShareMessage] = useState("");
@@ -78,6 +81,18 @@ const Dashboard = () => {
   const username = UserDetails?.user?.username ?? "";
 
   const queryClient = useQueryClient();
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const target = document.activeElement;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (target && target !== document.body && !dashboardRoot.current?.contains(target)) return;
+      const value = captureUrl(event.clipboardData?.getData("text/plain") ?? "");
+      if (!value) return;
+      event.preventDefault(); setCaptureValue(value); setContentFormOpen(true);
+    };
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, []);
 
   useEffect(() => {
     setStarredOpened(false);
@@ -128,7 +143,7 @@ const Dashboard = () => {
 
 
   return <>
-    <div className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
+    <div ref={dashboardRoot} className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
 
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
       <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
@@ -140,8 +155,8 @@ const Dashboard = () => {
               <Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} />
               <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
               className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] md:w-auto max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
-              trigger={<button type="button" aria-label="Add content" className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
-              <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
+              trigger={<button type="button" aria-label="Add content" onClick={() => setCaptureValue("")} className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
+              <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
               <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
