@@ -54,7 +54,7 @@ const MetaSchema = new Schema({
 }, { _id: false });
 const EnrichmentSchema = new Schema({
   status: { type: String, enum: ["pending", "done", "failed", "skipped"], default: "skipped" },
-  fetchedAt: Date, error: String,
+  fetchedAt: Date, requestedAt: Date, error: String,
 }, { _id: false });
 const ContentSchema = new Schema({
   canonicalUrl: { type: String, default: "" },
