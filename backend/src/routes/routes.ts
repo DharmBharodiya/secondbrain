@@ -30,7 +30,7 @@ import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding } from "../modules/search/embeddings.js";
 import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { enrichmentLimiter, lookupLimiter, openedLimiter } from "../middlewares/rateLimits.js";
+import { enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -682,6 +682,7 @@ router.post(
 router.get(
   ["/content/search", "/content/search/:querySearch"],
   AuthMiddleware,
+  searchLimiter,
   async (req: CustomRequest, res, next) => {
     try {
       const userId = req.userId;

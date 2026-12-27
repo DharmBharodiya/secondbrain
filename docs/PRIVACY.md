@@ -12,7 +12,7 @@ Archive turns item text and search queries into vectors with the Gemini API.
 
 These are joined into one text of at most 2,000 characters ([`documentText.ts`](../backend/src/modules/search/documentText.ts)).
 
-**Sent for each search:** the query text, lowercased, if the user has at least one embedding. The dashboard searches as you type, after a 300 ms pause, so partly typed queries can be sent too.
+**Sent for each search:** the query text, lowercased, if it has at least three characters and the user has at least one embedding. The dashboard searches as you type, after a 300 ms pause, so partly typed queries can be sent too.
 
 **Not sent:** user IDs, usernames, passwords, links (except that an item with no title uses its link's hostname as one), images, comments, stars, or sharing settings. Requests are made by the server with Archive's API key, so Google does not see the user's IP address. Personal details a user writes in a note are part of the text and are sent.
 

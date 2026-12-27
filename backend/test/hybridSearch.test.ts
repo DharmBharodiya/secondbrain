@@ -79,6 +79,16 @@ it.each(["missing_key", "circuit_open", "rate_limited", "timeout"] as const)("fa
   const result = await searcher(token)("fallback");
   expect(result).toMatchObject({ mode: "lexical", titles: ["Fallback note"], reasons: [["title"]] });
 });
+it("embeds queries of three or more characters only", async () => {
+  const { user, token } = await createUser(); const search = searcher(token);
+  await add(user._id, { title: "Go guide" }, near); await add(user._id, { title: "Meaning only" }, near);
+  // Emoji count as one character each, and surrounding spaces do not count.
+  for (const short of ["g", "go", " go ", "🎵🎵"]) expect((await search(short)).mode).toBe("lexical");
+  expect(await search("go")).toMatchObject({ titles: ["Go guide"], reasons: [["title"]] });
+  expect(embed).not.toHaveBeenCalled();
+  expect(await search("gui")).toMatchObject({ mode: "hybrid" });
+  expect(embed).toHaveBeenCalledExactlyOnceWith(["gui"], { taskType: "query" });
+});
 it("falls back to words when vectors cannot be read, and skips the provider when there are none", async () => {
   const { user, token } = await createUser();
   await add(user._id, { title: "Unindexed note" });

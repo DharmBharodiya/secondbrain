@@ -13,6 +13,8 @@ import { boost, fuseRanks } from "./ranking.js";
 import { vectorIndex, type VectorIndex, type VectorMatch } from "./vectorIndex.js";
 
 export const SEARCH_LIMIT = 50;
+// Shorter queries are mostly words still being typed, and say too little to match by meaning.
+export const MIN_SEMANTIC_QUERY = 3;
 export interface SearchFilters { type?: string | undefined; intent?: string | undefined; starred?: boolean }
 export type EmbedQuery = (query: string) => Promise<Float32Array>;
 interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; now?: () => number }
@@ -32,6 +34,7 @@ export function cachedQueryEmbedder(embed: EmbedQuery, options: { now?: () => nu
 export function createSearchService({ index, embedQuery, minScore, now = Date.now }: Dependencies) {
   // Null means the vector stage could not run, so the answer rests on words alone.
   async function semanticSearch(filter: OwnedFilter, filtered: boolean, query: string): Promise<VectorMatch[] | null> {
+    if ([...query.trim()].length < MIN_SEMANTIC_QUERY) return null;
     try {
       if (!await index.hasVectors(filter.userId)) return null;
       const [vector, allowed] = await Promise.all([
