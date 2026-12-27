@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { SignOptions } from "jsonwebtoken";
+import { DEFAULT_EMBEDDING_DIMS, DEFAULT_EMBEDDING_MODEL } from "./embeddingDefaults.js";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -13,6 +14,8 @@ const envSchema = z.object({
   API_KEY: z.string().min(1),
   API_SECRET: z.string().min(1),
   GEMINI_API_KEY: z.string().min(1),
+  EMBEDDING_MODEL: z.string().trim().regex(/^[\w.-]+$/).default(DEFAULT_EMBEDDING_MODEL),
+  EMBEDDING_DIMS: z.coerce.number().int().min(128).max(3072).default(DEFAULT_EMBEDDING_DIMS),
   CORS_ORIGINS: z.string().transform((value) => value.split(",").map((origin) => origin.trim()))
     .pipe(z.array(z.url()).min(1)).transform((origins) => Object.freeze(origins)),
   PUBLIC_APP_URL: z.url(),
