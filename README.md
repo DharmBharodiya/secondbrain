@@ -5,7 +5,7 @@ Archive is a personal knowledge library for collecting links, images and quotes,
 ## What you can do
 
 - Save links, images and quotes with live previews.
-- Search saved titles, notes, links and tag names.
+- Search by words and by meaning across titles, notes, tags and link previews.
 - Star items in your own collection.
 - Share a public board with comments; anyone can read, signed-in visitors can comment.
 - Ask AI about your saved items.
@@ -28,7 +28,8 @@ The browser calls the API; database and provider credentials stay on the backend
 - **Access control (S01/S02):** public responses allowlist user fields, and stars are owner-only. [Negative integration tests](backend/test/security.test.ts) check password-key leakage, foreign public/private IDs and invalid stored stars.
 - **JWT lifecycle:** expiring HS256 tokens carry `sub`/`tv`; password changes bump `tokenVersion`, invalidate older sessions and return a fresh token. [Middleware](backend/src/middlewares/AuthMiddleware.ts) · [revocation tests](backend/test/auth.test.ts).
 - **Guarded migrations:** tracked up/down migrations, dry-run plans and an exact `--confirm-db` write guard. [Runner](backend/src/migrations/runner.ts) · [CLI safety tests](backend/test/migrationSafety.test.ts) · [operator guide](docs/MIGRATIONS.md).
-- **Cursor pagination and indexes:** library, stars and search use a `createdAt`/`_id` cursor; integration tests verify stable pages and unhinted `explain()` plans containing `IXSCAN`. [Pagination tests](backend/test/pagination.test.ts) · [index tests](backend/test/indexes.test.ts).
+- **Cursor pagination and indexes:** library and stars use a `createdAt`/`_id` cursor; integration tests verify stable pages and unhinted `explain()` plans containing `IXSCAN`. [Pagination tests](backend/test/pagination.test.ts) · [index tests](backend/test/indexes.test.ts).
+- **Hybrid search:** a weighted text index and per-user vector search, combined with Reciprocal Rank Fusion, with match reasons and a word-only fallback when the AI provider is unavailable. An [offline evaluation](docs/SEARCH_EVAL.md) compares it with simpler methods. [Service](backend/src/modules/search/service.ts) · [tests](backend/test/hybridSearch.test.ts) · [what is sent to Gemini](docs/PRIVACY.md).
 - **Typed API client:** shared `request<T>`/`ApiError` handles the backend error envelope, abort signals and centralized 401 recovery. [Client](frontend/src/api/client.ts) · [contract tests](frontend/test/client.test.ts).
 - **Image optimization:** recorded 1920px hero assets went from **7,868,049 → 52,118 bytes** (light) and **13,138,988 → 94,710 bytes** (dark), using AVIF with WebP fallbacks. [Measurements and method](docs/PERFORMANCE.md#image-bytes-per-theme); these are asset sizes, not live latency benchmarks.
 - **CI:** clean installs, typechecks, tests and builds for both apps, plus frontend lint; npm and MongoDB test binaries are cached. [GitHub Actions workflow](.github/workflows/ci.yml).
@@ -67,7 +68,7 @@ Names only; required settings and optional defaults are documented in the linked
 | Scope | Names |
 | --- | --- |
 | Backend required | `MONGODB_URI`, `JWT_SECRET` or `JWT_SECRET_USER`, `CLOUD_NAME`, `API_KEY`, `API_SECRET`, `GEMINI_API_KEY`, `CORS_ORIGINS`, `PUBLIC_APP_URL` |
-| Backend optional | `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS` |
+| Backend optional | `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS`, `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY` |
 | Frontend production build | `VITE_API_URL` |
 
 ## Testing and builds
@@ -85,12 +86,22 @@ $env:VITE_API_URL = "https://api.example.invalid/api/v1"
 npm.cmd --prefix frontend run build
 ```
 
+### Search evaluation
+
+`eval:embed` calls the real Gemini API once, with synthetic text only, and reads `GEMINI_API_KEY` from the environment or `backend/.env`. `eval:search` is offline: it rewrites [docs/SEARCH_EVAL.md](docs/SEARCH_EVAL.md) and records `backend/eval/baseline.json` if there is none. Commit the vectors file, baseline and report together; CI then fails if hybrid search gets worse. After an intended change, use `eval:search -- --update-baseline`. For another model, set `EMBEDDING_MODEL` for both commands.
+
+```powershell
+npm.cmd --prefix backend run eval:embed
+npm.cmd --prefix backend run eval:search
+```
+
 ## Project structure
 
 ```text
 backend/
   src/                  # App/server, routes, models, middleware, migrations
   scripts/              # Migration CLI and compiled-server smoke check
+  eval/                 # Offline search evaluation: fixtures, queries, scripts
   test/                 # Integration and regression tests
 frontend/
   src/                  # Pages, components, content providers, typed API client
@@ -104,4 +115,4 @@ render.yaml             # Backend deployment Blueprint
 
 Further reading: [operations](docs/OPERATIONS.md), [dependency audit](docs/DEPENDENCY_AUDIT.md), and the [roadmap](docs/ARCHIVE_PRODUCT_TRANSFORMATION_ROADMAP.md). The roadmap and [original audit](docs/ARCHIVE_COMPLETE_TECHNICAL_KNOWLEDGE_BASE.md) include historical findings and future work; they are not a checklist of shipped features.
 
-Architecture decisions: [001 Auth](docs/adr/001-jwt-token-version.md) · [002 Hosting](docs/adr/002-render-vercel-hosting.md) · [003 Migrations](docs/adr/003-migration-runner.md) · [004 Pagination](docs/adr/004-cursor-pagination.md).
+Architecture decisions: [001 Auth](docs/adr/001-jwt-token-version.md) · [002 Hosting](docs/adr/002-render-vercel-hosting.md) · [003 Migrations](docs/adr/003-migration-runner.md) · [004 Pagination](docs/adr/004-cursor-pagination.md) · [007 Vector search](docs/adr/007-vector-search.md).

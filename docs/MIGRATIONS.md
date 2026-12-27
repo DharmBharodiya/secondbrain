@@ -93,7 +93,7 @@ Search uses `GET /content/search?q=...` with optional `limit`, `type`, `intent` 
 
 Word matching uses whole, stemmed words. If that finds nothing, search falls back to literal, case-insensitive substrings, which covers partial words and links. Filters apply before ranking, and only the caller's content is searched. Public-board response shapes remain unchanged.
 
-Paging is a keyset traversal, not a snapshot: concurrent insertion, deletion, starring can change subsequent pages. For an unchanged collection, the timestamp/ID tie-breaker prevents duplicates and omissions. The frontend debounces searches by 300 ms, cancels obsolete requests, and supports both scroll loading and a Load more button. Cache patches, invalidation and optimistic rollback operate across all loaded pages and filter variants.
+Paging is a keyset traversal, not a snapshot: concurrent insertion, deletion or starring can change subsequent pages. For an unchanged collection, the timestamp/ID tie-breaker prevents duplicates and omissions. The frontend debounces searches by 300 ms, cancels obsolete requests, and supports both scroll loading and a Load more button. Cache patches, invalidation and optimistic rollback operate across all loaded pages and filter variants.
 
 Release verification should check migration status, unique indexes, existing share links, star/unstar, page continuation and query plans. Automated tests use isolated in-memory MongoDB, including unhinted `explain()` checks for Library/public-board `IXSCAN`, migration cleanup/rollback, duplicate-hash refusal, slug generation and cursor traversal. A production backup/restore and real-data rehearsal remain operator release prerequisites; they were not performed by this task.
 
