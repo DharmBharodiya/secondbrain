@@ -37,6 +37,10 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+      - name: Check search quality against the baseline
+        working-directory: backend
+        # Offline. Skips itself until eval/fixtures/vectors.<model>.json is committed.
+        run: npm run eval:search -- --check
       - name: Install frontend
         working-directory: frontend
         run: npm ci
