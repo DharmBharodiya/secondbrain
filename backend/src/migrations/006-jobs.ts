@@ -2,7 +2,7 @@ import { hasIndex, type Migration } from "./runner.js";
 const names = ["jobs_due", "jobs_lease", "jobs_dedupe", "jobs_done_ttl"];
 export const jobsMigration: Migration = {
   id: "006-jobs",
-  async plan(db, direction) {
+  async plan(db, direction): Promise<Record<string, number>> {
     const found = await Promise.all(names.map(name => hasIndex(db, "jobs", name)));
     return direction === "up" ? { indexesToCreate: found.filter(value => !value).length } : { indexesToDrop: found.filter(Boolean).length };
   },

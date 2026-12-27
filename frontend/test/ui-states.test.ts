@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUser: () => ({ data: { user: { username: "Owner" } } }),
-  useSearchContent: () => ({ ...state.library, data: [] }), useFetchUserContent: () => state.library, useFetchStarredContent: () => state.library,
+  useOpenedContent: () => ({ data: undefined }), useSearchContent: () => ({ ...state.library, data: [] }), useFetchUserContent: () => state.library, useFetchStarredContent: () => state.library,
   useSetSharedBoard: () => ({}), useShareBoard: () => state.board,
   useBoardSharing: () => ({ data: { enabled: true, path: "/brain/test" }, isPending: false, isError: false }),
 }));

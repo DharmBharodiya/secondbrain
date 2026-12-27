@@ -3,14 +3,15 @@ import { Input, Select, Textarea } from "./ui/Fields";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
-import { useUploadNewContent } from "../hooks/useContentQueries";
+import { useContentLookup, useUploadNewContent } from "../hooks/useContentQueries";
 import { captureUrl, detectType } from "../lib/content";
-import type { ContentType } from "../api/types";
+import type { ContentItem, ContentType } from "../api/types";
 
 interface ContentFormProps {
   showClose?: boolean; initialValue?: string;
   handleClick: () => void; onContentAdded?: () => void;
   contentFormOpenFunction: (value: boolean) => void;
+  onOpenExisting?: (item: ContentItem) => void;
 }
 const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 function imageError(file: File) {
@@ -24,7 +25,7 @@ function UploadPreview({ file }: { file: File }) {
   return <img ref={image} alt={`Preview of ${file.name}`} className="mt-2 h-16 w-16 rounded-md object-cover" />;
 }
 const labels: Record<ContentType, string> = { youtube: "YouTube", twitter: "X", instagram: "Instagram", pinterest: "Pinterest", spotify: "Spotify", article: "Website", default: "Website", note: "Note", quote: "Quote", image: "Image" };
-export default function ContentForm({ handleClick, showClose = true, initialValue = "", onContentAdded, contentFormOpenFunction }: ContentFormProps) {
+export default function ContentForm({ handleClick, showClose = true, initialValue = "", onContentAdded, contentFormOpenFunction, onOpenExisting }: ContentFormProps) {
   const { token } = useContext(AuthContext);
   const [value, setValue] = useState(initialValue), [title, setTitle] = useState("");
   const [override, setOverride] = useState<ContentType | "">("");
@@ -35,6 +36,8 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
   const input = useRef<HTMLInputElement>(null), fileId = useId(), formId = useId();
   const mutation = useUploadNewContent();
   const link = captureUrl(value);
+  const existing = useContentLookup(token, link);
+  const savedAt = new Date(existing?.createdAt ?? "");
   const kind: ContentType = override || (file ? "image" : link ? detectType(link) : "note");
   const clearFile = () => { setFile(null); setFileError(""); setMessage(""); if (input.current) input.current.value = ""; };
   const reset = () => { setValue(""); setTitle(""); setOverride(""); setTags(""); setNotes(""); setSharing("private"); clearFile(); setSucceeded(false); };
@@ -64,6 +67,13 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
       <label htmlFor={`${formId}-capture`} className="font-semibold">Paste a link or write a note</label>
       <textarea id={`${formId}-capture`} name="capture" autoFocus value={value} maxLength={5000} rows={3} className="w-full rounded-md border border-orange-600 p-3 text-lg" placeholder="Paste a link or write a note" onChange={event => { setValue(event.target.value); setMessage(""); }} />
       <output className="w-fit rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-800" aria-label="Detected kind">{labels[kind]}</output>
+      {existing && <div role="status" aria-label="Already saved" className="rounded-md border border-orange-300 bg-orange-50 p-3 text-sm">
+        <p>{Number.isFinite(savedAt.getTime()) ? `You saved this on ${savedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "You already saved this"}</p>
+        <div className="mt-1 flex gap-4">
+          {onOpenExisting && <button type="button" className="min-h-11 text-orange-700 underline" onClick={() => { onOpenExisting(existing); contentFormOpenFunction(false); }}>Open it</button>}
+          <button type="submit" disabled={mutation.isPending || succeeded} className="min-h-11 text-orange-700 underline">Save anyway</button>
+        </div>
+      </div>}
       <label htmlFor={`${formId}-title`} className="text-sm">Title (optional - we'll fill it in)</label>
       <input id={`${formId}-title`} type="text" name="title" placeholder="Title (optional - we'll fill it in)" maxLength={200} value={title} onChange={event => setTitle(event.target.value)} className="w-full rounded-md border border-gray-300 p-2" />
       <Input label="tags" name="tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Tags - work, fun..." className="w-full rounded-md border border-gray-300 p-2" />

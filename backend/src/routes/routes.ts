@@ -27,8 +27,8 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
-import { detectType, displayTitle } from "../shared/urls.js";
-import { enrichmentLimiter } from "../middlewares/rateLimits.js";
+import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
+import { enrichmentLimiter, lookupLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
@@ -167,6 +167,14 @@ const captureSchema = contentSchema.extend({
   title: z.string().trim().max(200).optional(), type: contentSchema.shape.type.optional(),
   text: z.string().max(5000).optional(),
   link: contentSchema.shape.link.refine(value => !value || !/\s/.test(value.trim()), "Link must be a single URL without spaces"),
+});
+
+const lookupSchema = captureSchema.shape.link.pipe(z.string("A link is required"));
+router.get("/content/lookup", AuthMiddleware, lookupLimiter, async (req: CustomRequest, res) => {
+  const url = lookupSchema.parse(req.query.url);
+  const rows = await ContentModel.find({ userId: new mongoose.Types.ObjectId(req.userId), canonicalUrl: canonicalizeUrl(url) })
+    .sort({ createdAt: -1, _id: -1 }).limit(3).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+  res.json({ matches: rows.map(toContentDTO) });
 });
 
 router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, async (req: CustomRequest, res) => {

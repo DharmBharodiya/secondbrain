@@ -24,6 +24,8 @@ export const contentLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 60, keyGenerator: userKey,
 });
 export const enrichmentLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 20, keyGenerator: userKey });
+// Called while typing in the capture form, so this is more generous than writes.
+export const lookupLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 120, keyGenerator: userKey });
 export const exportLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 5, keyGenerator: userKey,
 });
