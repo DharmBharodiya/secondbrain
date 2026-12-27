@@ -166,6 +166,7 @@ const contentSchema = z.object({
 const captureSchema = contentSchema.extend({
   title: z.string().trim().max(200).optional(), type: contentSchema.shape.type.optional(),
   text: z.string().max(5000).optional(),
+  link: contentSchema.shape.link.refine(value => !value || !/\s/.test(value.trim()), "Link must be a single URL without spaces"),
 });
 
 router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, async (req: CustomRequest, res) => {

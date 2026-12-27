@@ -30,6 +30,11 @@ it("rejects an empty capture and still validates supplied titles", async () => {
   const { token } = await createUser();
   for (const body of [{}, { text: "   " }, { link: "https://example.com", title: "x".repeat(201) }]) await api.post("/api/v1/content").set("Authorization", token).send(body).expect(400);
 });
+it.each(["https://example.com/story great read", "https://example.com/story\nMy thoughts"])("rejects %j as a link", async link => {
+  const { token } = await createUser();
+  await api.post("/api/v1/content").set("Authorization", token).send({ link }).expect(400);
+  expect(await models.ContentModel.countDocuments()).toBe(0);
+});
 it("refreshes only an owner's linked content and limits refreshes to 20 per hour", async () => {
   const { user, token } = await createUser(); const foreign = await createUser("other");
   const item = await models.ContentModel.create({ userId: user._id, link: "https://example.com", enrichment: { status: "done" } });

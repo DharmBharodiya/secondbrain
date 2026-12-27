@@ -75,3 +75,14 @@ it("can edit notes on a link captured without a user title", async () => {
   expect(request).toHaveBeenCalledWith("/content/id", expect.objectContaining({ method: "PUT" }));
   expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string).title).toBeUndefined();
 });
+it.each(["note", "article"] as const)("editing a %s shows its type and preserves multi-line notes", async type => {
+  vi.mocked(request).mockResolvedValue({ message: "Updated." });
+  const editData = { ...item, title: "First", type, notes: "First\nSecond" };
+  function Editor() { const context = useContext(AuthContext); return h(AuthContext.Provider, { value: { ...context, token: "synthetic", editData } }, h(EditContent, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() })); }
+  render(h(QueryClientProvider, { client }, h(Editor)));
+  expect((screen.getByRole("combobox", { name: "Content type" }) as HTMLSelectElement).value).toBe(type);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Add your thoughts.."), " line");
+  await user.click(screen.getByRole("button", { name: /update your neuron/ }));
+  expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string)).toMatchObject({ type, notes: "First\nSecond line" });
+});

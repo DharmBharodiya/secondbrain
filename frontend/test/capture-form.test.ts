@@ -16,19 +16,20 @@ afterEach(() => { cleanup(); client.clear(); localStorage.clear(); vi.clearAllMo
 function mount(element: React.ReactNode) { render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, element)))); }
 it.each([
   ["https://youtu.be/dQw4w9WgXcQ", "YouTube"], ["https://x.com/user/status/123", "X"], ["https://instagram.com/p/abc/", "Instagram"],
-  ["https://pin.it/abc", "Pinterest"], ["https://open.spotify.com/track/abc", "Spotify"], ["https://example.com/story", "Website"], ["A note", "Note"], ["https://constructor/story", "Website"], ["https://__proto__/story", "Website"],
+  ["https://pin.it/abc", "Pinterest"], ["https://open.spotify.com/track/abc", "Spotify"], ["https://example.com/story", "Website"], ["A note", "Note"], ["https://example.com/story great read", "Note"], ["https://example.com/story\nMy thoughts", "Note"], ["https://constructor/story", "Website"], ["https://__proto__/story", "Website"],
 ])("detects %s as %s", async (value, kind) => {
   mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }));
   await userEvent.setup().type(screen.getByLabelText("Paste a link or write a note"), value);
   expect(screen.getByLabelText("Detected kind").textContent).toBe(kind);
 });
-it.each(["https://example.com/story", "First line\nMore thoughts"])("saves %s without a title and closes immediately after the save", async value => {
+it.each(["https://example.com/story", "First line\nMore thoughts", "https://example.com/story\nMy thoughts"])("saves %s without a title and closes immediately after the save", async value => {
   const close = vi.fn(); mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: close }));
   const user = userEvent.setup(); await user.type(screen.getByLabelText("Paste a link or write a note"), value);
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
   await waitFor(() => expect(close).toHaveBeenCalledWith(false));
   const body = vi.mocked(request).mock.calls[0][1]!.body as FormData;
-  expect(body.get("title")).toBe(""); expect(body.get(value.startsWith("https:") ? "link" : "text")).toBe(value);
+  expect(body.get("title")).toBe(""); const isLink = value === "https://example.com/story";
+  expect(body.get("link")).toBe(isLink ? value : ""); expect(body.get("text")).toBe(isLink ? null : value);
   expect((screen.getByText("More options").parentElement as HTMLDetailsElement).open).toBe(false);
 });
 it("opens a prefilled form for dashboard paste and ignores paste into an input", async () => {
