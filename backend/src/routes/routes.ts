@@ -27,6 +27,7 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { deleteEmbedding, scheduleEmbedding } from "../modules/search/embeddings.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
 import { enrichmentLimiter, lookupLimiter, openedLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -298,6 +299,7 @@ router.post(
         notes: notes || null,
         userId: new mongoose.Types.ObjectId(userId),
         tags: tagIds || [],
+        tagNames: tagsArray,
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
@@ -306,6 +308,8 @@ router.post(
       });
       // Keep optional background scheduling failures outside upload compensation.
       await scheduleEnrichment(content._id.toString());
+      // Linked items are embedded once their metadata has arrived.
+      if (!link) await scheduleEmbedding(content._id.toString());
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
@@ -403,6 +407,7 @@ router.delete(
 
       if (deleted) {
         await StarModel.deleteMany({ contentId: deleted._id });
+        await deleteEmbedding(deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
@@ -451,7 +456,7 @@ router.put(
       if (title !== undefined) updateData.title = title;
       if (type !== undefined) updateData.type = type;
       if (link !== undefined) updateData.link = link;
-      if (tags !== undefined) updateData.tags = tagIds;
+      if (tags !== undefined) Object.assign(updateData, { tags: tagIds, tagNames: tags ?? [] });
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
@@ -475,6 +480,8 @@ router.put(
       }
       if (intent || why) await markTriaged(ownedContent(req));
       if (linkChanged) await scheduleEnrichment(contentId);
+      // A new link is embedded after enrichment. Unchanged text is skipped by the job itself.
+      if (!(linkChanged && link) && [title, link, tags, notes, intent, why].some(value => value !== undefined)) await scheduleEmbedding(contentId);
       res.json({ message: "Content updated successfully." });
     } catch (e) {
       next(e);

@@ -21,9 +21,9 @@ it("enqueues creation and only changed links, never fetching in the HTTP request
   expect(content.enrichment?.status).toBe("pending"); expect(await models.JobModel.countDocuments()).toBe(1);
   expect(safeFetch).not.toHaveBeenCalled();
   await api.put(`/api/v1/content/${content._id}`).set("Authorization", token).send({ title: "Changed title" }).expect(200);
-  expect(await models.JobModel.countDocuments()).toBe(1);
+  expect(await models.JobModel.countDocuments({ type: "enrich-content" })).toBe(1);
   await api.put(`/api/v1/content/${content._id}`).set("Authorization", token).send({ link: "https://example.com/other" }).expect(200);
-  expect(await models.JobModel.countDocuments()).toBe(1); // Active dedupe, handler reads latest content.
+  expect(await models.JobModel.countDocuments({ type: "enrich-content" })).toBe(1); // Active dedupe, handler reads latest content.
 });
 it.each([
   ["https://youtu.be/dQw4w9WgXc", "https://www.youtube.com/oembed"],

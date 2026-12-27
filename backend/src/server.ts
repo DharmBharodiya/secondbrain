@@ -34,8 +34,9 @@ export async function startServer() {
     const { Worker } = await import("./jobs/queue.js");
     const { enrichContent, reconcileEnrichment } = await import("./enrichment/handler.js");
     const { sweepEnrichment, ensureEnrichmentSweep } = await import("./jobs/enrichmentSweep.js");
+    const { embedContent } = await import("./modules/search/embeddings.js");
     await ensureEnrichmentSweep();
-    worker = new Worker({ "enrich-content": enrichContent, "sweep-enrichment": sweepEnrichment }, { onSettled: reconcileEnrichment });
+    worker = new Worker({ "enrich-content": enrichContent, "sweep-enrichment": sweepEnrichment, "embed-content": payload => embedContent(payload) }, { onSettled: reconcileEnrichment });
   }
   const server = buildApp().listen(env.PORT);
   worker?.start();

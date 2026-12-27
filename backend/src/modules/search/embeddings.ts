@@ -1,0 +1,64 @@
+import mongoose from "mongoose";
+import { embeddings } from "../../config/embeddings.js";
+import { ContentModel, EmbeddingModel, JobModel } from "../../db.js";
+import { EmbeddingError, type EmbeddingFailure } from "../../integrations/llm.js";
+import { enqueue, type Payload } from "../../jobs/queue.js";
+import { RetryLaterError } from "../../jobs/retryLater.js";
+import { getLogger } from "../../logger.js";
+import type { PopulatedTag } from "../../utils/contentDTO.js";
+import { documentText, inputHash } from "./documentText.js";
+import { encodeVector } from "./vectors.js";
+
+// Best effort: search still works on words, so a scheduling problem never fails the caller.
+export async function scheduleEmbedding(contentId: string) {
+  try {
+    // A running job may already have read the old text, so it gets a follow-up job.
+    for (const dedupeKey of [`embed:${contentId}`, `embed:${contentId}:next`]) {
+      const now = new Date();
+      if (await enqueue("embed-content", { contentId }, { dedupeKey })) return;
+      const waiting = await JobModel.findOneAndUpdate({ dedupeKey, status: "queued" }, { $min: { runAt: now } }).lean();
+      if (waiting) return;
+    }
+  } catch { getLogger().error("Unable to schedule content embedding."); }
+}
+export async function deleteEmbedding(contentId: mongoose.Types.ObjectId) {
+  await EmbeddingModel.deleteOne({ contentId });
+}
+
+// Outages and quotas say nothing about the item, so they do not use up its attempts.
+const outageDelays: Partial<Record<EmbeddingFailure, number>> = {
+  missing_key: 3600000, rate_limited: 5 * 60000, circuit_open: 60000, provider_busy: 60000, timeout: 60000, network: 60000,
+};
+const rejectedDelay = 15 * 60000;
+let nextCallAt = 0;
+async function embedDocument(text: string, spacingMs: number) {
+  // The worker runs one job at a time; the gap also keeps a long backfill under per-minute limits.
+  const wait = nextCallAt - Date.now();
+  if (wait > 0) await new Promise(done => setTimeout(done, wait));
+  try {
+    const [vector] = await embeddings.embed([text], { taskType: "document" });
+    return vector!;
+  } catch (error) {
+    if (!(error instanceof EmbeddingError)) throw error;
+    const delay = outageDelays[error.reason];
+    throw new RetryLaterError(delay ?? rejectedDelay, delay === undefined);
+  } finally { nextCallAt = Date.now() + spacingMs; }
+}
+
+export async function embedContent(payload: Payload, { spacingMs = 1000 } = {}) {
+  if (typeof payload.contentId !== "string" || !mongoose.isObjectIdOrHexString(payload.contentId)) throw new Error("Invalid embedding job");
+  const contentId = new mongoose.Types.ObjectId(payload.contentId);
+  const { model, dims } = embeddings;
+  // Read again after each write: the item may have been edited or deleted during the request.
+  for (let pass = 0; pass < 3; pass++) {
+    const content = await ContentModel.findById(contentId).select("userId title link notes intent why meta tags")
+      .populate<{ tags: PopulatedTag[] }>("tags", "title").lean();
+    if (!content?.userId) return deleteEmbedding(contentId);
+    const text = documentText({ ...content, tagTitles: content.tags?.map(tag => tag.title) ?? [] });
+    const hash = inputHash(text, model, dims);
+    if (await EmbeddingModel.exists({ contentId, inputHash: hash })) return;
+    const vector = await embedDocument(text, spacingMs);
+    await EmbeddingModel.updateOne({ contentId }, { $set: { userId: content.userId, model, dims, vector: encodeVector(vector), inputHash: hash } }, { upsert: true });
+  }
+  throw new RetryLaterError(5000, false);
+}

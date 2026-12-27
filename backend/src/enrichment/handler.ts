@@ -5,6 +5,7 @@ import { RetryLaterError } from "../jobs/retryLater.js";
 import { getLogger } from "../logger.js";
 import { safeFetch } from "../integrations/fetcher.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
+import { scheduleEmbedding } from "../modules/search/embeddings.js";
 import { fromHtml, fromOEmbed } from "./metadata.js";
 
 export function enrichmentFields(link: string | null | undefined) {
@@ -40,6 +41,7 @@ export async function enrichContent(payload: Payload) {
     const provider = detectType(canonicalUrl);
     if (provider === "instagram") {
       await ContentModel.updateOne(input, { $set: { enrichment: { status: "skipped" } } });
+      await scheduleEmbedding(payload.contentId);
       return;
     }
     const endpoints: Record<string, string> = { youtube: "https://www.youtube.com/oembed", spotify: "https://open.spotify.com/oembed", twitter: "https://publish.x.com/oembed" };
@@ -64,10 +66,13 @@ export async function enrichContent(payload: Payload) {
     // Fence the result against link edits or deletion while the request was in flight.
     const result = await ContentModel.updateOne(input, { $set: { meta, canonicalUrl, provider, enrichment: { status: "done", fetchedAt: new Date() } } });
     if (!result.matchedCount && await ContentModel.exists({ _id: content._id, link: { $nin: [null, ""] } })) throw new Error("Enrichment input changed");
+    await scheduleEmbedding(payload.contentId);
   } catch (error) {
     // No request was made for this item, so its status is unchanged while it waits.
     if (error instanceof RetryLaterError && !error.countAttempt) throw error;
     await ContentModel.updateOne(input, { $set: { enrichment: { status: "failed", fetchedAt: new Date(), error: "Could not enrich this link." } } });
+    // The owner's own words are still worth searching by meaning.
+    await scheduleEmbedding(payload.contentId);
     if (error instanceof RetryLaterError) throw error;
     throw new Error("Content enrichment failed.");
   }

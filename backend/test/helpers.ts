@@ -18,6 +18,11 @@ vi.mock("../src/config/gemini.js", () => ({
     })),
   },
 }));
+// The provider is unavailable unless a test supplies vectors.
+vi.mock("../src/config/embeddings.js", async () => {
+  const { EmbeddingError } = await import("../src/integrations/llm.js");
+  return { embeddings: { model: "test-embedding", dims: 3, embed: vi.fn(async () => { throw new EmbeddingError("missing_key"); }) } };
+});
 vi.mock("../src/utils/UploadFile.js", () => ({
   UploadFile: vi.fn(() => {
     throw new Error("External uploads are forbidden in tests");

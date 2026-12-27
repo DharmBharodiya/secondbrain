@@ -6,6 +6,8 @@ import { enrichContent, reconcileEnrichment } from "../src/enrichment/handler.js
 import { Worker } from "../src/jobs/queue.js";
 import { RetryLaterError } from "../src/jobs/retryLater.js";
 vi.mock("node:dns/promises", () => ({ lookup: vi.fn() }));
+// These tests count and run enrichment jobs only.
+vi.mock("../src/modules/search/embeddings.js", () => ({ scheduleEmbedding: vi.fn(), deleteEmbedding: vi.fn() }));
 vi.mock("undici", () => ({ Agent: class { async destroy() {} } }));
 const fetchMock = vi.fn<typeof fetch>();
 const html = () => new Response("<title>Fetched</title>", { headers: { "content-type": "text/html" } });
