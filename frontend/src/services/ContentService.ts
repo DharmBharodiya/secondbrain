@@ -1,6 +1,7 @@
 import { request } from "../api/client";
+import type { Intent } from "../lib/intents";
 import type { ArchiveExport, ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
-export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null }
+export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null; intent?: Intent | null; why?: string | null }
 export interface PageOptions { cursor?: string | null; type?: string; search?: string; starred?: boolean; signal?: AbortSignal }
 function pagePath(path: string, options: PageOptions) {
   const params = new URLSearchParams();

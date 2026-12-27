@@ -161,6 +161,9 @@ export const useUpdateContent = () => {
       if (params.data.link !== undefined) patch.link = params.data.link?.trim() ?? "";
       if (params.data.notes !== undefined) patch.notes = params.data.notes?.trim() ?? "";
       if (params.data.type?.trim()) patch.type = params.data.type.trim() as ContentType;
+      if (params.data.intent !== undefined) patch.intent = params.data.intent;
+      if (params.data.why !== undefined) patch.why = params.data.why;
+      if (params.data.intent || params.data.why) patch.inInbox = false;
       patchContent(client, params.token, params.contentId, patch);
       return invalidateContent(client, params.token);
     },

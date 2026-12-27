@@ -1,3 +1,4 @@
+import type { Intent } from "../lib/intents";
 export type ContentType = "youtube" | "twitter" | "instagram" | "article" | "spotify" | "note" | "quote" | "default" | "pinterest" | "image";
 export interface Tag { _id: string; title: string }
 export interface ContentMeta {
@@ -9,6 +10,8 @@ export interface ContentItem {
   sharing: "public" | "private";
   canonicalUrl?: string; provider?: string; meta?: ContentMeta;
   enrichment?: { status: "pending" | "done" | "failed" | "skipped" };
+  // Owner-only: absent on public boards.
+  intent?: Intent | null; why?: string | null; lastOpenedAt?: string | null; openCount?: number; inInbox?: boolean;
 }
 export interface MessageResult { message: string }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[] }
