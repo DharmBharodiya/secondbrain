@@ -62,6 +62,10 @@ Migration **008-enrichment-backfill** enqueues one `enrich-content` job for each
 
 Migration **009-save-intent-inbox** keeps existing items out of the new Inbox. Items without a `triagedAt` field get `triagedAt = createdAt` (or the timestamp in their ID when `createdAt` is missing), and items without `openCount` get 0. It creates `content_owner_triaged_created` on `{userId:1, triagedAt:1, createdAt:-1}` and `content_owner_intent_created` on `{userId:1, intent:1, createdAt:-1}`. Dry-run reports `itemsToTriage`, `openCountsToSet` and `indexesToCreate`. Content timestamps never change, and an explicit `triagedAt: null` (a new item waiting in the Inbox) is left alone. Apply it before starting the new API; until then, legacy items from the last `INBOX_DAYS` days appear in the Inbox. `down` drops both indexes and keeps the field values.
 
+Migration **010-hybrid-search** prepares search by meaning. It copies tag titles into the internal `tagNames` field (a text index cannot follow references), creates the weighted text index `content_text` on `contents` (prefixed by `userId`), and creates `embeddings_owner` on `{userId:1}` and unique `embeddings_content` on `{contentId:1}` in `embeddings`. It then enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job. No earlier migration creates a text index; MongoDB allows one per collection, so any other text index found is **dropped and replaced**, and `down` does not restore it. Dry-run reports `tagNamesToSet`, `indexesToCreate`, `textIndexesToReplace` and `jobsToEnqueue` (an upper bound when 008 is pending in the same run). Content timestamps never change. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. Until 010 is applied, search falls back to substring matching.
+
+`down` drops the three indexes and keeps `tagNames`, stored embeddings and queued jobs. To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 010 down and up again: unchanged items under the same model are skipped without a provider call.
+
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
 ```powershell
@@ -70,7 +74,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 

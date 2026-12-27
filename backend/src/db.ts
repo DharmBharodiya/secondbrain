@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
+import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
   return mongoose.connect(uri, { autoIndex: env.NODE_ENV !== "production" });
@@ -106,6 +107,7 @@ const ContentSchema = new Schema({
   // Internal: when openCount last went up. Repeat opens move lastOpenedAt but not this.
   openCountedAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
+ContentSchema.index(contentTextIndex.key, { name: contentTextIndex.name, weights: contentTextIndex.weights });
 
 // Derived data, kept out of content documents and responses. Rebuilt from content at any time.
 const EmbeddingSchema = new Schema({
