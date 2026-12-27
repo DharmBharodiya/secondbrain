@@ -27,7 +27,7 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
-import { detectType } from "../shared/urls.js";
+import { detectType, displayTitle } from "../shared/urls.js";
 import { enrichmentLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
@@ -699,7 +699,7 @@ router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, 
           .map((tag: any) => tag.title)
           .join(" ");
         const text =
-          `${item.title} ${item.notes} ${item.link} ${item.type} ${tagTitles}`.toLowerCase();
+          `${item.title} ${item.notes} ${item.link} ${item.type} ${tagTitles} ${item.meta?.title ?? ""} ${item.meta?.description ?? ""} ${item.meta?.siteName ?? ""}`.toLowerCase();
 
         // Count how many meaningful words match
         const matchCount = meaningfulWords.filter((word: string) =>
@@ -736,7 +736,7 @@ ${topContent
   .map(
     (c, i) => `
 ${i + 1}.
-Title: ${c.title}
+Title: ${displayTitle({ title: c.title ?? null, link: c.link ?? null, meta: { title: c.meta?.title ?? null } })}
 Notes: ${c.notes}
 Link: ${c.link}
 Type: ${c.type}
