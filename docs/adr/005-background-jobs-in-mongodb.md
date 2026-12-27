@@ -16,7 +16,7 @@ BullMQ/Redis adds infrastructure; in-process callbacks alone lose work on restar
 
 ## Consequences
 
-Delivery is **at least once**: a process stall can outlive its lease, so handlers must be idempotent. Apply 006 before enabling production workers; disable/drain workers before rolling indexes back. Rollback retains documents. There is no generic job-replay UI/API or bulk enrichment of existing content; owners can explicitly refresh an individual linked item's preview.
+Delivery is **at least once**: a process stall can outlive its lease, so handlers must be idempotent. Apply 006 before enabling production workers; disable/drain workers before rolling indexes back. Rollback retains documents. Migration **008-enrichment-backfill** enqueues existing linked items once, three seconds apart. There is no generic job-replay UI/API; owners can explicitly refresh an individual linked item's preview.
 
 Content creation and enqueue are separate writes, not a transactional outbox. The `sweep-enrichment` job now recovers the crash gap: every ten minutes it selects up to 100 pending items older than five minutes without an active enrichment job. A lookup excludes already queued/running items before applying the limit, so they do not starve other orphans. It schedules its successor before acknowledgement using a ten-minute-slot dedupe key; API worker startup also seeds the chain. Legacy pending records use `updatedAt` when no `requestedAt` exists. Scheduling failures that explicitly mark content failed remain visible to the owner through Refresh preview.
 
