@@ -1,11 +1,11 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createEnrichmentInterval } from "../api/enrichmentPolling";
 import type { PublicBoard } from "../api/types";
 import type { LoginInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
-import { patchContent, invalidateContent, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
+import { patchContent, invalidateContent, contentData, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
 import { updateProfile } from "../api/profileCache";
 import {
   LoginService,
@@ -15,6 +15,7 @@ import {
 import {
   DeleteContentService,
   FetchContentService,
+  LookupContentService,
   GetSharedContent,
   GetStarredContent,
   SetSharedBrainService,
@@ -89,6 +90,37 @@ export const useSearchContent = (token: string, search: string, type?: string, s
   enabled: !!token && !!search,
   refetchInterval,
 }); };
+
+// Advisory only: a slow or failed lookup must never get in the way of saving.
+export const useContentLookup = (token: string | null | undefined, link: string) => {
+  const [settled, setSettled] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSettled(link), 400); return () => clearTimeout(timer); }, [link]);
+  const enabled = !!token && !!link && settled === link;
+  const { data } = useQuery({
+    queryKey: ["contentLookup", token, link],
+    queryFn: ({ signal }) => LookupContentService(token!, link, signal),
+    enabled, retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false,
+  });
+  return enabled ? data?.[0] : undefined;
+};
+
+// An item opened from a lookup may not be on any loaded page. Keeping it under a content key
+// lets the existing cache patches, removals and invalidation apply to it.
+export const useOpenedContent = (token: string, item: ContentItem | undefined) => {
+  const client = useQueryClient();
+  const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems), []);
+  const queryKey = ["contentSearch", token, { opened: item?._id ?? null }];
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }): Promise<ContentData> => {
+      const link = contentItems(client.getQueryData<ContentData>(queryKey))[0]?.link;
+      const fresh = link ? (await LookupContentService(token, link, signal)).find(match => match._id === item?._id) : undefined;
+      return fresh ? contentData([fresh]) : client.getQueryData<ContentData>(queryKey) ?? contentData([]);
+    },
+    initialData: item ? contentData([item]) : undefined,
+    select: contentItems, enabled: !!token && !!item, staleTime: Infinity, gcTime: 0, refetchInterval,
+  });
+};
 
 export const useRefreshPreview = () => {
   const client = useQueryClient();

@@ -16,6 +16,9 @@ export async function FetchContentService(token: string, options: PageOptions = 
   }
   return request<ContentPage>(pagePath("/content", options), { token, signal: options.signal });
 }
+export async function LookupContentService(token: string, url: string, signal?: AbortSignal) {
+  return (await request<{ matches: ContentItem[] }>("/content/lookup?" + new URLSearchParams({ url }), { token, signal })).matches ?? [];
+}
 export async function UploadContentService({ token, formData }: { token: string; formData: FormData }) {
   return (await request<MessageResult>("/content", { token, method: "POST", body: formData })).message;
 }
