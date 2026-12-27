@@ -32,7 +32,8 @@ export class Worker {
     const now = this.options.now ?? (() => new Date());
     const leaseMs = this.options.leaseMs ?? 60000;
     const leaseId = randomUUID();
-    const job = await JobModel.findOneAndUpdate({ $or: [
+    // Jobs of other types stay queued, with their attempts intact, for a version that has a handler.
+    const job = await JobModel.findOneAndUpdate({ type: { $in: Object.keys(this.handlers) }, $or: [
       { status: "queued", runAt: { $lte: now() } },
       { status: "running", lockedUntil: { $lte: now() } },
     ] }, { $set: { status: "running", leaseId, lockedUntil: new Date(now().getTime() + leaseMs) } },
@@ -49,9 +50,7 @@ export class Worker {
       let failed = false;
       let retry: RetryLaterError | undefined;
       try {
-        const handler = this.handlers[job.type];
-        if (!handler) throw new Error("Unregistered handler");
-        await handler(job.payload as Payload);
+        await this.handlers[job.type]!(job.payload as Payload);
       } catch (error) { failed = true; if (error instanceof RetryLaterError) retry = error; }
       const attempts = job.attempts + (failed && retry?.countAttempt !== false ? 1 : 0);
       terminal = !failed || attempts >= job.maxAttempts;

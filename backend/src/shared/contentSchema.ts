@@ -17,4 +17,9 @@ export const contentDTOSchema = publicContentDTOSchema.extend({
   intent: z.enum(intents).nullable(), why: z.string().max(WHY_MAX).nullable(),
   lastOpenedAt: z.iso.datetime().nullable(), openCount: z.number().int().min(0), inInbox: z.boolean(),
 }).strict();
+// "words" is the fallback when a text match cannot be traced to one field.
+export const matchReasons = ["title", "tag", "why", "notes", "description", "site", "link", "words", "meaning"] as const;
+export type MatchReason = typeof matchReasons[number];
+export const searchResultSchema = contentDTOSchema.extend({ matchReasons: z.array(z.enum(matchReasons)) }).strict();
+export type SearchResult = z.infer<typeof searchResultSchema>;
 export type ContentMeta = z.infer<typeof metaSchema>;

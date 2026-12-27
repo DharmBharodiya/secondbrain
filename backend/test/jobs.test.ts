@@ -99,3 +99,23 @@ it("a stale lease owner cannot acknowledge a replacement owner's claim", async (
   finish(); await running;
   expect(await models.JobModel.findOne()).toMatchObject({ status: "running", leaseId: "replacement", dedupeKey: "fenced" });
 });
+it("leaves jobs of an unknown type untouched for a worker that knows them", async () => {
+  const past = new Date(Date.now() - 60000);
+  await models.JobModel.create([
+    { type: "future", payload: {}, runAt: past, dedupeKey: "future:1" },
+    { type: "future", payload: {}, runAt: past, status: "running", lockedUntil: past, leaseId: "crashed" },
+    { type: "test", payload: {} },
+  ]);
+  const future = () => models.JobModel.find({ type: "future" }).sort({ _id: 1 }).lean();
+  const before = await future();
+  const known = vi.fn(async () => {}), later = vi.fn(async () => {});
+  const oldWorker = new Worker({ test: known });
+  // Older unknown jobs do not hold up the ones this worker can run.
+  expect(await oldWorker.runOnce()).toBe(true); expect(known).toHaveBeenCalledOnce();
+  for (let i = 0; i < 6; i++) expect(await oldWorker.runOnce()).toBe(false);
+  expect(await future()).toEqual(before);
+  const newWorker = new Worker({ test: known, future: later });
+  await newWorker.runOnce(); await newWorker.runOnce();
+  expect(later).toHaveBeenCalledTimes(2);
+  expect((await future()).map(job => [job.status, job.attempts])).toEqual([["done", 0], ["done", 0]]);
+});

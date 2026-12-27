@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
+import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
   return mongoose.connect(uri, { autoIndex: env.NODE_ENV !== "production" });
@@ -82,6 +83,8 @@ const ContentSchema = new Schema({
   title: String,
   notes: String,
   tags: [{ type: mongoose.Types.ObjectId, ref: "Tags" }],
+  // Internal copy of the tag titles, because a text index cannot follow references. Tags are never renamed.
+  tagNames: { type: [String], default: undefined },
   userId: {
     type: mongoose.Types.ObjectId,
     ref: "Users",
@@ -104,6 +107,19 @@ const ContentSchema = new Schema({
   // Internal: when openCount last went up. Repeat opens move lastOpenedAt but not this.
   openCountedAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
+ContentSchema.index(contentTextIndex.key, { name: contentTextIndex.name, weights: contentTextIndex.weights });
+
+// Derived data, kept out of content documents and responses. Rebuilt from content at any time.
+const EmbeddingSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  contentId: { type: Schema.Types.ObjectId, ref: "Content", required: true },
+  model: { type: String, required: true },
+  dims: { type: Number, required: true },
+  vector: { type: Buffer, required: true }, // Little-endian float32, unit length.
+  inputHash: { type: String, required: true },
+}, { timestamps: { createdAt: false, updatedAt: true } });
+EmbeddingSchema.index({ contentId: 1 }, { name: "embeddings_content", unique: true });
+EmbeddingSchema.index({ userId: 1 }, { name: "embeddings_owner" });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {
@@ -152,6 +168,7 @@ const JobModel = model("Job", JobSchema, "jobs");
 const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
 const ContentModel = model("Content", ContentSchema);
+const EmbeddingModel = model("Embedding", EmbeddingSchema, "embeddings");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -159,6 +176,7 @@ export {
   JobModel,
   UserModel,
   ContentModel,
+  EmbeddingModel,
   LinkModel,
   TagModel,
   StarModel,

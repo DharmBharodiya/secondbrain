@@ -37,6 +37,7 @@ import IntentChips from "../components/ui/IntentChips";
 import IntentLabel from "../components/ui/IntentLabel";
 import { intentDetails, type Intent } from "../lib/intents";
 import { contentKeys } from "../api/contentCache";
+import { isRateLimited } from "../api/queryClient";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -81,7 +82,12 @@ const Dashboard = () => {
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
   const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened, true, intent);
   const activeQuery = debouncedSearch ? searchQuery : showInbox ? inboxQuery : starredOpened ? starQuery : contentQuery;
-  const searchUserContent = useMemo(() => activeQuery.data ?? [], [activeQuery.data]);
+  // A rate-limited search has no results of its own, so the last ones shown stay on screen.
+  const searchLimited = !!debouncedSearch && isRateLimited(searchQuery.error);
+  const [lastShown, setLastShown] = useState<{ version: string; items: ContentItem[] }>();
+  const shownVersion = `${activeQuery.dataUpdatedAt} ${debouncedSearch}`;
+  if (activeQuery.data && shownVersion !== lastShown?.version) setLastShown({ version: shownVersion, items: activeQuery.data });
+  const searchUserContent = useMemo(() => activeQuery.data ?? (searchLimited ? lastShown?.items : undefined) ?? [], [activeQuery.data, searchLimited, lastShown]);
   const { data: openedContent } = useOpenedContent(token, contentCardOpen ? openedItem : undefined);
   const selectedContent = useMemo(() => {
     const item = searchUserContent.find(item => item._id === selectedContentId) ?? userContent.find(item => item._id === selectedContentId) ?? starredContent.find(item => item._id === selectedContentId) ?? openedContent?.find(item => item._id === selectedContentId);
@@ -195,6 +201,9 @@ const Dashboard = () => {
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
             </div>
           </header>
+          {searchLimited && <p role="alert" className="-mt-2 md:-mt-6 mb-4 w-full text-center text-sm">
+            You're searching very fast. Wait a moment and try again. <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
+          </p>}
           <div className="dashboard-share-feedback mb-3 min-h-6">
             <div className="mb-2 text-sm">
               <div className="flex items-center gap-2"><span>Board tagline (optional)</span><BoardTaglineHelp /></div>
@@ -214,7 +223,8 @@ const Dashboard = () => {
             onRetry={retryContent} onOpen={openDetail} onBack={() => setInboxOpened(false)} /> : <>
           {!starredOpened && <div className="dashboard-intents z-10 mb-4 w-[90%]"><IntentChips label="Filter by intent" value={intentFilter} onChange={setIntentFilter} /></div>}
           <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
-            {collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
+            {searchLimited && !searchUserContent.length ? null
+              : collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
               : collectionPending ? <p role="status">Loading your collection...</p>
               : searchUserContent.length ? searchUserContent.map((content: ContentItem) => <article key={content._id} className="break-inside-avoid relative group mb-2.5 w-full max-h-fit">
                 <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>

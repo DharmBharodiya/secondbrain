@@ -19,7 +19,8 @@ async function availablePort() {
 function containsStack(value: unknown): boolean {
   return !!value && typeof value === "object" && Object.entries(value).some(([key, item]) => key.toLowerCase() === "stack" || containsStack(item));
 }
-export async function smokeStart() {
+// The probe may send extra requests to the running server before it shuts down.
+export async function smokeStart({ geminiKey = true, probe }: { geminiKey?: boolean; probe?: (base: string) => Promise<void> } = {}) {
   // This harness never accepts a database URL. It always creates its own isolated DB.
   const mongo = await MongoMemoryServer.create({
     binary: { downloadDir: resolve(root, ".cache/mongodb-binaries") },
@@ -42,6 +43,7 @@ export async function smokeStart() {
       CLOUDINARY_FOLDER: "smoke", BCRYPT_COST: "4", JWT_TTL: "7d", UPLOAD_MAX_BYTES: "10485760",
     };
     delete environment.NODE_OPTIONS;
+    if (!geminiKey) delete environment.GEMINI_API_KEY;
     // Windows ChildProcess.kill terminates rather than delivering Unix signals.
     // A test-only preload triggers the server's real SIGTERM listener via private IPC.
     const control = "data:text/javascript," + encodeURIComponent("process.on('message', message => { if (message === 'shutdown') { process.emit('SIGTERM', 'SIGTERM'); process.disconnect(); } });");
@@ -72,6 +74,7 @@ export async function smokeStart() {
       const body: unknown = await response.json();
       assert(!containsStack(body), "Production response contains a stack");
     }
+    await probe?.(base);
     child.send("shutdown");
     const exitCode = await Promise.race([closed, delay(10_000, undefined, { ref: false }).then(() => { throw new Error("Compiled server did not shut down gracefully"); })]);
     assert.equal(exitCode, 0);
@@ -80,7 +83,8 @@ export async function smokeStart() {
     assert(records.length >= 4 && records.every(record => typeof record.level === "number"));
     assert(records.every(record => !containsStack(record)), "Production log contains a stack");
     assert(!stdout.includes(secret), "Production log contains a secret");
-    return { health, ready: ready.status, invalidJson: invalid.status, missingRoute: missing.status, exitCode, jsonLogRecords: records.length };
+    const warnings = records.filter(record => record.level === 40 && record.category === "config").map(record => record.msg);
+    return { health, ready: ready.status, invalidJson: invalid.status, missingRoute: missing.status, exitCode, jsonLogRecords: records.length, warnings };
   } finally {
     if (child && child.exitCode === null) {
       if (child.connected) child.send("shutdown");

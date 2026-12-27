@@ -27,6 +27,7 @@ afterEach(async () => { if (!unmounted) await act(async () => root.unmount()); c
 it.each([
   [new ApiError(429, "rate_limited", "Quota"), "Too many requests"],
   [new ApiError(503, "provider_busy", "Busy"), "AI service is busy"],
+  [new ApiError(503, "ai_unavailable", "Unavailable"), "AI features are unavailable."],
   [new ApiError(0, "network_error", "Offline"), "Network error"],
   [new Error("Unknown"), "Unable to get an answer"],
 ] as const)("clears Thinking after a request error and shows a specific message", async (error, message) => {

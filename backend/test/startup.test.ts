@@ -13,6 +13,7 @@ vi.mock("../src/db.js", () => ({ connectDb: mocks.connectDb }));
 vi.mock("../src/app.js", () => ({ buildApp: () => ({ listen: mocks.listen }) }));
 vi.mock("../src/jobs/queue.js", () => ({ Worker: class { start = mocks.workerStart; stop = mocks.workerStop; } }));
 vi.mock("../src/enrichment/handler.js", () => ({ enrichContent: vi.fn(), reconcileEnrichment: vi.fn() }));
+vi.mock("../src/modules/search/embeddings.js", () => ({ embedContent: vi.fn() }));
 vi.mock("../src/jobs/enrichmentSweep.js", () => ({ sweepEnrichment: vi.fn(), ensureEnrichmentSweep: vi.fn(async () => {}) }));
 
 let signalListeners: Map<string, NodeJS.SignalsListener[]>;
@@ -96,6 +97,16 @@ describe("O02 startup ordering", () => {
     connected();
     await pending;
     expect(mocks.listen).toHaveBeenCalledWith(8000);
+  });
+
+  it.each([["", 1], ["synthetic-gemini-key", 0]])("starts and listens with the Gemini key %j, logging %i warnings", async (key, warnings) => {
+    vi.stubEnv("GEMINI_API_KEY", key);
+    const { startServer } = await import("../src/server.js");
+    await startServer();
+    expect(mocks.listen).toHaveBeenCalledOnce();
+    expect(mocks.logger.warn).toHaveBeenCalledTimes(warnings);
+    if (key) return;
+    expect(mocks.logger.warn.mock.calls[0]![1]).toContain("GEMINI_API_KEY is not set");
   });
 
   it("does not listen when DB connection fails", async () => {

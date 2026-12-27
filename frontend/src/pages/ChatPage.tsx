@@ -39,6 +39,7 @@ const ChatPage = () => {
       if (!controller.signal.aborted) {
         setError(error instanceof ApiError && (error.status === 429 || error.code === "rate_limited")
           ? "Too many requests. Please try again later."
+          : error instanceof ApiError && error.code === "ai_unavailable" ? "AI features are unavailable."
           : error instanceof ApiError && error.status === 503 ? "The AI service is busy. Please try again shortly."
           : error instanceof ApiError && error.status === 0 ? "Network error. Check your connection and try again."
           : "Unable to get an answer. Please try again.");

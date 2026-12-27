@@ -61,9 +61,25 @@ describe("S07 authentication and user rate limits", () => {
       .send({ title: "Second user's content", type: "default" }).expect(201);
   });
 
+  it("limits search to 60 per user per minute across both search URLs, and resets after a minute", async () => {
+    const first = await createUser("first-user");
+    const second = await createUser("second-user");
+    const search = (token: string, path = "/content/search?q=note") => api.get("/api/v1" + path).set("Authorization", token);
+    for (let i = 0; i < 60; i++) await search(first.token, i % 2 ? "/content/search/note" : undefined).expect(200);
+    const response = await search(first.token).expect(429);
+    expect(response.body).toEqual({ error: { code: "rate_limited", message: expect.any(String) } });
+    expect(response.headers["retry-after"]).toBeDefined();
+    await search(first.token, "/content/search/note").expect(429);
+    await search(second.token).expect(200);
+    await api.get("/api/v1/content").set("Authorization", first.token).expect(200);
+    vi.setSystemTime(Date.now() + 60 * 1000 + 1);
+    await search(first.token).expect(200);
+  });
+
   it("requires authentication before applying per-user limits", async () => {
     await api.post("/api/v1/chat-ai").send({ question: "anything saved" }).expect(401);
     await api.post("/api/v1/content").send({ title: "No user" }).expect(401);
+    await api.get("/api/v1/content/search?q=note").expect(401);
   });
 
   it("defaults trust proxy to false", () => {

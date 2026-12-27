@@ -62,6 +62,28 @@ Migration **008-enrichment-backfill** enqueues one `enrich-content` job for each
 
 Migration **009-save-intent-inbox** keeps existing items out of the new Inbox. Items without a `triagedAt` field get `triagedAt = createdAt` (or the timestamp in their ID when `createdAt` is missing), and items without `openCount` get 0. It creates `content_owner_triaged_created` on `{userId:1, triagedAt:1, createdAt:-1}` and `content_owner_intent_created` on `{userId:1, intent:1, createdAt:-1}`. Dry-run reports `itemsToTriage`, `openCountsToSet` and `indexesToCreate`. Content timestamps never change, and an explicit `triagedAt: null` (a new item waiting in the Inbox) is left alone. Apply it before starting the new API; until then, legacy items from the last `INBOX_DAYS` days appear in the Inbox. `down` drops both indexes and keeps the field values.
 
+Migration **010-hybrid-search** prepares search and is **safe to run while the previous version is live**, because that version ignores everything it adds. It copies tag titles into the internal `tagNames` field (a text index cannot follow references), creates the weighted text index `content_text` on `contents` (prefixed by `userId`), and creates `embeddings_owner` on `{userId:1}` and unique `embeddings_content` on `{contentId:1}` in `embeddings`. No earlier migration creates a text index; MongoDB allows one per collection, so any other text index found is **dropped and replaced**, and `down` does not restore it. Dry-run reports `tagNamesToSet`, `indexesToCreate` and `textIndexesToReplace`. Content timestamps never change. Until 010 is applied, search falls back to substring matching. `down` drops the three indexes and keeps `tagNames` and stored embeddings.
+
+Migration **011-embedding-jobs** must run **after the new version is deployed**. It enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job. It first repairs `tagNames` for items that the previous version saved or edited after 010 ran. Dry-run reports `tagNamesToSet` and `jobsToEnqueue`. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. `down` changes no data: queued jobs are left to finish.
+
+### Order for releasing 010 and 011
+
+`migrate:up` applies **every** pending migration, so stop at 010 with `--to`. Run both steps from a checkout of the new version, and replace `archive_dev` with the intended database name:
+
+```powershell
+# 1. Before merging, while the previous version is live
+npm.cmd run migrate:dry -- --to 010-hybrid-search
+npm.cmd run migrate:up -- --to 010-hybrid-search --confirm-db archive_dev
+# 2. Merge. 3. Wait until the new API version is live and the old instance has stopped.
+# 4. Then enqueue the embedding jobs
+npm.cmd run migrate:dry
+npm.cmd run migrate:up -- --confirm-db archive_dev
+```
+
+If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011) and then `migrate:up` to enqueue the jobs again.
+
+To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 down and up again: unchanged items under the same model are skipped without a provider call.
+
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
 ```powershell
@@ -70,7 +92,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 
@@ -82,9 +104,14 @@ Existing metadata is never rotated, `imageUrl` is retained, and the backfill doe
 
 `GET /content` and `GET /star` always paginate, including calls without parameters: default `limit=50`, allowed range 1–100. Content is sorted by `createdAt` descending, then `_id` descending. Pass `nextCursor` back as `cursor` without interpreting it. The last page returns `nextCursor: null`. Invalid limits/cursors return a validation 400. The star response retains `starredPosts: [{contentId: <content DTO>}]` plus `nextCursor`; library responses retain `contents`. Library/search page metadata contains `starredIds` for the returned items, keeping icons accurate when the full star collection is not loaded.
 
-Search uses `GET /content/search?q=...` with `limit`, `cursor`, optional `type` and `starred=true`. The existing `/content/search/:querySearch` path remains supported. Search matches title, notes, links and tag names literally, case-insensitively, and only within the caller's content. Search responses retain `searchResults` and add `nextCursor`. Type filters are applied before pagination. Public-board response shapes remain unchanged.
+Search uses `GET /content/search?q=...` with optional `limit`, `type`, `intent` and `starred=true`; `/content/search/:querySearch` remains supported. **Search returns one ranked page of at most 50 items**: a relevance order has no stable cursor, so `nextCursor` is always `null`, and a request that still carries an old cursor gets an empty page. Narrow the query or add a filter to reach more items. The response keeps `searchResults`, `nextCursor` and `starredIds`, and adds:
 
-Paging is a keyset traversal, not a snapshot: concurrent insertion, deletion, starring or edits to search matches can change subsequent pages. For an unchanged collection, the timestamp/ID tie-breaker prevents duplicates and omissions. The frontend debounces searches by 300 ms, cancels obsolete requests, and supports both scroll loading and a Load more button. Cache patches, invalidation and optimistic rollback operate across all loaded pages and filter variants.
+- `mode`: `hybrid` when matches by meaning were included, `lexical` when only words were used (no embeddings yet, or the provider is unavailable).
+- `matchReasons` on each result: any of `title`, `tag`, `why`, `notes`, `description`, `site`, `link`, `words` (a text match that cannot be traced to one field) and `meaning`.
+
+Word matching uses whole, stemmed words. If that finds nothing, search falls back to literal, case-insensitive substrings, which covers partial words and links. Filters apply before ranking, and only the caller's content is searched. Public-board response shapes remain unchanged.
+
+Paging is a keyset traversal, not a snapshot: concurrent insertion, deletion or starring can change subsequent pages. For an unchanged collection, the timestamp/ID tie-breaker prevents duplicates and omissions. The frontend debounces searches by 300 ms, cancels obsolete requests, and supports both scroll loading and a Load more button. Cache patches, invalidation and optimistic rollback operate across all loaded pages and filter variants.
 
 Release verification should check migration status, unique indexes, existing share links, star/unstar, page continuation and query plans. Automated tests use isolated in-memory MongoDB, including unhinted `explain()` checks for Library/public-board `IXSCAN`, migration cleanup/rollback, duplicate-hash refusal, slug generation and cursor traversal. A production backup/restore and real-data rehearsal remain operator release prerequisites; they were not performed by this task.
 

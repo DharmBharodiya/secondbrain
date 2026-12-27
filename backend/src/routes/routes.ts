@@ -27,8 +27,10 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { deleteEmbedding, scheduleEmbedding } from "../modules/search/embeddings.js";
+import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { enrichmentLimiter, lookupLimiter, openedLimiter } from "../middlewares/rateLimits.js";
+import { enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -298,6 +300,7 @@ router.post(
         notes: notes || null,
         userId: new mongoose.Types.ObjectId(userId),
         tags: tagIds || [],
+        tagNames: tagsArray,
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
@@ -306,6 +309,8 @@ router.post(
       });
       // Keep optional background scheduling failures outside upload compensation.
       await scheduleEnrichment(content._id.toString());
+      // Linked items are embedded once their metadata has arrived.
+      if (!link) await scheduleEmbedding(content._id.toString());
 
       res.status(201).json({ message: "Content added." });
     } catch (e) {
@@ -403,6 +408,7 @@ router.delete(
 
       if (deleted) {
         await StarModel.deleteMany({ contentId: deleted._id });
+        await deleteEmbedding(deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
@@ -451,7 +457,7 @@ router.put(
       if (title !== undefined) updateData.title = title;
       if (type !== undefined) updateData.type = type;
       if (link !== undefined) updateData.link = link;
-      if (tags !== undefined) updateData.tags = tagIds;
+      if (tags !== undefined) Object.assign(updateData, { tags: tagIds, tagNames: tags ?? [] });
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
@@ -475,6 +481,8 @@ router.put(
       }
       if (intent || why) await markTriaged(ownedContent(req));
       if (linkChanged) await scheduleEnrichment(contentId);
+      // A new link is embedded after enrichment. Unchanged text is skipped by the job itself.
+      if (!(linkChanged && link) && [title, link, tags, notes, intent, why].some(value => value !== undefined)) await scheduleEmbedding(contentId);
       res.json({ message: "Content updated successfully." });
     } catch (e) {
       next(e);
@@ -674,21 +682,19 @@ router.post(
 router.get(
   ["/content/search", "/content/search/:querySearch"],
   AuthMiddleware,
+  searchLimiter,
   async (req: CustomRequest, res, next) => {
     try {
       const userId = req.userId;
       const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
-      const { limit, boundary } = pagination(req.query);
+      const { limit } = pagination(req.query);
       const type = contentSchema.shape.type.optional().parse(req.query.type);
       const intent = intentSchema.optional().parse(req.query.intent);
       const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
-      const regex = new RegExp(querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      const tags = await TagModel.find({ title: regex }).select("_id").lean();
-      const result = await readContentPage({
-        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}), ...(intent ? { intent } : {}),
-        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
-      }, limit, starred);
-      res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
+      // Results are one ranked page, so there is nothing after it. Cursors only come from older clients.
+      if (req.query.cursor) return res.json({ searchResults: [], nextCursor: null, starredIds: [], mode: "lexical" });
+      const { results, starredIds, mode } = await searchContent(new mongoose.Types.ObjectId(req.userId), querySearch, { type, intent, starred }, limit);
+      res.json({ searchResults: results, nextCursor: null, starredIds, mode });
     } catch (e) {
       next(e);
     }
@@ -699,6 +705,10 @@ router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, 
   const userId = req.userId;
   try {
     const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
+    if (!model) {
+      const message = "AI features are unavailable.";
+      return res.status(503).json({ error: { code: "ai_unavailable", message }, message });
+    }
 
     const userContent = await ContentModel.find({
       userId: new mongoose.Types.ObjectId(userId),

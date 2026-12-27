@@ -1,6 +1,7 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { createEnrichmentInterval } from "../api/enrichmentPolling";
+import { isRateLimited } from "../api/queryClient";
 import type { PublicBoard } from "../api/types";
 import type { Intent } from "../lib/intents";
 import type { LoginInput } from "../services/AuthService";
@@ -92,7 +93,8 @@ export const useSearchContent = (token: string, search: string, type?: string, s
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token && !!search,
-  refetchInterval,
+  // Polling for link previews must not keep sending searches after the limit is reached.
+  refetchInterval: query => isRateLimited(query.state.error) ? false : refetchInterval(query),
 }); };
 
 export const useInboxContent = (token: string, enabled: boolean) => {

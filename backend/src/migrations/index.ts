@@ -8,5 +8,7 @@ import { jobsMigration } from "./006-jobs.js";
 import { canonicalUrlsMigration } from "./007-canonical-urls.js";
 import { enrichmentBackfillMigration } from "./008-enrichment-backfill.js";
 import { saveIntentInboxMigration } from "./009-save-intent-inbox.js";
+import { hybridSearchMigration } from "./010-hybrid-search.js";
+import { embeddingJobsMigration } from "./011-embedding-jobs.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration];
