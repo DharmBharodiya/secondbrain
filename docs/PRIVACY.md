@@ -4,7 +4,7 @@
 
 Archive turns item text and search queries into vectors with the Gemini API.
 
-**Sent for each saved item**, automatically in the background, when it is created or its text changes. This includes private items, and existing items once migration 010 is applied:
+**Sent for each saved item**, automatically in the background, when it is created or its text changes. This includes private items, and existing items once migration 011 is applied:
 
 - title, intent label, "why" and notes
 - fetched page title, description and site name

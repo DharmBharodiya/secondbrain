@@ -16,6 +16,8 @@ export interface Migration {
 interface Options {
   action: "status" | "up" | "down";
   dryRun?: boolean;
+  /** Last migration to apply; later pending ones are left for another run. */
+  to?: string;
   confirmDb?: string;
   log?: (line: string) => void;
   logDatabase?: boolean;
@@ -24,6 +26,9 @@ interface Options {
 export async function runMigrations(db: Db, migrations: Migration[], options: Options) {
   const log = options.log ?? ((line: string) => getLogger().info(line));
   if (options.logDatabase !== false) log(`Database: ${db.databaseName}`);
+  if (options.to !== undefined && options.action !== "up") throw new Error("--to only applies to up");
+  const last = options.to === undefined ? migrations.length - 1 : migrations.findIndex(item => item.id === options.to);
+  if (options.to !== undefined && last < 0) throw new Error(`Unknown migration ${options.to}`);
   const history = db.collection<{ _id: string; appliedAt: Date }>("migrations");
   const writing = options.action !== "status" && !options.dryRun;
   if (writing && options.confirmDb !== db.databaseName) throw new Error(`Writing requires --confirm-db ${db.databaseName}`);
@@ -37,7 +42,7 @@ export async function runMigrations(db: Db, migrations: Migration[], options: Op
       return;
     }
     const direction = options.action;
-    const selected = direction === "up" ? migrations.filter(item => !ids.has(item.id))
+    const selected = direction === "up" ? migrations.slice(0, last + 1).filter(item => !ids.has(item.id))
       : migrations.filter(item => ids.has(item.id)).reverse().slice(0, 1);
     // Preflight all pending migrations before changing any data or indexes.
     for (const migration of selected) {

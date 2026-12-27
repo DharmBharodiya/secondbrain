@@ -23,3 +23,12 @@ Store backend credentials in Render, never in Vercel or Git. Templates contain p
 | `VITE_API_URL` | Vercel build setting: `https://<actual-render-host>/api/v1`. Public API URL only; rebuild/redeploy after changing it. |
 
 `NODE_VERSION` is a hosting setting rather than an application-schema field. The backend and frontend examples list all application settings; the backend comments show optional defaults.
+
+## Hybrid search release order
+
+1. **Run migration 010** against the release database, from a checkout of `feat/hybrid-search`, using `--to 010-hybrid-search`. The previous version can stay live.
+2. **Merge** to `main`.
+3. **Wait for the deploy.** `render.yaml` sets `autoDeployTrigger: off`, so start the Render deploy yourself unless the dashboard is configured differently. Continue once `/readyz` returns 200 from the new version and Render shows the old instance has stopped.
+4. **Run migration 011**, which enqueues the embedding jobs. It needs `WORKER_ENABLED=true` and `GEMINI_API_KEY` on the server, and sends item text to Gemini: read [PRIVACY.md](PRIVACY.md) first.
+
+Take a backup and do a dry run before each migration. Commands and recovery steps are in [MIGRATIONS.md](MIGRATIONS.md#order-for-releasing-010-and-011).
