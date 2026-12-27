@@ -104,3 +104,9 @@ it("leaves a gap between provider calls", async () => {
   for (const item of [first, second]) await embedContent({ contentId: String(item._id) }, { spacingMs: 100 });
   expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(95);
 });
+it("defers jobs without a key at once, so they do not hold up other jobs", async () => {
+  const { content } = await save({ title: "No key" });
+  embed.mockRejectedValue(new EmbeddingError("missing_key"));
+  // With spacing applied, the second job would wait a minute and time out.
+  for (let i = 0; i < 2; i++) await expect(embedContent({ contentId: String(content._id) }, { spacingMs: 60000 })).rejects.toMatchObject({ delayMs: 3600000, countAttempt: false });
+});

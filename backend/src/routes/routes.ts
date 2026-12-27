@@ -704,6 +704,10 @@ router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, 
   const userId = req.userId;
   try {
     const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
+    if (!model) {
+      const message = "AI features are unavailable.";
+      return res.status(503).json({ error: { code: "ai_unavailable", message }, message });
+    }
 
     const userContent = await ContentModel.find({
       userId: new mongoose.Types.ObjectId(userId),

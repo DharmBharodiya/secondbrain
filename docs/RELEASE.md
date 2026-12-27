@@ -13,7 +13,7 @@ Store backend credentials in Render, never in Vercel or Git. Templates contain p
 | `MONGODB_URI` | Render secret: Atlas connection string explicitly naming `secondbrain`. |
 | `JWT_SECRET_USER` / `JWT_SECRET` | One random secret of at least 32 characters. Blueprint prompts for the compatibility name; the optional canonical name takes precedence if both exist. Rotating the effective secret signs everyone out once. |
 | `CLOUD_NAME`, `API_KEY`, `API_SECRET` | Cloudinary account and credentials, entered in Render. |
-| `GEMINI_API_KEY` | Gemini credential, entered in Render. |
+| `GEMINI_API_KEY` | Optional Gemini credential, entered in Render. Without it the server logs one startup warning, AI chat is unavailable and search matches words only. |
 | `CORS_ORIGINS` | Exact allowed frontend origin: `https://secondbrain-mocha.vercel.app`; comma-separate any additional explicitly approved origins. |
 | `PUBLIC_APP_URL` | `https://secondbrain-mocha.vercel.app`. Required by startup validation. |
 | `NODE_ENV`, `TRUST_PROXY`, `NODE_VERSION` | Render: production mode, one trusted proxy hop (`1`), and Node major 22. |

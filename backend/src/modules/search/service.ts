@@ -44,7 +44,8 @@ export function createSearchService({ index, embedQuery, minScore, now = Date.no
       });
     } catch (error) {
       if (!(error instanceof EmbeddingError)) getLogger().error("Vector search failed; using word matches only.");
-      else if (error.reason !== "circuit_open") getLogger().warn({ reason: error.reason }, "Query embedding unavailable; using word matches only.");
+      // A missing key is reported once at startup, and an open circuit by the failures that opened it.
+      else if (error.reason !== "circuit_open" && error.reason !== "missing_key") getLogger().warn({ reason: error.reason }, "Query embedding unavailable; using word matches only.");
       return null;
     }
   }

@@ -13,7 +13,8 @@ const envSchema = z.object({
   CLOUDINARY_FOLDER: z.string().trim().min(1).default("archive"),
   API_KEY: z.string().min(1),
   API_SECRET: z.string().min(1),
-  GEMINI_API_KEY: z.string().min(1),
+  // Optional: without it chat is unavailable and search uses words only. A blank value counts as unset.
+  GEMINI_API_KEY: z.string().trim().optional().transform(value => value || undefined),
   EMBEDDING_MODEL: z.string().trim().regex(/^[\w.-]+$/).default(DEFAULT_EMBEDDING_MODEL),
   EMBEDDING_DIMS: z.coerce.number().int().min(128).max(3072).default(DEFAULT_EMBEDDING_DIMS),
   SEARCH_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(DEFAULT_MIN_SIMILARITY),

@@ -37,14 +37,17 @@ async function embedDocument(text: string, spacingMs: number) {
   // The worker runs one job at a time; the gap also keeps a long backfill under per-minute limits.
   const wait = nextCallAt - Date.now();
   if (wait > 0) await new Promise(done => setTimeout(done, wait));
+  let called = true;
   try {
     const [vector] = await embeddings.embed([text], { taskType: "document" });
     return vector!;
   } catch (error) {
     if (!(error instanceof EmbeddingError)) throw error;
+    // Without a key nothing was sent, so waiting would only hold up other jobs.
+    called = error.reason !== "missing_key";
     const delay = outageDelays[error.reason];
     throw new RetryLaterError(delay ?? rejectedDelay, delay === undefined);
-  } finally { nextCallAt = Date.now() + spacingMs; }
+  } finally { if (called) nextCallAt = Date.now() + spacingMs; }
 }
 
 export async function embedContent(payload: Payload, { spacingMs = 1000 } = {}) {

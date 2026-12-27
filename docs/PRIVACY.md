@@ -18,7 +18,7 @@ These are joined into one text of at most 2,000 characters ([`documentText.ts`](
 
 **Stored by Archive:** the vector, model name and a hash of the text, in the `embeddings` collection. Vectors can reveal something about the text they came from, so they are treated as private: never returned by the API, never compared across users, and deleted with the item. Query vectors are kept in memory for up to ten minutes and are not linked to a user.
 
-Unchanged text is not sent again. There is no per-user opt-out yet. To stop all embedding requests, set `WORKER_ENABLED=false` (this also stops link previews) and empty the `embeddings` collection; search then uses words only.
+Unchanged text is not sent again. There is no per-user opt-out yet. To stop sending anything to Gemini, remove `GEMINI_API_KEY` and restart: search then uses words only and AI chat is unavailable. Embedding jobs stay queued and run if a key is added later.
 
 ## AI chat
 

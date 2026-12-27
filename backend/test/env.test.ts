@@ -20,6 +20,10 @@ describe("O02/S03 validated configuration", () => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(loadEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
   });
+  it.each([undefined, "", "  "])("treats a missing or blank Gemini key as unset (%j)", async GEMINI_API_KEY => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv({ ...valid, GEMINI_API_KEY }).GEMINI_API_KEY).toBeUndefined();
+  });
   it("rejects missing and short JWT secrets", async () => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(() => loadEnv({})).toThrow(/JWT_SECRET/);

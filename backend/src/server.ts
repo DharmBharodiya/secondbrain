@@ -22,6 +22,7 @@ export async function startServer() {
   const { env } = await import("./config/env.js");
   const { connectDb } = await import("./db.js");
   const { buildApp } = await import("./app.js");
+  if (!env.GEMINI_API_KEY) getLogger().warn({ category: "config" }, "GEMINI_API_KEY is not set: AI chat is unavailable and search matches words only.");
   try {
     await connectDb();
   } catch (error) {

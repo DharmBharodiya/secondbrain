@@ -99,6 +99,16 @@ describe("O02 startup ordering", () => {
     expect(mocks.listen).toHaveBeenCalledWith(8000);
   });
 
+  it.each([["", 1], ["synthetic-gemini-key", 0]])("starts and listens with the Gemini key %j, logging %i warnings", async (key, warnings) => {
+    vi.stubEnv("GEMINI_API_KEY", key);
+    const { startServer } = await import("../src/server.js");
+    await startServer();
+    expect(mocks.listen).toHaveBeenCalledOnce();
+    expect(mocks.logger.warn).toHaveBeenCalledTimes(warnings);
+    if (key) return;
+    expect(mocks.logger.warn.mock.calls[0]![1]).toContain("GEMINI_API_KEY is not set");
+  });
+
   it("does not listen when DB connection fails", async () => {
     mocks.connectDb.mockRejectedValue(new Error("Synthetic connection failure"));
     const { startServer } = await import("../src/server.js");
