@@ -30,7 +30,7 @@ if (check && !vectors) {
 type Method = "legacy" | "lexical" | "vector" | "hybrid";
 type Summary = Record<string, Record<"overall" | typeof categories[number], Scores>>;
 const holdoutPath = evalPath("holdout.json");
-let holdout: { model: string; dims: number; scores: Summary } | null = existsSync(holdoutPath) ? JSON.parse(readFileSync(holdoutPath, "utf8")) : null;
+let holdout: { model: string; dims: number; settings: Fusion & { minScore: number }; scores: Summary } | null = existsSync(holdoutPath) ? JSON.parse(readFileSync(holdoutPath, "utf8")) : null;
 if (scoreHoldout && holdout) { console.error("The held-out queries have already been scored. Scoring them again after a change would make them a second dev set."); process.exit(1); }
 if (scoreHoldout && !vectors?.hasHoldout) { console.error("The held-out queries have no vectors. Run npm run eval:embed first."); process.exit(1); }
 if (check && !baseline) { console.error("Vectors exist without a baseline. Run npm run eval:search and commit eval/baseline.json."); process.exit(1); }
@@ -267,7 +267,7 @@ ${vectors ? `Embedding model: \`${model}\`, ${dims} dimensions.` : `**Vector and
 
 ## Held-out set
 
-${holdout ? tables(holdout.scores, holdoutQueries) : "**Not scored yet.** These queries are scored once, after every setting is final.\n"}
+${holdout ? `The headline result: ${holdoutQueries.length} queries that played no part in choosing settings, scored once with word weight ${holdout.settings.lexicalWeight}, top ${holdout.settings.lexicalTop} word matches and similarity threshold ${holdout.settings.minScore}.\n\n${tables(holdout.scores, holdoutQueries)}` : "**Not scored yet.** These queries are scored once, after every setting is final.\n"}
 ## Dev set
 
 Settings may be chosen on these queries, so these scores are optimistic.
@@ -302,7 +302,7 @@ try {
   console.log(`Dev set\n${table(dev)}`);
   const hybrid = dev.hybrid?.overall;
   if (scoreHoldout) {
-    holdout = { model, dims, scores: summarize(await evaluate(holdoutQueries), holdoutQueries) };
+    holdout = { model, dims, settings: { ...fusion, minScore }, scores: summarize(await evaluate(holdoutQueries), holdoutQueries) };
     writeFileSync(holdoutPath, JSON.stringify(holdout, null, 2) + "\n");
     console.log(`Held-out set, recorded in backend/eval/holdout.json\n${table(holdout.scores)}`);
   }

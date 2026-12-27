@@ -1,0 +1,99 @@
+{
+  "model": "gemini-embedding-2",
+  "dims": 768,
+  "settings": {
+    "lexicalWeight": 0.25,
+    "lexicalTop": 50,
+    "minScore": 0.65
+  },
+  "scores": {
+    "legacy": {
+      "overall": {
+        "recall5": 0.16666666666666666,
+        "recall10": 0.16666666666666666,
+        "mrr": 0.16666666666666666
+      },
+      "exact": {
+        "recall5": 0.5,
+        "recall10": 0.5,
+        "mrr": 0.5
+      },
+      "paraphrase": {
+        "recall5": 0,
+        "recall10": 0,
+        "mrr": 0
+      },
+      "vague": {
+        "recall5": 0,
+        "recall10": 0,
+        "mrr": 0
+      }
+    },
+    "lexical": {
+      "overall": {
+        "recall5": 0.6166666666666667,
+        "recall10": 0.7166666666666667,
+        "mrr": 0.5133730158730159
+      },
+      "exact": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "paraphrase": {
+        "recall5": 0.2,
+        "recall10": 0.3,
+        "mrr": 0.07083333333333333
+      },
+      "vague": {
+        "recall5": 0.65,
+        "recall10": 0.85,
+        "mrr": 0.4692857142857143
+      }
+    },
+    "vector": {
+      "overall": {
+        "recall5": 0.95,
+        "recall10": 0.95,
+        "mrr": 0.95
+      },
+      "exact": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "paraphrase": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "vague": {
+        "recall5": 0.85,
+        "recall10": 0.85,
+        "mrr": 0.85
+      }
+    },
+    "hybrid": {
+      "overall": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "exact": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "paraphrase": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      },
+      "vague": {
+        "recall5": 1,
+        "recall10": 1,
+        "mrr": 1
+      }
+    }
+  }
+}

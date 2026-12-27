@@ -6,7 +6,43 @@ Embedding model: `gemini-embedding-2`, 768 dimensions.
 
 ## Held-out set
 
-**Not scored yet.** These queries are scored once, after every setting is final.
+The headline result: 30 queries that played no part in choosing settings, scored once with word weight 0.25, top 50 word matches and similarity threshold 0.65.
+
+### Overall (30 queries)
+
+| Method | Recall@5 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| legacy | 16.7% | 16.7% | 0.167 |
+| lexical | 61.7% | 71.7% | 0.513 |
+| vector | 95.0% | 95.0% | 0.950 |
+| hybrid | 100.0% | 100.0% | 1.000 |
+
+### Exact (10 queries)
+
+| Method | Recall@5 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| legacy | 50.0% | 50.0% | 0.500 |
+| lexical | 100.0% | 100.0% | 1.000 |
+| vector | 100.0% | 100.0% | 1.000 |
+| hybrid | 100.0% | 100.0% | 1.000 |
+
+### Paraphrase (10 queries)
+
+| Method | Recall@5 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| legacy | 0.0% | 0.0% | 0.000 |
+| lexical | 20.0% | 30.0% | 0.071 |
+| vector | 100.0% | 100.0% | 1.000 |
+| hybrid | 100.0% | 100.0% | 1.000 |
+
+### Vague (10 queries)
+
+| Method | Recall@5 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| legacy | 0.0% | 0.0% | 0.000 |
+| lexical | 65.0% | 85.0% | 0.469 |
+| vector | 85.0% | 85.0% | 0.850 |
+| hybrid | 100.0% | 100.0% | 1.000 |
 
 ## Dev set
 
