@@ -39,7 +39,7 @@ jobs:
           npm run build
       - name: Check search quality against the baseline
         working-directory: backend
-        # Offline. Skips itself until eval/fixtures/vectors.<model>.json is committed.
+        # Offline: reads the committed eval/fixtures/vectors.<model>.json and eval/baseline.json, and fails if the vectors are missing.
         run: npm run eval:search -- --check
       - name: Install frontend
         working-directory: frontend
