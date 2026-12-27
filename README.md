@@ -88,7 +88,7 @@ npm.cmd --prefix frontend run build
 
 ### Search evaluation
 
-`eval:embed` calls the real Gemini API once, with synthetic text only, and reads `GEMINI_API_KEY` from the environment or `backend/.env`. `eval:search` is offline: it rewrites [docs/SEARCH_EVAL.md](docs/SEARCH_EVAL.md) and records `backend/eval/baseline.json` if there is none. Commit the vectors file, baseline and report together; CI then fails if hybrid search gets worse. After an intended change, use `eval:search -- --update-baseline`. For another model, set `EMBEDDING_MODEL` for both commands.
+`eval:embed` calls the real Gemini API for texts without a stored vector, with synthetic text only, and reads `GEMINI_API_KEY` from the environment or `backend/.env`. `eval:search` is offline: it rewrites [docs/SEARCH_EVAL.md](docs/SEARCH_EVAL.md) and records `backend/eval/baseline.json` if there is none. Commit the vectors file, baseline and report together; CI then fails if hybrid search gets worse. After an intended change, use `eval:search -- --update-baseline`. Settings are chosen on the dev queries; `eval:search -- --holdout` scores the held-out queries, once, after settings are final. For another model, set `EMBEDDING_MODEL` for both commands.
 
 ```powershell
 npm.cmd --prefix backend run eval:embed

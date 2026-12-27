@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { categories, items, itemTexts, queries } from "../eval/lib.js";
+import { categories, hashText, holdoutQueries, items, itemTexts, mergeVectors, missingTexts, queries, queryTexts } from "../eval/lib.js";
 import { average, recallAt, reciprocalRank, regressions } from "../eval/metrics.js";
 import { intents } from "../src/shared/intents.js";
 
@@ -16,9 +16,26 @@ it("allows small drops only", () => {
 });
 it("has consistent fixtures", () => {
   const ids = new Set(items.map(item => item.id));
-  expect(ids.size).toBe(200); expect(new Set(itemTexts).size).toBe(200);
+  expect(ids.size).toBe(200); expect(new Set(itemTexts.map(item => item.text)).size).toBe(200);
   for (const item of items) if (item.intent) expect(intents).toContain(item.intent);
-  expect(new Set(queries.map(query => query.id)).size).toBe(60); expect(new Set(queries.map(query => query.query)).size).toBe(60);
-  for (const category of categories) expect(queries.filter(query => query.category === category)).toHaveLength(20);
-  for (const query of queries) { expect(query.expected.length).toBeGreaterThan(0); for (const id of query.expected) expect(ids).toContain(id); }
+  const all = [...queries, ...holdoutQueries];
+  expect(new Set(all.map(query => query.id)).size).toBe(90); expect(new Set(all.map(query => query.query)).size).toBe(90);
+  for (const category of categories) {
+    expect(queries.filter(query => query.category === category)).toHaveLength(20);
+    expect(holdoutQueries.filter(query => query.category === category)).toHaveLength(10);
+  }
+  for (const query of all) { expect(query.expected.length).toBeGreaterThan(0); for (const id of query.expected) expect(ids).toContain(id); }
+});
+it("embeds only new or changed texts and keeps the other vectors", () => {
+  const all = [...itemTexts, ...queryTexts];
+  expect(missingTexts(all, null)).toHaveLength(290);
+  const full = mergeVectors(null, new Map(all.map(({ id }) => [id, new Float32Array([1, 0])])));
+  expect(missingTexts(all, full)).toEqual([]);
+  const { h01: _absent, ...textHashes } = full.textHashes;
+  const old = { ...full, textHashes: { ...textHashes, q01: hashText("old text"), gone: "x" }, queries: { ...full.queries, gone: "x" } };
+  expect(missingTexts(all, old).map(({ id }) => id)).toEqual(["q01", "h01"]);
+  const merged = mergeVectors(old, new Map(["q01", "h01"].map(id => [id, new Float32Array([0, 1])])));
+  expect(missingTexts(all, merged)).toEqual([]);
+  expect(merged.queries.gone).toBeUndefined(); expect(merged.textHashes.gone).toBeUndefined();
+  expect(merged.queries.q02).toBe(full.queries.q02); expect(merged.queries.h01).not.toBe(full.queries.h01);
 });

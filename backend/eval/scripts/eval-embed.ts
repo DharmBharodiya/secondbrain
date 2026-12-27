@@ -1,9 +1,9 @@
-// Calls the real Gemini API. Sends only the synthetic fixtures and queries, and never opens a database.
+// Calls the real Gemini API for texts that have no stored vector yet. Sends only the synthetic fixtures and queries, and never opens a database.
 import dotenv from "dotenv";
 import { createEmbeddingClient, EmbeddingError, type EmbeddingTask } from "../../src/integrations/llm.js";
 
 dotenv.config({ quiet: true });
-const { dims, itemTexts, model, queryTexts, saveVectors, vectorsName } = await import("../lib.js");
+const { dims, itemTexts, mergeVectors, missingTexts, model, queryTexts, readVectorFile, saveVectorFile, vectorsName } = await import("../lib.js");
 const client = createEmbeddingClient({ apiKey: process.env.GEMINI_API_KEY, model, dims });
 const batch = 20;
 
@@ -23,10 +23,18 @@ async function embedAll(label: string, texts: string[], taskType: EmbeddingTask)
 }
 try {
   console.log(`Embedding with ${model}, ${dims} dimensions.`);
+  const stored = readVectorFile();
+  const added = new Map<string, Float32Array>();
+  for (const [label, texts, taskType] of [["Items", itemTexts, "document"], ["Queries", queryTexts, "query"]] as const) {
+    const missing = missingTexts(texts, stored);
+    console.log(`${label}: ${missing.length} to embed, ${texts.length - missing.length} already stored.`);
+    const vectors = await embedAll(label, missing.map(({ text }) => text), taskType);
+    missing.forEach(({ id }, index) => added.set(id, vectors[index]!));
+  }
   // Nothing is written unless every request succeeds.
-  saveVectors(await embedAll("Items", itemTexts, "document"), await embedAll("Queries", queryTexts, "query"));
-  console.log(`Wrote backend/${vectorsName}. Next: npm run eval:search`);
+  if (added.size) saveVectorFile(mergeVectors(stored, added));
+  console.log(added.size ? `Wrote backend/${vectorsName}.` : "Nothing to do.");
 } catch (error) {
-  console.error(error instanceof EmbeddingError ? `${error.message}${error.reason === "missing_key" ? " (set GEMINI_API_KEY)" : ""}` : "Embedding the fixtures failed.");
+  console.error(error instanceof EmbeddingError ? `${error.message}${error.reason === "missing_key" ? " (set GEMINI_API_KEY)" : ""}` : `Embedding the fixtures failed: ${error instanceof Error ? error.message : "unknown error"}`);
   process.exitCode = 1;
 }
