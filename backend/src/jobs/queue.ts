@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { JobModel } from "../db.js";
 import { getLogger } from "../logger.js";
+import { RetryLaterError } from "./retryLater.js";
 
 export type Payload = Record<string, unknown>;
 export type Handler = (payload: Payload) => Promise<void>;
@@ -46,14 +47,16 @@ export class Worker {
     let terminal = false;
     try {
       let failed = false;
+      let retry: RetryLaterError | undefined;
       try {
         const handler = this.handlers[job.type];
         if (!handler) throw new Error("Unregistered handler");
         await handler(job.payload as Payload);
-      } catch { failed = true; }
-      const attempts = job.attempts + (failed ? 1 : 0);
+      } catch (error) { failed = true; if (error instanceof RetryLaterError) retry = error; }
+      const attempts = job.attempts + (failed && retry?.countAttempt !== false ? 1 : 0);
       terminal = !failed || attempts >= job.maxAttempts;
-      const base = Math.min(3600000, 1000 * 2 ** Math.min(attempts - 1, 20));
+      const backoff = Math.min(3600000, 1000 * 2 ** Math.min(Math.max(attempts, 1) - 1, 20));
+      const base = Math.max(backoff, retry?.delayMs ?? 0);
       const delay = base + Math.floor(base * 0.25 * (this.options.random ?? Math.random)());
       const result = await JobModel.updateOne(owned, {
         $set: { status: failed ? terminal ? "failed" : "queued" : "done", attempts,
