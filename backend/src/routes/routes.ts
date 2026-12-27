@@ -28,8 +28,10 @@ import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { enrichmentLimiter, lookupLimiter } from "../middlewares/rateLimits.js";
-import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
+import { enrichmentLimiter, lookupLimiter, openedLimiter } from "../middlewares/rateLimits.js";
+import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
+import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
+import { intents, WHY_MAX } from "../shared/intents.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
 
@@ -41,7 +43,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
   if (!profile) return res.status(401).json({ message: "User no longer exists." });
   const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
     .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-  const contents = rows.map(toContentDTO);
+  const contents = rows.map(row => ({ ...toContentDTO(row), triagedAt: row.triagedAt?.toISOString() ?? null }));
   const ownedIds = new Set(contents.map(item => item._id));
   const stars = await StarModel.find({ userId }).select("contentId -_id").lean();
   const starredItemIds = [...new Set(stars.flatMap(star => {
@@ -153,6 +155,7 @@ router.post("/signin", signinLimiter, async (req, res) => {
   }
 });
 
+const intentSchema = z.enum(intents);
 const contentSchema = z.object({
   title: z.string().trim().min(1).max(200),
   type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
@@ -162,6 +165,8 @@ const contentSchema = z.object({
   tags: z.preprocess((value) => typeof value === "string" ? (value === "" ? [] : value.split(",")) : value,
     z.array(z.string().trim().min(1).max(40)).max(20).optional()),
   sharing: z.enum(["public", "private"]).default("private"),
+  intent: z.preprocess(value => value === "" ? null : value, intentSchema.nullable().optional()),
+  why: z.preprocess(value => typeof value === "string" ? value.trim() || null : value, z.string().max(WHY_MAX).nullable().optional()),
 });
 const captureSchema = contentSchema.extend({
   title: z.string().trim().max(200).optional(), type: contentSchema.shape.type.optional(),
@@ -184,6 +189,24 @@ router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, asy
   await ContentModel.updateOne({ _id: content._id, link: content.link }, { $set: { enrichment: { status: "pending", requestedAt: new Date() } } });
   await scheduleEnrichment(content._id.toString());
   return res.status(202).json({ message: "Preview refresh queued." });
+});
+
+const ownedContent = (req: CustomRequest) => ({
+  _id: new mongoose.Types.ObjectId(req.params.contentId as string), userId: new mongoose.Types.ObjectId(req.userId),
+});
+router.post("/content/:contentId/opened", AuthMiddleware, openedLimiter, async (req: CustomRequest, res) => {
+  const content = await recordOpen(ownedContent(req));
+  if (!content) return res.status(404).json({ message: "Content not found." });
+  return res.json({ message: "Open recorded.", lastOpenedAt: content.lastOpenedAt, openCount: content.openCount });
+});
+router.post("/content/:contentId/triage", AuthMiddleware, async (req: CustomRequest, res) => {
+  const owned = ownedContent(req);
+  if (!await ContentModel.exists(owned)) return res.status(404).json({ message: "Content not found." });
+  await markTriaged(owned);
+  return res.json({ message: "Marked as seen." });
+});
+router.get("/content/inbox/count", AuthMiddleware, async (req: CustomRequest, res) => {
+  res.json({ count: await ContentModel.countDocuments({ userId: new mongoose.Types.ObjectId(req.userId), ...inboxFilter() }) });
 });
 
 router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
@@ -233,7 +256,7 @@ router.post(
     try {
       const userId = req.userId;
       const capture = captureSchema.parse(req.body);
-      const { link, tags, sharing } = capture;
+      const { link, tags, sharing, intent = null, why = null } = capture;
       const file = req.file; // the req.file here is populated my multer
       const text = capture.text ?? capture.notes ?? "";
       if (!link && !file && !capture.title && !text.trim()) throw new z.ZodError([{ code: "custom", path: ["text"], message: "Paste a link, write a note or choose an image." }]);
@@ -278,6 +301,7 @@ router.post(
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
         sharing: sharing,
+        intent, why, triagedAt: intent || why ? new Date() : null,
         ...enrichmentFields(link),
       });
       // Keep optional background scheduling failures outside upload compensation.
@@ -356,7 +380,11 @@ router.get(
   async (req: CustomRequest, res: Response) => {
     const { limit, boundary } = pagination(req.query);
     const type = contentSchema.shape.type.optional().parse(req.query.type);
-    res.json(await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit));
+    const intent = intentSchema.optional().parse(req.query.intent);
+    const view = z.literal("inbox").optional().parse(req.query.view);
+    res.json(await readContentPage({
+      userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view ? inboxFilter() : {}),
+    }, limit));
   },
 );
 
@@ -402,7 +430,7 @@ router.put(
       const userId = req.userId;
       const contentId = req.params.contentId as string;
 
-      const { title, link, tags, type, notes, sharing } = contentUpdateSchema.parse(
+      const { title, link, tags, type, notes, sharing, intent, why } = contentUpdateSchema.parse(
         req.body,
       );
 
@@ -426,6 +454,8 @@ router.put(
       if (tags !== undefined) updateData.tags = tagIds;
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
+      if (intent !== undefined) updateData.intent = intent;
+      if (why !== undefined) updateData.why = why;
       const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link").lean() : null;
       const linkChanged = !!previous && link !== undefined && link !== previous.link;
       if (linkChanged) Object.assign(updateData, enrichmentFields(link));
@@ -443,6 +473,7 @@ router.put(
       if (result.matchedCount === 0) {
         return res.status(404).json({ message: "Content not found." });
       }
+      if (intent || why) await markTriaged(ownedContent(req));
       if (linkChanged) await scheduleEnrichment(contentId);
       res.json({ message: "Content updated successfully." });
     } catch (e) {
@@ -573,7 +604,7 @@ router.get("/brain/:shareId", async (req, res) => {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
-      }).sort({ createdAt: -1 }).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+      }).sort({ createdAt: -1 }).select(publicContentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
 
       const owner = await UserModel.findById(brain.userId)
         .select("username sharedQuote")
@@ -588,7 +619,7 @@ router.get("/brain/:shareId", async (req, res) => {
         sharedQuote: owner.sharedQuote,
       };
 
-      return res.json({ content: content.map(toContentDTO), shareQuote });
+      return res.json({ content: content.map(toPublicContentDTO), shareQuote });
     } else {
       return res.status(403).json({ message: "This brain is not shared." });
     }
@@ -649,11 +680,12 @@ router.get(
       const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
       const { limit, boundary } = pagination(req.query);
       const type = contentSchema.shape.type.optional().parse(req.query.type);
+      const intent = intentSchema.optional().parse(req.query.intent);
       const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
       const regex = new RegExp(querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       const tags = await TagModel.find({ title: regex }).select("_id").lean();
       const result = await readContentPage({
-        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}),
+        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}), ...(intent ? { intent } : {}),
         $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
       }, limit, starred);
       res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });

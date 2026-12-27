@@ -1,7 +1,9 @@
 import type { Types } from "mongoose";
 import type { ContentMeta } from "../shared/contentSchema.js";
+import { isInInbox } from "./inbox.js";
 
-export const contentProjection = "_id title type link notes tags imageUrl sharing createdAt updatedAt canonicalUrl provider meta enrichment.status";
+export const publicContentProjection = "_id title type link notes tags imageUrl sharing createdAt updatedAt canonicalUrl provider meta enrichment.status";
+export const contentProjection = publicContentProjection + " intent why triagedAt lastOpenedAt openCount";
 export interface PopulatedTag { _id: Types.ObjectId; title: string }
 interface ContentRecord {
   _id: Types.ObjectId; title?: string | null; type?: string | null;
@@ -10,10 +12,11 @@ interface ContentRecord {
   canonicalUrl?: string | null; provider?: string | null;
   meta?: { title?: string | null; description?: string | null; siteName?: string | null; author?: string | null; thumbnailUrl?: string | null; publishedAt?: Date | null };
   enrichment?: { status?: string | null };
+  intent?: string | null; why?: string | null; triagedAt?: Date | null; lastOpenedAt?: Date | null; openCount?: number | null;
 }
 
-// One public contract; absent legacy optional values have stable empty defaults.
-export function toContentDTO(content: ContentRecord) {
+// The public board contract; absent legacy optional values have stable empty defaults.
+export function toPublicContentDTO(content: ContentRecord) {
   const meta: ContentMeta = {};
   for (const key of ["title", "description", "siteName", "author", "thumbnailUrl"] as const) {
     const value = content.meta?.[key]; if (typeof value === "string") meta[key] = value;
@@ -28,5 +31,13 @@ export function toContentDTO(content: ContentRecord) {
     updatedAt: (content.updatedAt ?? content.createdAt)?.toISOString() ?? null,
     canonicalUrl: content.canonicalUrl ?? "", provider: content.provider ?? "", meta,
     enrichment: { status: content.enrichment?.status ?? "skipped" },
+  };
+}
+
+// Intent, why and open history are private to the owner.
+export function toContentDTO(content: ContentRecord) {
+  return {
+    ...toPublicContentDTO(content), intent: content.intent ?? null, why: content.why ?? null,
+    lastOpenedAt: content.lastOpenedAt?.toISOString() ?? null, openCount: content.openCount ?? 0, inInbox: isInInbox(content),
   };
 }
