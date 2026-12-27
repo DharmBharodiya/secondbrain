@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
+import { intents, WHY_MAX } from "./shared/intents.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
   return mongoose.connect(uri, { autoIndex: env.NODE_ENV !== "production" });
@@ -94,6 +95,14 @@ const ContentSchema = new Schema({
     type: String,
     enum: ["public", "private"],
   },
+  intent: { type: String, enum: [...intents, null], default: null },
+  why: { type: String, trim: true, maxlength: WHY_MAX, default: null },
+  // Null means the item is still waiting in the Inbox.
+  triagedAt: { type: Date, default: null },
+  lastOpenedAt: { type: Date, default: null },
+  openCount: { type: Number, default: 0 },
+  // Internal: when openCount last went up. Repeat opens move lastOpenedAt but not this.
+  openCountedAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
 
 const StarredSchema = new mongoose.Schema({
