@@ -281,7 +281,9 @@ ${missed.map(query => `- ${query.category}: "${query.query}" (expected ${query.e
 
 - **Data:** ${items.length} synthetic items across ten subjects, each saved by one user, in \`backend/eval/fixtures/items.json\`. No real user data.
 - **Queries:** \`backend/eval/queries.json\` is the dev set, used to choose settings. \`backend/eval/queries.holdout.json\` is the held-out set: ${holdoutQueries.length} queries written and committed before any tuning, and scored once with \`eval:search -- --holdout\`. *Exact* queries share words with the item, *paraphrase* queries say the same thing differently, and *vague* queries describe a mood or idea.
-- **No tuning:** items, queries and expected answers were written before any search method was run on them, and must not be changed to make a method win. Correct a label only if it is wrong whatever the results say.
+- **Choosing settings:** on dev queries only, in this order. First the fusion grid of ${lexicalWeights.length * lexicalTops.length} settings (w in ${lexicalWeights.join(", ")}; N in ${lexicalTops.join(", ")}) at the old threshold, using the rule given above; then the similarity threshold from the dev score distribution. The grid was not rerun at the new threshold. Chosen: **w = ${fusion.lexicalWeight}, N = ${fusion.lexicalTop}, threshold ${minScore}**. A cutoff on word-match strength was not tried.
+- **Held-out scoring:** once, after those choices were committed. Nothing was changed afterwards. The scores are stored in \`backend/eval/holdout.json\`, and later runs only copy them here. New tuning needs new held-out queries.
+- **Labels are fixed:** items, queries and expected answers were written before any search method was run on them, and must not be changed to make a method win. Correct a label only if it is wrong whatever the results say.
 - **Methods:** *legacy* is the previous substring search, newest first. *lexical* is the weighted text index with the substring fallback. *vector* is cosine similarity alone. *hybrid* is the search the API serves. All four return at most ${SEARCH_LIMIT} items, and run the application's own code.
 - **Metrics:** Recall@k is the share of expected items in the first k results. MRR is the mean of 1/rank of the first expected item, or 0 if none is returned.
 - **Reproducible:** cached vectors, in-memory MongoDB, fixed IDs and a fixed clock.
@@ -289,7 +291,7 @@ ${missed.map(query => `- ${query.category}: "${query.query}" (expected ${query.e
 
 ## Limits
 
-Both sets are small: one query is worth ${(100 / queries.length).toFixed(1)} points overall on dev and ${(100 / holdoutQueries.length).toFixed(1)} on holdout, so small differences are noise. The items and queries share one author, and expected answers are not exhaustive. Some paraphrase queries still share an ordinary word with their item, which helps lexical search. Real archives are messier. The held-out queries were written by the same author after the dev results were known, though without running any search on them.
+Both sets are small: one query is worth ${(100 / queries.length).toFixed(1)} points overall on dev and ${(100 / holdoutQueries.length).toFixed(1)} on holdout, so small differences are noise. A perfect held-out score means these queries are too easy to show the remaining errors, not that search has none: hybrid and vector search differ on it by only a few queries. The items and queries share one author, and expected answers are not exhaustive. Some paraphrase queries still share an ordinary word with their item, which helps lexical search. Real archives are messier. The threshold and weights suit this embedding model and these short items; other models or longer notes may need different values. The held-out queries were written by the same author after the dev results were known, though without running any search on them.
 `;
 }
 
