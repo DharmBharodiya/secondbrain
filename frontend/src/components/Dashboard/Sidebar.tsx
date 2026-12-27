@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from "react-router";
 import { useContext, useState } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 import Button from "../Button";
+import InboxNavButton from "./InboxNavButton";
 import { Moon, Sun, Quote, X, Camera, FileImage } from "lucide-react";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -23,6 +24,7 @@ const Sidebar = ({
     setStarredOpened,
     setSettingsOpened,
     settingsOpened,
+    setInboxOpened,
   } = useContext(AuthContext);
 
   const { folders, setFolders } = useContext(FolderContent);
@@ -60,6 +62,7 @@ const Sidebar = ({
   };
 
   const handleFilterClick = (type: string) => {
+    setInboxOpened(false); // Folders filter the library
     if (folders === type) {
       setFolders("all"); // deselect if already selected
     } else {
@@ -96,6 +99,9 @@ const Sidebar = ({
             <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </div>
         ))} */}
+        <div className="w-fit ml-4 mb-4">
+          <InboxNavButton className="text-xl" onNavigate={() => { setSettingsOpened(false); setSettings(false); }} />
+        </div>
         <div className="max-w-fit relative ml-4 mb-4">
           <div className="group max-w-fit ">
             <button

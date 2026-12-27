@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../src/hooks/useContentQueries", () => ({
   useFetchUser: () => state.user,
   useFetchUserContent: () => ({ data: [] }),
+  useInboxContent: () => ({ data: [] }), useMarkOpened: () => ({ mutate: vi.fn() }),
   useOpenedContent: () => ({ data: undefined }), useSearchContent: () => ({ data: [] }),
   useFetchStarredContent: () => ({ data: [] }),
   useSetSharedBoard: () => ({}),

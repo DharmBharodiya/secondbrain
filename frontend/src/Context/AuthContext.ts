@@ -14,6 +14,8 @@ type AuthContextType = {
   setTheme: (value: "light" | "dark") => void;
   starredOpened: boolean;
   setStarredOpened: (value: boolean) => void;
+  inboxOpened: boolean;
+  setInboxOpened: (value: boolean) => void;
   settingsOpened: boolean;
   setSettingsOpened: (value: boolean) => void;
 };
@@ -37,6 +39,8 @@ export const AuthContext = createContext<AuthContextType>({
   setTheme: () => {},
   starredOpened: false,
   setStarredOpened: () => {},
+  inboxOpened: false,
+  setInboxOpened: () => {},
   settingsOpened: false,
   setSettingsOpened: () => {},
 });
