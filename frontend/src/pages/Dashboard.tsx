@@ -209,6 +209,7 @@ const Dashboard = () => {
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
             {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
           </Modal>
+          <div className="dashboard-list flex w-full flex-col items-center">
           {showInbox ? <InboxList items={searchUserContent} isPending={collectionPending} isError={collectionError} hasMore={!!activeQuery.hasNextPage}
             onRetry={retryContent} onOpen={openDetail} onBack={() => setInboxOpened(false)} /> : <>
           {!starredOpened && <div className="dashboard-intents z-10 mb-4 w-[90%]"><IntentChips label="Filter by intent" value={intentFilter} onChange={setIntentFilter} /></div>}
@@ -229,6 +230,7 @@ const Dashboard = () => {
           <div ref={loadMoreRef} className="py-4">
             {isFetchNextPageError && <p role="alert">Unable to load more items. Try again.</p>}
             {hasNextPage && <button type="button" onClick={() => { void fetchNextPage(); }} disabled={isFetchingNextPage}>{isFetchingNextPage ? "Loading more..." : "Load more"}</button>}
+          </div>
           </div>
         </main>
       </div>

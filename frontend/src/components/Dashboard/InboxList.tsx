@@ -25,7 +25,7 @@ export default function InboxList({ items, isPending, isError, hasMore, onRetry,
     try { await triage.mutateAsync({ token, contentId: item._id, intent }); }
     catch (cause) { setError(`${displayTitle(item)} is back in your Inbox. ${cause instanceof Error ? cause.message : "Unable to update it."}`); }
   };
-  return <section aria-labelledby="inbox-heading" className="order-3 z-10 w-full max-w-3xl min-w-0 md:order-none">
+  return <section aria-labelledby="inbox-heading" className="z-10 w-full max-w-3xl min-w-0">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 id="inbox-heading" ref={heading} tabIndex={-1} data-focus-fallback className="font-advercase text-xl">Inbox</h2>
       <button type="button" className="min-h-11 underline" onClick={onBack}>Back to library</button>
