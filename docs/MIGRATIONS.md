@@ -80,7 +80,7 @@ npm.cmd run migrate:dry
 npm.cmd run migrate:up -- --confirm-db archive_dev
 ```
 
-If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011) and then `migrate:up` to enqueue the jobs again.
+If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011) and then `migrate:up` to enqueue the jobs again.
 
 To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 down and up again: unchanged items under the same model are skipped without a provider call.
 
