@@ -7,6 +7,7 @@ import { RetryLaterError } from "../../jobs/retryLater.js";
 import { getLogger } from "../../logger.js";
 import type { PopulatedTag } from "../../utils/contentDTO.js";
 import { documentText, inputHash } from "./documentText.js";
+import { vectorIndex } from "./vectorIndex.js";
 import { encodeVector } from "./vectors.js";
 
 // Best effort: search still works on words, so a scheduling problem never fails the caller.
@@ -22,7 +23,8 @@ export async function scheduleEmbedding(contentId: string) {
   } catch { getLogger().error("Unable to schedule content embedding."); }
 }
 export async function deleteEmbedding(contentId: mongoose.Types.ObjectId) {
-  await EmbeddingModel.deleteOne({ contentId });
+  const deleted = await EmbeddingModel.findOneAndDelete({ contentId }).select("userId").lean();
+  if (deleted) vectorIndex.invalidate(deleted.userId);
 }
 
 // Outages and quotas say nothing about the item, so they do not use up its attempts.
@@ -59,6 +61,7 @@ export async function embedContent(payload: Payload, { spacingMs = 1000 } = {}) 
     if (await EmbeddingModel.exists({ contentId, inputHash: hash })) return;
     const vector = await embedDocument(text, spacingMs);
     await EmbeddingModel.updateOne({ contentId }, { $set: { userId: content.userId, model, dims, vector: encodeVector(vector), inputHash: hash } }, { upsert: true });
+    vectorIndex.invalidate(content.userId);
   }
   throw new RetryLaterError(5000, false);
 }
