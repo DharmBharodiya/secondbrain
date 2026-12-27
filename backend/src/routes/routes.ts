@@ -28,6 +28,7 @@ import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding } from "../modules/search/embeddings.js";
+import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
 import { enrichmentLimiter, lookupLimiter, openedLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -685,17 +686,14 @@ router.get(
     try {
       const userId = req.userId;
       const querySearch = z.string().trim().min(1).max(100).parse(req.params.querySearch ?? req.query.q);
-      const { limit, boundary } = pagination(req.query);
+      const { limit } = pagination(req.query);
       const type = contentSchema.shape.type.optional().parse(req.query.type);
       const intent = intentSchema.optional().parse(req.query.intent);
       const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
-      const regex = new RegExp(querySearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      const tags = await TagModel.find({ title: regex }).select("_id").lean();
-      const result = await readContentPage({
-        userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}), ...(intent ? { intent } : {}),
-        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
-      }, limit, starred);
-      res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
+      // Results are one ranked page, so there is nothing after it. Cursors only come from older clients.
+      if (req.query.cursor) return res.json({ searchResults: [], nextCursor: null, starredIds: [], mode: "lexical" });
+      const { results, starredIds, mode } = await searchContent(new mongoose.Types.ObjectId(req.userId), querySearch, { type, intent, starred }, limit);
+      res.json({ searchResults: results, nextCursor: null, starredIds, mode });
     } catch (e) {
       next(e);
     }

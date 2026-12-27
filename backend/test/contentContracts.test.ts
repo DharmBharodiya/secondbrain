@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { api, createUser, models } from "./helpers.js";
-import { contentDTOSchema as dtoSchema, publicContentDTOSchema } from "../src/shared/contentSchema.js";
+import { contentDTOSchema as dtoSchema, publicContentDTOSchema, searchResultSchema } from "../src/shared/contentSchema.js";
 
 it("advances updatedAt on edit without replacing existing createdAt", async () => {
   const { user, token } = await createUser();
@@ -22,7 +22,9 @@ it("uses the same populated content DTO for library, stars and search, and its p
   const stars = await api.get("/api/v1/star").set("Authorization", token).expect(200);
   const board = await api.get("/api/v1/brain/contract").expect(200);
   const search = await api.get("/api/v1/content/search/Contract").set("Authorization", token).expect(200);
-  const items = [library.body.contents[0], stars.body.starredPosts[0].contentId, search.body.searchResults[0]];
+  const { matchReasons, ...found } = searchResultSchema.parse(search.body.searchResults[0]);
+  expect(matchReasons).toEqual(["title"]);
+  const items = [library.body.contents[0], stars.body.starredPosts[0].contentId, found];
   for (const item of items) {
     expect(dtoSchema.parse(item)).toEqual(items[0]);
     expect(item.tags).toEqual([{ _id: tag._id.toString(), title: "Readable tag" }]);

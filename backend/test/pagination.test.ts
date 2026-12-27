@@ -39,15 +39,12 @@ it("searches notes and tag names literally, scopes ownership, and preserves type
   const other = await createUser("other");
   const tag = await models.TagModel.create({ title: "a(b[c" });
   const note = await models.ContentModel.create({ title: "Note", type: "note", notes: "a(b[c", userId: user._id });
-  const tagged = await models.ContentModel.create({ title: "Tagged", type: "article", tags: [tag._id], userId: user._id });
+  const tagged = await models.ContentModel.create({ title: "Tagged", type: "article", tags: [tag._id], tagNames: [tag.title], userId: user._id });
   await models.ContentModel.create({ title: "Hidden", notes: "a(b[c", userId: other.user._id });
   await models.StarModel.create({ userId: user._id, contentId: tagged._id });
   const search = (params: Record<string, string>) => api.get("/api/v1/content/search").query({ q: "a(b[c", ...params }).set("Authorization", token).expect(200);
-  const response = await search({ limit: "1" });
-  expect(response.body.searchResults).toHaveLength(1);
-  expect(response.body.nextCursor).toEqual(expect.any(String));
-  const next = await search({ limit: "1", cursor: response.body.nextCursor });
-  expect(new Set([...response.body.searchResults, ...next.body.searchResults].map(item => item._id))).toEqual(new Set([note._id.toString(), tagged._id.toString()]));
+  const response = await search({});
+  expect(new Set(response.body.searchResults.map((item: { _id: string }) => item._id))).toEqual(new Set([note._id.toString(), tagged._id.toString()]));
   expect((await search({ type: "note" })).body.searchResults.map((item: { _id: string }) => item._id)).toEqual([note._id.toString()]);
   expect((await search({ starred: "true" })).body.searchResults.map((item: { _id: string }) => item._id)).toEqual([tagged._id.toString()]);
 });

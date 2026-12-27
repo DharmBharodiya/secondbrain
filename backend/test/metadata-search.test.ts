@@ -8,10 +8,19 @@ it.each(["title", "description", "siteName"])("searches fetched meta.%s without 
   expect(result.body.searchResults.map((item: { _id: string }) => item._id)).toEqual([owned._id.toString()]);
   expect(result.body.nextCursor).toBeNull();
 });
-it("paginates fetched title matches without duplicates", async () => {
+it("returns fetched title matches as one ranked page of at most 50", async () => {
   const { user, token } = await createUser();
-  const rows = await models.ContentModel.insertMany(Array.from({ length: 3 }, () => ({ userId: user._id, title: "", meta: { title: "Fetched title" }, createdAt: new Date("2026-01-01") })));
-  const ids: string[] = []; let cursor: string | undefined;
-  do { const response = await api.get("/api/v1/content/search").query({ q: "Fetched", limit: 1, ...(cursor ? { cursor } : {}) }).set("Authorization", token).expect(200); ids.push(...response.body.searchResults.map((item: { _id: string }) => item._id)); cursor = response.body.nextCursor; } while (cursor);
-  expect(new Set(ids)).toEqual(new Set(rows.map(item => item._id.toString()))); expect(ids).toHaveLength(3);
+  await models.ContentModel.insertMany(Array.from({ length: 60 }, () => ({ userId: user._id, title: "", meta: { title: "Fetched title" }, createdAt: new Date("2026-01-01") })));
+  const search = (params: object) => api.get("/api/v1/content/search").query({ q: "Fetched", ...params }).set("Authorization", token).expect(200);
+  const { body } = await search({ limit: 100 });
+  expect(new Set(body.searchResults.map((item: { _id: string }) => item._id)).size).toBe(50);
+  expect(body.nextCursor).toBeNull();
+  expect((await search({ limit: 3 })).body.searchResults).toHaveLength(3);
+});
+it("ends paging for a client still holding a cursor from an older version", async () => {
+  const { user, token } = await createUser();
+  await models.ContentModel.create({ userId: user._id, title: "Fetched title" });
+  const cursor = Buffer.from(JSON.stringify({ v: 1, at: new Date().toISOString(), id: "a".repeat(24) })).toString("base64url");
+  const { body } = await api.get("/api/v1/content/search").query({ q: "Fetched", cursor }).set("Authorization", token).expect(200);
+  expect(body).toMatchObject({ searchResults: [], nextCursor: null });
 });
