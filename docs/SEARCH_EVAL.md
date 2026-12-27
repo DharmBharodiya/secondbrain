@@ -18,8 +18,8 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | --- | ---: | ---: | ---: |
 | legacy | 23.3% | 23.3% | 0.233 |
 | lexical | 67.3% | 75.6% | 0.658 |
-| vector | 98.8% | 98.8% | 0.992 |
-| hybrid | 92.4% | 98.8% | 0.899 |
+| vector | 98.3% | 98.3% | 0.992 |
+| hybrid | 98.3% | 98.3% | 0.956 |
 
 ### Exact (20 queries)
 
@@ -37,7 +37,7 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | legacy | 0.0% | 0.0% | 0.000 |
 | lexical | 65.0% | 75.0% | 0.469 |
 | vector | 100.0% | 100.0% | 1.000 |
-| hybrid | 95.0% | 100.0% | 0.861 |
+| hybrid | 100.0% | 100.0% | 0.975 |
 
 ### Vague (20 queries)
 
@@ -45,17 +45,25 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | --- | ---: | ---: | ---: |
 | legacy | 0.0% | 0.0% | 0.000 |
 | lexical | 36.8% | 51.8% | 0.506 |
-| vector | 96.5% | 96.5% | 0.975 |
-| hybrid | 82.2% | 96.5% | 0.860 |
+| vector | 94.8% | 94.8% | 0.975 |
+| hybrid | 94.8% | 94.8% | 0.917 |
 
 ## Similarity scores (dev set)
 
-Use this to set `SEARCH_MIN_SIMILARITY` (this run: 0.5). A good threshold keeps nearly all expected pairs and drops most others. Unlabelled pairs can still be loosely related.
+`SEARCH_MIN_SIMILARITY` is 0.65: just below the 5th percentile of expected pairs, rounded down to 0.05. A good threshold keeps nearly all expected pairs and drops most others. Unlabelled pairs can still be loosely related.
 
 | Query-item pairs | 5th pct | 25th | Median | 75th | 95th | At or above threshold |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Expected | 0.657 | 0.704 | 0.739 | 0.771 | 0.825 | 100.0% |
-| All others | 0.495 | 0.523 | 0.545 | 0.570 | 0.612 | 92.9% |
+| Expected | 0.657 | 0.704 | 0.739 | 0.771 | 0.825 | 96.1% |
+| All others | 0.495 | 0.523 | 0.545 | 0.570 | 0.612 | 0.7% |
+
+Effect on hybrid search:
+
+| Setting | Recall@5 | Recall@10 | MRR | Exact MRR | Results per query |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Threshold 0.5 (before) | 92.4% | 98.8% | 0.899 | 0.975 | 50.0 |
+| Threshold 0.65 (now) | 98.3% | 98.3% | 0.956 | 0.975 | 8.0 |
+| Threshold 0.65, no recency boost | 98.3% | 98.3% | 0.964 | 1.000 | 8.0 |
 
 ## Dev queries hybrid search missed entirely in the top 10
 
