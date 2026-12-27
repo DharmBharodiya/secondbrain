@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import { api, createUser, models } from "./helpers.js";
+import { getLogger } from "../src/logger.js";
 import { embeddings } from "../src/config/embeddings.js";
 import { EmbeddingError } from "../src/integrations/llm.js";
 import { embedContent } from "../src/modules/search/embeddings.js";
@@ -105,11 +106,22 @@ it("matches partial words, and treats $text operators as ordinary text", async (
   expect((await search('"basics photography"')).titles).toEqual(["Photography basics"]);
   expect((await search("knife")).reasons).toEqual([["why"]]);
 });
-it("still searches by substring before migration 010 creates the text index", async () => {
-  const { user, token } = await createUser(); await add(user._id, { title: "Early note" });
+it("searches by substring and warns once when the text index is missing", async () => {
+  const { user, token } = await createUser(); const search = searcher(token);
+  await add(user._id, { title: "Early note" });
+  const warn = vi.spyOn(getLogger(), "warn");
   await models.ContentModel.collection.dropIndex("content_text");
-  try { expect((await searcher(token)("early")).titles).toEqual(["Early note"]); }
-  finally { await models.ContentModel.createIndexes(); }
+  try {
+    expect(await search("early")).toMatchObject({ mode: "lexical", titles: ["Early note"], reasons: [["title"]] });
+    expect((await search("arly no")).titles).toEqual(["Early note"]);
+    expect(warn.mock.calls.flat().filter(message => String(message).includes("text index on contents is missing"))).toHaveLength(1);
+  } finally { warn.mockRestore(); await models.ContentModel.createIndexes(); }
+});
+it("does not hide other text search failures", async () => {
+  const { token } = await createUser();
+  const find = vi.spyOn(models.ContentModel, "find").mockImplementationOnce(() => { throw Object.assign(new Error("Synthetic failure"), { code: 50 }); });
+  try { await api.get("/api/v1/content/search").query({ q: "early" }).set("Authorization", token).expect(500); }
+  finally { find.mockRestore(); }
 });
 it("breaks close ties with stars and recency", async () => {
   const { user, token } = await createUser();
