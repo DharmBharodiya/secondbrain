@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Types } from "mongoose";
 import { categories, dims, evalPath, holdoutQueries, items, loadVectors, model, queries, vectorsName, type EvalQuery } from "../lib.js";
+import { cause, findDemotions, type Demotion, type WordMatch } from "../diagnostics.js";
 import { average, metricNames, regressions, score, type Scores } from "../metrics.js";
 
 const flags = process.argv.slice(2);
@@ -44,6 +45,8 @@ const { ContentModel, EmbeddingModel, TagModel, connectDb } = await import("../.
 const { lexicalSearch, substringFilter } = await import("../../src/modules/search/lexical.js");
 const { createSearchService, SEARCH_LIMIT } = await import("../../src/modules/search/service.js");
 const { BruteForceVectorIndex } = await import("../../src/modules/search/vectorIndex.js");
+const { wordReasons } = await import("../../src/modules/search/matchReasons.js");
+const { toContentDTO } = await import("../../src/utils/contentDTO.js");
 const { cosineSimilarity } = await import("../../src/modules/search/ranking.js");
 const { encodeVector } = await import("../../src/modules/search/vectors.js");
 
@@ -82,7 +85,28 @@ async function createEvaluator() {
       }],
     ] as [Method, (query: string) => Promise<string[]>][] : []),
   ];
-  return async (queries: EvalQuery[]): Promise<Ranked> => {
+  // Asks the text index about one word at a time, so stemming and stop words are MongoDB's own.
+  async function matchesByItem(query: string) {
+    const byItem = new Map<string, WordMatch[]>();
+    for (const word of new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu))) {
+      const rows = await ContentModel.find({ userId, $text: { $search: word } }).populate<{ tags: { _id: Types.ObjectId; title: string }[] }>("tags", "_id title").lean();
+      for (const row of rows) {
+        const slug = slugs.get(row._id.toString())!;
+        byItem.set(slug, [...byItem.get(slug) ?? [], { word, fields: wordReasons(toContentDTO(row), word), items: rows.length }]);
+      }
+    }
+    return byItem;
+  }
+  async function diagnose(ranked: Ranked): Promise<Demotion[]> {
+    const demotions: Demotion[] = [];
+    for (const query of queries) {
+      const matches = await matchesByItem(query.query);
+      const list = (method: Method) => ranked.get(method)!.get(query.id)!;
+      demotions.push(...findDemotions(query, { vector: list("vector"), lexical: list("lexical"), hybrid: list("hybrid") }, id => matches.get(id) ?? []));
+    }
+    return demotions;
+  }
+  const evaluate = async (queries: EvalQuery[]): Promise<Ranked> => {
     const ranked: Ranked = new Map();
     for (const [name, run] of methods) {
       const lists = new Map<string, string[]>();
@@ -91,6 +115,7 @@ async function createEvaluator() {
     }
     return ranked;
   };
+  return { evaluate, diagnose };
 }
 
 function summarize(ranked: Ranked, queries: EvalQuery[]): Summary {
@@ -133,7 +158,44 @@ ${row("Expected", relevant)}
 ${row("All others", other)}
 `;
 }
-function report(ranked: Ranked, dev: Summary) {
+function diagnosticsSection(demotions: Demotion[]) {
+  if (!demotions.length) return "\n## Why fusion lowered expected items (dev set)\n\nIt lowered none.\n";
+  const blockers = demotions.flatMap(item => item.blockers);
+  const share = (count: number, of: number) => `${count} of ${of} (${Math.round(count / of * 100)}%)`;
+  const having = (test: (blocker: typeof blockers[number]) => boolean) => share(blockers.filter(test).length, blockers.length);
+  const single = blockers.filter(blocker => cause(blocker) === "one word").map(blocker => blocker.matches[0]!);
+  const inTitle = single.filter(match => match.fields.includes("title")).length;
+  const onlyTag = single.filter(match => match.fields.every(field => field === "tag")).length;
+  const counts = new Map<string, number>();
+  for (const { word } of single) counts.set(word, (counts.get(word) ?? 0) + 1);
+  const words = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([word, count]) => `${word} (${count})`).join(", ");
+  const affected = new Set(demotions.map(item => item.query.id));
+  const reason = (blocker: typeof blockers[number]) => cause(blocker) !== "recency boost" && blocker.matches.length
+    ? blocker.matches.map(match => `"${match.word}" in ${match.fields.join(", ")}`).join("; ") : cause(blocker);
+  return `
+## Why fusion lowered expected items (dev set)
+
+Fusion ranked an expected item lower than vector search did in ${share(affected.size, queries.length)} queries: ${categories.map(category =>
+    `${new Set(demotions.filter(item => item.query.category === category).map(item => item.query.id)).size} ${category}`).join(", ")}. A query with several expected items can appear more than once, giving ${demotions.length} cases and ${blockers.length} placements of an unexpected item above an expected one.
+
+**Patterns**
+
+- **One shared word is enough.** ${having(blocker => cause(blocker) === "one word")} placements matched a single word of the query, and ${having(blocker => cause(blocker) === "several words")} matched several. The words are mostly general ones; the most frequent were ${words}.
+- **Where the word was.** Of the ${single.length} single-word matches, ${inTitle} were in a title (the highest text weight), ${onlyTag} only in a tag, and ${single.length - inTitle - onlyTag} only in other text.
+- **Appearing in both lists beats being right in one.** In ${share(demotions.filter(item => item.lexicalRank === null).length, demotions.length)} cases the expected item shared no indexed word with the query, so it scored from the vector list alone, while ${having(blocker => blocker.vectorRank !== null && blocker.lexicalRank !== null)} placements were in both lists. With equal weights and k = 60, even rank 50 in both lists (2/110) beats rank 1 in one (1/61), so any single-word match that also passes the similarity threshold outranks the best vector result if that result shares no word with the query.
+- **The threshold does not filter these out.** ${having(blocker => (blocker.vectorRank ?? 51) > 10)} placements were outside the vector top 10, or not in its results at all.
+- **Rare words are not safer.** ${share(single.filter(match => match.items <= 4).length, single.length)} single-word matches were on words found in four items or fewer, so ignoring only the most common words would not fix this.
+- **The recency boost matters less.** ${having(blocker => cause(blocker) === "recency boost")} placements happened only because the unexpected item was newer: the boost is up to 5%, while neighbouring ranks near the top differ by under 2%.
+
+"Expected (words)" is the expected item's rank in the word results. Up to three unexpected items placed above it are shown, with the matching word and field. Field names use the application's approximate stemming.
+
+| Query | Expected (words) | Vector | Hybrid | Placed above it |
+| --- | --- | ---: | ---: | --- |
+${demotions.map(({ query, expected, vectorRank, hybridRank, lexicalRank, blockers }) => `| ${query.category}: ${query.query} | ${expected} (${lexicalRank ?? "none"}) | ${vectorRank} | ${hybridRank ?? "none"} | ${
+    blockers.slice(0, 3).map(blocker => `${blocker.id}: ${reason(blocker)}`).join("<br>")}${blockers.length > 3 ? `<br>and ${blockers.length - 3} more` : ""} |`).join("\n")}
+`;
+}
+function report(ranked: Ranked, dev: Summary, demotions: Demotion[]) {
   const best = ranked.get("hybrid");
   const missed = best && queries.filter(query => score(best.get(query.id)!, query.expected).recall10 === 0);
   return `# Search evaluation
@@ -153,7 +215,7 @@ ${tables(dev, queries)}${similaritySection()}${missed ? `
 ## Dev queries hybrid search missed entirely in the top 10
 
 ${missed.map(query => `- ${query.category}: "${query.query}" (expected ${query.expected.join(", ")})`).join("\n") || "None."}
-` : ""}
+` : ""}${vectors ? diagnosticsSection(demotions) : ""}
 ## Methodology
 
 - **Data:** ${items.length} synthetic items across ten subjects, each saved by one user, in \`backend/eval/fixtures/items.json\`. No real user data.
@@ -173,7 +235,7 @@ Both sets are small: one query is worth ${(100 / queries.length).toFixed(1)} poi
 const server = await MongoMemoryServer.create({ binary: { downloadDir: evalPath("../.cache/mongodb-binaries/") } });
 try {
   await connectDb(server.getUri("archive_eval"));
-  const evaluate = await createEvaluator();
+  const { evaluate, diagnose } = await createEvaluator();
   const ranked = await evaluate(queries);
   const dev = summarize(ranked, queries);
   console.log(`Dev set\n${table(dev)}`);
@@ -185,7 +247,7 @@ try {
   }
   const record = !!hybrid && !check && (!baseline || flags.includes("--update-baseline"));
   if (!check) {
-    writeFileSync(evalPath("../../docs/SEARCH_EVAL.md"), report(ranked, dev));
+    writeFileSync(evalPath("../../docs/SEARCH_EVAL.md"), report(ranked, dev, vectors ? await diagnose(ranked) : []));
     console.log("Wrote docs/SEARCH_EVAL.md");
   }
   if (record) {

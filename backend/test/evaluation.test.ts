@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { categories, hashText, holdoutQueries, items, itemTexts, mergeVectors, missingTexts, queries, queryTexts } from "../eval/lib.js";
+import { cause, findDemotions } from "../eval/diagnostics.js";
 import { average, recallAt, reciprocalRank, regressions } from "../eval/metrics.js";
 import { intents } from "../src/shared/intents.js";
 
@@ -38,4 +39,15 @@ it("embeds only new or changed texts and keeps the other vectors", () => {
   expect(missingTexts(all, merged)).toEqual([]);
   expect(merged.queries.gone).toBeUndefined(); expect(merged.textHashes.gone).toBeUndefined();
   expect(merged.queries.q02).toBe(full.queries.q02); expect(merged.queries.h01).not.toBe(full.queries.h01);
+});
+it("explains which unexpected items fusion placed above an expected one", () => {
+  const query = { id: "q", category: "vague" as const, query: "warm home", expected: ["a", "b"] };
+  const matches = { x: [{ word: "home", fields: ["title"], items: 3 }], y: [{ word: "home", fields: ["tag"], items: 3 }, { word: "warm", fields: ["notes"], items: 2 }] } as Record<string, { word: string; fields: string[]; items: number }[]>;
+  const [demotion, ...others] = findDemotions(query, { vector: ["c", "a", "x", "b"], lexical: ["y", "x", "z"], hybrid: ["x", "b", "y", "c", "w", "a"] }, id => matches[id] ?? []);
+  // "b" rose, "c" was already ahead and "b" is expected too, so none of them count against fusion.
+  expect(others).toEqual([]);
+  expect(demotion).toMatchObject({ expected: "a", vectorRank: 2, hybridRank: 6, lexicalRank: null });
+  expect(demotion!.blockers.map(blocker => [blocker.id, blocker.lexicalRank, blocker.vectorRank, cause(blocker)]))
+    .toEqual([["x", 2, 3, "one word"], ["y", 1, null, "several words"], ["w", null, null, "recency boost"]]);
+  expect(cause({ id: "z", lexicalRank: 3, vectorRank: 9, boosted: false, matches: [] })).toBe("part of a word");
 });

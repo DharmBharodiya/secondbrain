@@ -61,6 +61,49 @@ Use this to set `SEARCH_MIN_SIMILARITY` (this run: 0.5). A good threshold keeps 
 
 - vague: "warm simple Scandinavian or Japanese home feel" (expected design-04)
 
+## Why fusion lowered expected items (dev set)
+
+Fusion ranked an expected item lower than vector search did in 20 of 60 (33%) queries: 1 exact, 7 paraphrase, 12 vague. A query with several expected items can appear more than once, giving 25 cases and 107 placements of an unexpected item above an expected one.
+
+**Patterns**
+
+- **One shared word is enough.** 101 of 107 (94%) placements matched a single word of the query, and 1 of 107 (1%) matched several. The words are mostly general ones; the most frequent were keep (15), home (8), spend (6), time (6), without (6), life (5), going (4), ideas (4).
+- **Where the word was.** Of the 101 single-word matches, 39 were in a title (the highest text weight), 12 only in a tag, and 50 only in other text.
+- **Appearing in both lists beats being right in one.** In 19 of 25 (76%) cases the expected item shared no indexed word with the query, so it scored from the vector list alone, while 95 of 107 (89%) placements were in both lists. With equal weights and k = 60, even rank 50 in both lists (2/110) beats rank 1 in one (1/61), so any single-word match that also passes the similarity threshold outranks the best vector result if that result shares no word with the query.
+- **The threshold does not filter these out.** 73 of 107 (68%) placements were outside the vector top 10, or not in its results at all.
+- **Rare words are not safer.** 71 of 101 (70%) single-word matches were on words found in four items or fewer, so ignoring only the most common words would not fix this.
+- **The recency boost matters less.** 5 of 107 (5%) placements happened only because the unexpected item was newer: the boost is up to 5%, while neighbouring ranks near the top differ by under 2%.
+
+"Expected (words)" is the expected item's rank in the word results. Up to three unexpected items placed above it are shown, with the matching word and field. Field names use the application's approximate stemming.
+
+| Query | Expected (words) | Vector | Hybrid | Placed above it |
+| --- | --- | ---: | ---: | --- |
+| exact: sourdough starter | recipe-02 (1) | 1 | 2 | recipe-01: recency boost |
+| paraphrase: stop an API being hit too often | code-09 (8) | 1 | 2 | code-16: "api" in why |
+| paraphrase: vegan protein with a crunchy coating | recipe-06 (2) | 1 | 2 | fitness-08: recency boost |
+| paraphrase: keep my pictures safe if a drive dies | photo-12 (none) | 1 | 7 | finance-02: "keep" in title<br>code-18: "safe" in title<br>photo-17: "pictures" in title<br>and 3 more |
+| paraphrase: get rid of credit card balances | finance-10 (5) | 1 | 2 | finance-13: "credit" in title, tag |
+| paraphrase: what to charge for my app | finance-12 (none) | 1 | 3 | note-06: "app" in title<br>code-19: "app" in description |
+| paraphrase: avoid feeling tired after crossing time zones | travel-10 (none) | 1 | 10 | fitness-02: "zones" in title<br>travel-01: "time" in notes<br>quote-04: "time" in tag<br>and 6 more |
+| paraphrase: study techniques that make things stick | note-11 (none) | 1 | 8 | fitness-16: "techniques" in title<br>recipe-15: "techniques" in tag<br>recipe-09: "techniques" in tag<br>and 4 more |
+| vague: something cosy to eat when it is freezing outside | recipe-03 (none) | 2 | 4 | travel-06: "eat" in title<br>finance-20: "freezing" in description |
+| vague: something cosy to eat when it is freezing outside | recipe-05 (none) | 15 | 18 | travel-06: "eat" in title<br>finance-20: "freezing" in description<br>photo-10: "outside" in description |
+| vague: warm simple Scandinavian or Japanese home feel | design-04 (none) | 1 | 16 | design-17: "warm" in description; "home" in title, why, description<br>recipe-03: "japanese" in tag<br>note-14: "home" in tag<br>and 12 more |
+| vague: music for feeling heartbroken | music-09 (none) | 1 | 2 | quote-17: "feeling" in notes |
+| vague: sounds to concentrate while working | music-02 (9) | 1 | 2 | fitness-17: "working" in tag |
+| vague: remote wild places with dramatic cliffs | travel-14 (none) | 5 | 9 | photo-20: "wild" in title, tag<br>quote-08: "wild" in notes<br>photo-13: "dramatic" in description<br>and 1 more |
+| vague: words to keep going when life is hard | quote-05 (none) | 5 | 11 | quote-08: "life" in notes<br>finance-02: "keep" in title<br>recipe-02: "keep" in title<br>and 3 more |
+| vague: words to keep going when life is hard | quote-06 (none) | 14 | 24 | finance-02: "keep" in title<br>recipe-02: "keep" in title<br>music-02: "keep" in description<br>and 7 more |
+| vague: words to keep going when life is hard | quote-15 (none) | 2 | 6 | quote-08: "life" in notes<br>finance-02: "keep" in title<br>recipe-02: "keep" in title<br>and 1 more |
+| vague: words to keep going when life is hard | quote-16 (none) | 3 | 7 | quote-08: "life" in notes<br>finance-02: "keep" in title<br>recipe-02: "keep" in title<br>and 1 more |
+| vague: life is short, use it well | quote-04 (none) | 2 | 6 | note-16: "well" in title<br>note-20: "short" in title<br>photo-14: "life" in description |
+| vague: fun project to do with children | photo-10 (none) | 1 | 4 | code-10: "project" in tag, notes<br>finance-18: "children" in description<br>travel-19: "children" in title |
+| vague: quitting work early in life | finance-11 (7) | 1 | 2 | fitness-17: "work" in tag |
+| vague: spend less without thinking too hard | finance-03 (none) | 3 | 10 | finance-18: "spend" in notes<br>travel-05: "spend" in description<br>quote-04: "spend" in notes<br>and 4 more |
+| vague: spend less without thinking too hard | finance-15 (none) | 2 | 8 | finance-18: "spend" in notes<br>travel-05: "spend" in description<br>quote-04: "spend" in notes<br>and 3 more |
+| vague: strange dreamlike story ideas | note-12 (none) | 2 | 7 | fitness-12: "story" in tag<br>note-06: "ideas" in title, tag<br>photo-13: "ideas" in title<br>and 2 more |
+| vague: starting something new | quote-11 (none) | 4 | 8 | design-04: "new" in why<br>fitness-12: "starting" in description<br>music-05: "starting" in notes<br>and 1 more |
+
 ## Methodology
 
 - **Data:** 200 synthetic items across ten subjects, each saved by one user, in `backend/eval/fixtures/items.json`. No real user data.
