@@ -44,6 +44,25 @@ it("polling stops at 60 seconds and resets only after pending clears", () => {
   expect(interval(pending)).toBe(3000); vi.setSystemTime(60000); expect(interval(pending)).toBe(false);
   expect(interval({ state: { data: [item] } })).toBe(false); expect(interval(pending)).toBe(3000);
 });
+it("gives each pending item its own 60 second window", () => {
+  vi.useFakeTimers(); vi.setSystemTime(0);
+  const interval = createEnrichmentInterval<ContentItem[]>(data => data ?? []);
+  const state = (...ids: string[]) => ({ state: { data: ids.map(_id => ({ ...item, _id, enrichment: { status: "pending" as const } })) } });
+  expect(interval(state("stuck"))).toBe(3000);
+  vi.setSystemTime(61000); expect(interval(state("stuck"))).toBe(false);
+  expect(interval(state("new", "stuck"))).toBe(3000);
+  vi.setSystemTime(120999); expect(interval(state("new", "stuck"))).toBe(3000);
+  vi.setSystemTime(121000); expect(interval(state("new", "stuck"))).toBe(false);
+});
+it("keeps a provider preview mounted while pending and only shimmers its title", () => {
+  const video: ContentItem = { ...item, type: "youtube", link: "https://youtu.be/dQw4w9WgXcQ" };
+  const view = render(h(ContentPreview, { item: { ...video, enrichment: { status: "pending" } }, size: "grid" }));
+  const play = screen.getByRole("button", { name: "Play Fetched title" });
+  expect(screen.getByRole("status", { name: "Fetching preview" })).toBeTruthy();
+  view.rerender(h(ContentPreview, { item: video, size: "grid" }));
+  expect(screen.queryByRole("status", { name: "Fetching preview" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Play Fetched title" })).toBe(play);
+});
 it("React Query polls pending results and stops when enrichment is done", async () => {
   vi.useFakeTimers(); let pending = true;
   vi.mocked(request).mockImplementation(async () => ({ contents: [{ ...item, enrichment: { status: pending ? "pending" : "done" } }], nextCursor: null }));
