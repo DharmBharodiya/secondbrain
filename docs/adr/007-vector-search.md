@@ -10,7 +10,7 @@ Store one float32 vector per item in the `embeddings` collection and compare the
 
 - Vectors have 768 dimensions, the smallest size Google recommends for `gemini-embedding-2` ([docs](https://ai.google.dev/gemini-api/docs/embeddings), checked 2026-12-27; the default is 3072). That is 3 KB per item, about 15 MB for 5,000 items.
 - Each user's vectors stay in memory after first use: least recently used out first, 64 MB in total, cleared when that user's embeddings change.
-- Word and vector results are combined with Reciprocal Rank Fusion (k = 60), which needs ranks rather than comparable scores.
+- Word and vector results are combined with weighted Reciprocal Rank Fusion (k = 60), which needs ranks rather than comparable scores. Word matches count a quarter as much as vector matches (`SEARCH_LEXICAL_WEIGHT`), because with equal weights one shared word outranked the best vector result ([evidence](../SEARCH_EVAL.md)). When the vector stage cannot run, words count in full.
 
 ## Alternatives
 

@@ -19,7 +19,7 @@ Store backend credentials in Render, never in Vercel or Git. Templates contain p
 | `NODE_ENV`, `TRUST_PROXY`, `NODE_VERSION` | Render: production mode, one trusted proxy hop (`1`), and Node major 22. |
 | `PORT` | Supplied by Render; do not hardcode it in the Blueprint. Local schema default is 8000. |
 | `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS` | Optional backend overrides; defaults are `archive`, `12`, `7d`, `10485760`, and `14` (days a new item stays in the Inbox, 1–365). |
-| `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY` | Optional search settings; defaults are `gemini-embedding-2`, `768` and `0.5`. Changing the model or dimensions requires [re-embedding](MIGRATIONS.md). Read [PRIVACY.md](PRIVACY.md) before enabling the worker for real users. |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP` | Optional search settings; defaults are `gemini-embedding-2`, `768`, `0.5`, `0.25` and `50`. Changing the model or dimensions requires [re-embedding](MIGRATIONS.md). Read [PRIVACY.md](PRIVACY.md) before enabling the worker for real users. |
 | `VITE_API_URL` | Vercel build setting: `https://<actual-render-host>/api/v1`. Public API URL only; rebuild/redeploy after changing it. |
 
 `NODE_VERSION` is a hosting setting rather than an application-schema field. The backend and frontend examples list all application settings; the backend comments show optional defaults.

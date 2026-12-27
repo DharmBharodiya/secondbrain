@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { categories, hashText, holdoutQueries, items, itemTexts, mergeVectors, missingTexts, queries, queryTexts } from "../eval/lib.js";
 import { cause, findDemotions } from "../eval/diagnostics.js";
+import { chooseSetting } from "../eval/grid.js";
 import { average, recallAt, reciprocalRank, regressions } from "../eval/metrics.js";
 import { intents } from "../src/shared/intents.js";
 
@@ -50,4 +51,13 @@ it("explains which unexpected items fusion placed above an expected one", () => 
   expect(demotion!.blockers.map(blocker => [blocker.id, blocker.lexicalRank, blocker.vectorRank, cause(blocker)]))
     .toEqual([["x", 2, 3, "one word"], ["y", 1, null, "several words"], ["w", null, null, "recency boost"]]);
   expect(cause({ id: "z", lexicalRank: 3, vectorRank: 9, boosted: false, matches: [] })).toBe("part of a word");
+});
+it("chooses the best dev MRR that keeps exact queries at their previous level", () => {
+  const row = (lexicalWeight: number, lexicalTop: number, mrr: number, exactMrr: number, recall5 = 0.9) =>
+    ({ lexicalWeight, lexicalTop, overall: { recall5, recall10: 1, mrr }, exact: { recall5: 1, recall10: 1, mrr: exactMrr } });
+  const pick = (...rows: ReturnType<typeof row>[]) => { const { lexicalWeight, lexicalTop } = chooseSetting([...rows, row(1, 50, 0.8, 0.95)]); return [lexicalWeight, lexicalTop]; };
+  expect(pick(row(0, 5, 0.99, 0.94), row(0.5, 5, 0.9, 0.95))).toEqual([0.5, 5]);
+  expect(pick(row(0, 5, 0.9, 1), row(0.25, 5, 0.9, 1, 0.95), row(0.5, 5, 0.9, 1))).toEqual([0.25, 5]);
+  expect(pick(row(0, 5, 0.9, 1), row(0.25, 10, 0.9, 1), row(0.25, 5, 0.9, 1))).toEqual([0.25, 5]);
+  expect(pick(row(0.5, 5, 0.7, 1))).toEqual([1, 50]);
 });

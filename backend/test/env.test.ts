@@ -20,6 +20,13 @@ describe("O02/S03 validated configuration", () => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(loadEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
   });
+  it("reads the search weights and rejects impossible ones", async () => {
+    const { loadEnv } = await import("../src/config/env.js");
+    expect(loadEnv(valid)).toMatchObject({ SEARCH_LEXICAL_WEIGHT: 0.25, SEARCH_LEXICAL_TOP: 50 });
+    expect(loadEnv({ ...valid, SEARCH_LEXICAL_WEIGHT: "0", SEARCH_LEXICAL_TOP: "10" })).toMatchObject({ SEARCH_LEXICAL_WEIGHT: 0, SEARCH_LEXICAL_TOP: 10 });
+    expect(() => loadEnv({ ...valid, SEARCH_LEXICAL_WEIGHT: "-1" })).toThrow(/SEARCH_LEXICAL_WEIGHT/);
+    expect(() => loadEnv({ ...valid, SEARCH_LEXICAL_TOP: "51" })).toThrow(/SEARCH_LEXICAL_TOP/);
+  });
   it.each([undefined, "", "  "])("treats a missing or blank Gemini key as unset (%j)", async GEMINI_API_KEY => {
     const { loadEnv } = await import("../src/config/env.js");
     expect(loadEnv({ ...valid, GEMINI_API_KEY }).GEMINI_API_KEY).toBeUndefined();

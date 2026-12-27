@@ -68,7 +68,7 @@ Names only; required settings and optional defaults are documented in the linked
 | Scope | Names |
 | --- | --- |
 | Backend required | `MONGODB_URI`, `JWT_SECRET` or `JWT_SECRET_USER`, `CLOUD_NAME`, `API_KEY`, `API_SECRET`, `CORS_ORIGINS`, `PUBLIC_APP_URL` |
-| Backend optional | `GEMINI_API_KEY` (without it, AI chat is unavailable and search matches words only), `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS`, `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY` |
+| Backend optional | `GEMINI_API_KEY` (without it, AI chat is unavailable and search matches words only), `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS`, `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP` |
 | Frontend production build | `VITE_API_URL` |
 
 ## Testing and builds

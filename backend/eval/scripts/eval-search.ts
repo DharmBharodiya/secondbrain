@@ -7,7 +7,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Types } from "mongoose";
 import { categories, dims, evalPath, holdoutQueries, items, loadVectors, model, queries, vectorsName, type EvalQuery } from "../lib.js";
+import type { Fusion } from "../../src/modules/search/ranking.js";
 import { cause, findDemotions, type Demotion, type WordMatch } from "../diagnostics.js";
+import { chooseSetting, type GridRow } from "../grid.js";
 import { average, metricNames, regressions, score, type Scores } from "../metrics.js";
 
 const flags = process.argv.slice(2);
@@ -47,11 +49,15 @@ const { createSearchService, SEARCH_LIMIT } = await import("../../src/modules/se
 const { BruteForceVectorIndex } = await import("../../src/modules/search/vectorIndex.js");
 const { wordReasons } = await import("../../src/modules/search/matchReasons.js");
 const { toContentDTO } = await import("../../src/utils/contentDTO.js");
-const { cosineSimilarity } = await import("../../src/modules/search/ranking.js");
+const { cosineSimilarity, equalFusion } = await import("../../src/modules/search/ranking.js");
 const { encodeVector } = await import("../../src/modules/search/vectors.js");
 
 const userId = new mongoose.Types.ObjectId("0".repeat(23) + "1");
 const minScore = env.SEARCH_MIN_SIMILARITY;
+const fusion: Fusion = { lexicalWeight: env.SEARCH_LEXICAL_WEIGHT, lexicalTop: env.SEARCH_LEXICAL_TOP };
+// The grid and the diagnosis describe search before tuning, so they keep its threshold.
+const untunedMinScore = 0.5;
+const lexicalWeights = [0, 0.25, 0.5, 1], lexicalTops = [5, 10, 50];
 
 type Ranked = Map<Method, Map<string, string[]>>;
 async function createEvaluator() {
@@ -70,21 +76,40 @@ async function createEvaluator() {
 
   const index = new BruteForceVectorIndex({ model, dims });
   const byText = new Map([...queries, ...holdoutQueries].map(query => [query.query, vectors?.queries.get(query.id)]));
-  const hybrid = createSearchService({ index, minScore, embedQuery: async query => byText.get(query)!, now: () => Date.parse("2026-12-27T00:00:00Z") });
+  const vectorSearch = (minScore: number) => async (query: string) => (await index.search(userId, byText.get(query)!, { limit: SEARCH_LIMIT, minScore })).map(match => match.contentId);
+  const hybridSearch = (fusion: Fusion, minScore: number, now = Date.parse("2026-12-27T00:00:00Z")) => {
+    const search = createSearchService({ index, minScore, fusion, embedQuery: async query => byText.get(query)!, now: () => now });
+    return async (query: string) => {
+      const { mode, results } = await search(userId, query);
+      if (mode !== "hybrid") throw new Error("Hybrid search fell back to words during the evaluation");
+      return results.map(item => item._id);
+    };
+  };
   const methods: [Method, (query: string) => Promise<string[]>][] = [
     // What GET /content/search did before hybrid search: substring matches, newest first.
     ["legacy", async query => (await ContentModel.find({ userId, ...await substringFilter(query) }).sort({ createdAt: -1, _id: -1 }).limit(SEARCH_LIMIT).select("_id").lean())
       .map((item: { _id: Types.ObjectId }) => item._id.toString())],
     ["lexical", query => lexicalSearch({ userId }, query, SEARCH_LIMIT)],
     ...(vectors ? [
-      ["vector", async (query: string) => (await index.search(userId, byText.get(query)!, { limit: SEARCH_LIMIT, minScore })).map(match => match.contentId)],
-      ["hybrid", async (query: string) => {
-        const { mode, results } = await hybrid(userId, query);
-        if (mode !== "hybrid") throw new Error("Hybrid search fell back to words during the evaluation");
-        return results.map(item => item._id);
-      }],
+      ["vector", vectorSearch(minScore)],
+      ["hybrid", hybridSearch(fusion, minScore)],
     ] as [Method, (query: string) => Promise<string[]>][] : []),
   ];
+  async function runAll(run: (query: string) => Promise<string[]>, queries: EvalQuery[]) {
+    const lists = new Map<string, string[]>();
+    for (const query of queries) lists.set(query.id, (await run(query.query)).map(id => slugs.get(id)!));
+    return lists;
+  }
+  // Dev queries only: settings must never be chosen on the held-out set.
+  async function searchGrid(): Promise<GridRow[]> {
+    const rows: GridRow[] = [];
+    for (const lexicalWeight of lexicalWeights) for (const lexicalTop of lexicalTops) {
+      const lists = await runAll(hybridSearch({ lexicalWeight, lexicalTop }, untunedMinScore), queries);
+      const { hybrid } = summarize(new Map([["hybrid", lists]]), queries);
+      rows.push({ lexicalWeight, lexicalTop, overall: hybrid!.overall, exact: hybrid!.exact });
+    }
+    return rows;
+  }
   // Asks the text index about one word at a time, so stemming and stop words are MongoDB's own.
   async function matchesByItem(query: string) {
     const byItem = new Map<string, WordMatch[]>();
@@ -97,25 +122,22 @@ async function createEvaluator() {
     }
     return byItem;
   }
-  async function diagnose(ranked: Ranked): Promise<Demotion[]> {
+  async function diagnose(): Promise<Demotion[]> {
+    const ranked = { vector: await runAll(vectorSearch(untunedMinScore), queries), lexical: await runAll(query => lexicalSearch({ userId }, query, SEARCH_LIMIT), queries), hybrid: await runAll(hybridSearch(equalFusion, untunedMinScore), queries) };
     const demotions: Demotion[] = [];
     for (const query of queries) {
       const matches = await matchesByItem(query.query);
-      const list = (method: Method) => ranked.get(method)!.get(query.id)!;
-      demotions.push(...findDemotions(query, { vector: list("vector"), lexical: list("lexical"), hybrid: list("hybrid") }, id => matches.get(id) ?? []));
+      const lists = { vector: ranked.vector.get(query.id)!, lexical: ranked.lexical.get(query.id)!, hybrid: ranked.hybrid.get(query.id)! };
+      demotions.push(...findDemotions(query, lists, id => matches.get(id) ?? []));
     }
     return demotions;
   }
   const evaluate = async (queries: EvalQuery[]): Promise<Ranked> => {
     const ranked: Ranked = new Map();
-    for (const [name, run] of methods) {
-      const lists = new Map<string, string[]>();
-      for (const query of queries) lists.set(query.id, (await run(query.query)).map(id => slugs.get(id)!));
-      ranked.set(name, lists);
-    }
+    for (const [name, run] of methods) ranked.set(name, await runAll(run, queries));
     return ranked;
   };
-  return { evaluate, diagnose };
+  return { evaluate, diagnose, searchGrid };
 }
 
 function summarize(ranked: Ranked, queries: EvalQuery[]): Summary {
@@ -175,7 +197,9 @@ function diagnosticsSection(demotions: Demotion[]) {
   return `
 ## Why fusion lowered expected items (dev set)
 
-Fusion ranked an expected item lower than vector search did in ${share(affected.size, queries.length)} queries: ${categories.map(category =>
+This is the diagnosis that led to weighted fusion. It describes the previous equal-weight fusion with a similarity threshold of ${untunedMinScore}, not current results.
+
+It ranked an expected item lower than vector search did in ${share(affected.size, queries.length)} queries: ${categories.map(category =>
     `${new Set(demotions.filter(item => item.query.category === category).map(item => item.query.id)).size} ${category}`).join(", ")}. A query with several expected items can appear more than once, giving ${demotions.length} cases and ${blockers.length} placements of an unexpected item above an expected one.
 
 **Patterns**
@@ -195,7 +219,23 @@ ${demotions.map(({ query, expected, vectorRank, hybridRank, lexicalRank, blocker
     blockers.slice(0, 3).map(blocker => `${blocker.id}: ${reason(blocker)}`).join("<br>")}${blockers.length > 3 ? `<br>and ${blockers.length - 3} more` : ""} |`).join("\n")}
 `;
 }
-function report(ranked: Ranked, dev: Summary, demotions: Demotion[]) {
+function gridSection(rows: GridRow[]) {
+  if (!rows.length) return "";
+  const chosen = chooseSetting(rows);
+  const cells = ({ recall5, recall10, mrr }: Scores) => `${percent(recall5)} | ${percent(recall10)} | ${mrr.toFixed(3)}`;
+  return `
+## Fusion settings (dev set)
+
+Score = 1 / (60 + vector rank) + w / (60 + word rank), where only the first N word matches count. Other word matches are listed after everything else. All rows use the similarity threshold from before tuning, ${untunedMinScore}. The last row, w = 1 with N = 50, is the previous equal-weight fusion.
+
+| w | N | Recall@5 | Recall@10 | MRR | Exact Recall@5 | Exact Recall@10 | Exact MRR |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${rows.map(row => `| ${row === chosen ? `**${row.lexicalWeight}** | **${row.lexicalTop}**` : `${row.lexicalWeight} | ${row.lexicalTop}`} | ${cells(row.overall)} | ${cells(row.exact)} |`).join("\n")}
+
+**Rule, fixed before running the grid:** highest overall MRR, among settings where no exact-query metric is below the previous fusion. Ties go to higher Recall@5, then Recall@10, then the larger w (synthetic queries under-represent names and codes, which words match best), then the smaller N. It selects the setting in bold, **w = ${chosen.lexicalWeight}, N = ${chosen.lexicalTop}**; the application uses w = ${fusion.lexicalWeight}, N = ${fusion.lexicalTop}.
+`;
+}
+function report(ranked: Ranked, dev: Summary, demotions: Demotion[], grid: GridRow[]) {
   const best = ranked.get("hybrid");
   const missed = best && queries.filter(query => score(best.get(query.id)!, query.expected).recall10 === 0);
   return `# Search evaluation
@@ -215,7 +255,7 @@ ${tables(dev, queries)}${similaritySection()}${missed ? `
 ## Dev queries hybrid search missed entirely in the top 10
 
 ${missed.map(query => `- ${query.category}: "${query.query}" (expected ${query.expected.join(", ")})`).join("\n") || "None."}
-` : ""}${vectors ? diagnosticsSection(demotions) : ""}
+` : ""}${gridSection(grid)}${vectors ? diagnosticsSection(demotions) : ""}
 ## Methodology
 
 - **Data:** ${items.length} synthetic items across ten subjects, each saved by one user, in \`backend/eval/fixtures/items.json\`. No real user data.
@@ -235,7 +275,7 @@ Both sets are small: one query is worth ${(100 / queries.length).toFixed(1)} poi
 const server = await MongoMemoryServer.create({ binary: { downloadDir: evalPath("../.cache/mongodb-binaries/") } });
 try {
   await connectDb(server.getUri("archive_eval"));
-  const { evaluate, diagnose } = await createEvaluator();
+  const { evaluate, diagnose, searchGrid } = await createEvaluator();
   const ranked = await evaluate(queries);
   const dev = summarize(ranked, queries);
   console.log(`Dev set\n${table(dev)}`);
@@ -247,7 +287,7 @@ try {
   }
   const record = !!hybrid && !check && (!baseline || flags.includes("--update-baseline"));
   if (!check) {
-    writeFileSync(evalPath("../../docs/SEARCH_EVAL.md"), report(ranked, dev, vectors ? await diagnose(ranked) : []));
+    writeFileSync(evalPath("../../docs/SEARCH_EVAL.md"), report(ranked, dev, vectors ? await diagnose() : [], vectors ? await searchGrid() : []));
     console.log("Wrote docs/SEARCH_EVAL.md");
   }
   if (record) {

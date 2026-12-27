@@ -9,7 +9,7 @@ import type { SearchResult } from "../../shared/contentSchema.js";
 import { lexicalSearch, type OwnedFilter } from "./lexical.js";
 import { LruCache } from "./lruCache.js";
 import { wordReasons } from "./matchReasons.js";
-import { boost, fuseRanks } from "./ranking.js";
+import { boost, equalFusion, fuseRanks, type Fusion } from "./ranking.js";
 import { vectorIndex, type VectorIndex, type VectorMatch } from "./vectorIndex.js";
 
 export const SEARCH_LIMIT = 50;
@@ -17,7 +17,7 @@ export const SEARCH_LIMIT = 50;
 export const MIN_SEMANTIC_QUERY = 3;
 export interface SearchFilters { type?: string | undefined; intent?: string | undefined; starred?: boolean }
 export type EmbedQuery = (query: string) => Promise<Float32Array>;
-interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; now?: () => number }
+interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; fusion: Fusion; now?: () => number }
 
 export function cachedQueryEmbedder(embed: EmbedQuery, options: { now?: () => number } = {}): EmbedQuery {
   const cache = new LruCache<Float32Array>({ maxWeight: 500, ttlMs: 10 * 60000, ...options });
@@ -31,7 +31,7 @@ export function cachedQueryEmbedder(embed: EmbedQuery, options: { now?: () => nu
   };
 }
 
-export function createSearchService({ index, embedQuery, minScore, now = Date.now }: Dependencies) {
+export function createSearchService({ index, embedQuery, minScore, fusion, now = Date.now }: Dependencies) {
   // Null means the vector stage could not run, so the answer rests on words alone.
   async function semanticSearch(filter: OwnedFilter, filtered: boolean, query: string): Promise<VectorMatch[] | null> {
     if ([...query.trim()].length < MIN_SEMANTIC_QUERY) return null;
@@ -59,7 +59,8 @@ export function createSearchService({ index, embedQuery, minScore, now = Date.no
     const [lexical, semantic] = await Promise.all([
       lexicalSearch(filter, query, SEARCH_LIMIT), semanticSearch(filter, !!(type || intent || starred), query),
     ]);
-    const scores = fuseRanks([lexical, semantic?.map(match => match.contentId) ?? []]);
+    // Without a vector stage there is nothing to weigh words against, so all of them count in full.
+    const scores = fuseRanks(semantic?.map(match => match.contentId) ?? [], lexical, semantic ? fusion : equalFusion);
     const ids = [...scores.keys()].map(id => new mongoose.Types.ObjectId(id));
     const [rows, stars] = await Promise.all([
       // The owner filter applies again here, whatever the two stages returned.
@@ -82,5 +83,6 @@ export function createSearchService({ index, embedQuery, minScore, now = Date.no
 
 export const searchContent = createSearchService({
   index: vectorIndex, minScore: env.SEARCH_MIN_SIMILARITY,
+  fusion: { lexicalWeight: env.SEARCH_LEXICAL_WEIGHT, lexicalTop: env.SEARCH_LEXICAL_TOP },
   embedQuery: cachedQueryEmbedder(async query => (await embeddings.embed([query], { taskType: "query" }))[0]!),
 });

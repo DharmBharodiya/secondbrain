@@ -19,7 +19,7 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | legacy | 23.3% | 23.3% | 0.233 |
 | lexical | 67.3% | 75.6% | 0.658 |
 | vector | 98.8% | 98.8% | 0.992 |
-| hybrid | 87.3% | 96.8% | 0.846 |
+| hybrid | 92.4% | 98.8% | 0.899 |
 
 ### Exact (20 queries)
 
@@ -37,7 +37,7 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | legacy | 0.0% | 0.0% | 0.000 |
 | lexical | 65.0% | 75.0% | 0.469 |
 | vector | 100.0% | 100.0% | 1.000 |
-| hybrid | 85.0% | 100.0% | 0.760 |
+| hybrid | 95.0% | 100.0% | 0.861 |
 
 ### Vague (20 queries)
 
@@ -46,7 +46,7 @@ Settings may be chosen on these queries, so these scores are optimistic.
 | legacy | 0.0% | 0.0% | 0.000 |
 | lexical | 36.8% | 51.8% | 0.506 |
 | vector | 96.5% | 96.5% | 0.975 |
-| hybrid | 76.8% | 90.5% | 0.803 |
+| hybrid | 82.2% | 96.5% | 0.860 |
 
 ## Similarity scores (dev set)
 
@@ -59,11 +59,34 @@ Use this to set `SEARCH_MIN_SIMILARITY` (this run: 0.5). A good threshold keeps 
 
 ## Dev queries hybrid search missed entirely in the top 10
 
-- vague: "warm simple Scandinavian or Japanese home feel" (expected design-04)
+None.
+
+## Fusion settings (dev set)
+
+Score = 1 / (60 + vector rank) + w / (60 + word rank), where only the first N word matches count. Other word matches are listed after everything else. All rows use the similarity threshold from before tuning, 0.5. The last row, w = 1 with N = 50, is the previous equal-weight fusion.
+
+| w | N | Recall@5 | Recall@10 | MRR | Exact Recall@5 | Exact Recall@10 | Exact MRR |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 5 | 98.8% | 98.8% | 0.975 | 100.0% | 100.0% | 0.950 |
+| 0 | 10 | 98.8% | 98.8% | 0.975 | 100.0% | 100.0% | 0.950 |
+| 0 | 50 | 98.8% | 98.8% | 0.975 | 100.0% | 100.0% | 0.950 |
+| 0.25 | 5 | 97.4% | 98.8% | 0.837 | 100.0% | 100.0% | 0.975 |
+| 0.25 | 10 | 92.9% | 98.8% | 0.888 | 100.0% | 100.0% | 0.975 |
+| **0.25** | **50** | 92.4% | 98.8% | 0.899 | 100.0% | 100.0% | 0.975 |
+| 0.5 | 5 | 93.2% | 98.8% | 0.819 | 100.0% | 100.0% | 0.975 |
+| 0.5 | 10 | 86.2% | 98.8% | 0.858 | 100.0% | 100.0% | 0.975 |
+| 0.5 | 50 | 87.3% | 97.2% | 0.871 | 100.0% | 100.0% | 0.975 |
+| 1 | 5 | 91.6% | 98.8% | 0.802 | 100.0% | 100.0% | 0.975 |
+| 1 | 10 | 86.2% | 98.5% | 0.833 | 100.0% | 100.0% | 0.975 |
+| 1 | 50 | 87.3% | 96.8% | 0.846 | 100.0% | 100.0% | 0.975 |
+
+**Rule, fixed before running the grid:** highest overall MRR, among settings where no exact-query metric is below the previous fusion. Ties go to higher Recall@5, then Recall@10, then the larger w (synthetic queries under-represent names and codes, which words match best), then the smaller N. It selects the setting in bold, **w = 0.25, N = 50**; the application uses w = 0.25, N = 50.
 
 ## Why fusion lowered expected items (dev set)
 
-Fusion ranked an expected item lower than vector search did in 20 of 60 (33%) queries: 1 exact, 7 paraphrase, 12 vague. A query with several expected items can appear more than once, giving 25 cases and 107 placements of an unexpected item above an expected one.
+This is the diagnosis that led to weighted fusion. It describes the previous equal-weight fusion with a similarity threshold of 0.5, not current results.
+
+It ranked an expected item lower than vector search did in 20 of 60 (33%) queries: 1 exact, 7 paraphrase, 12 vague. A query with several expected items can appear more than once, giving 25 cases and 107 placements of an unexpected item above an expected one.
 
 **Patterns**
 
