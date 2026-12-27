@@ -1,6 +1,11 @@
 // Platform-only URL rules: no Node, database, network or UI dependencies.
 // This module can also be consumed by a browser client.
 export type DetectedType = "youtube" | "twitter" | "instagram" | "pinterest" | "spotify" | "article" | "default";
+export function displayTitle(item: { title?: string | null; meta?: { title?: string | null }; link?: string | null }) {
+  const title = item.title?.trim() || item.meta?.title?.trim();
+  if (title) return title;
+  try { return new URL(item.link ?? "").hostname || "Untitled"; } catch { return "Untitled"; }
+}
 const hosts: Record<string, DetectedType> = {
   "youtube.com": "youtube", "www.youtube.com": "youtube", "m.youtube.com": "youtube", "youtu.be": "youtube", "www.youtu.be": "youtube", "www.youtube-nocookie.com": "youtube",
   "x.com": "twitter", "www.x.com": "twitter", "twitter.com": "twitter", "www.twitter.com": "twitter", "mobile.twitter.com": "twitter", "m.twitter.com": "twitter",
@@ -11,7 +16,8 @@ const hosts: Record<string, DetectedType> = {
 export function detectType(input: string): DetectedType {
   try {
     const url = new URL(input);
-    return /^https?:$/.test(url.protocol) ? hosts[url.hostname.toLowerCase()] ?? "article" : "default";
+    const host = url.hostname.toLowerCase();
+    return /^https?:$/.test(url.protocol) ? Object.hasOwn(hosts, host) ? hosts[host]! : "article" : "default";
   } catch { return "default"; }
 }
 export function canonicalizeUrl(input: string) {

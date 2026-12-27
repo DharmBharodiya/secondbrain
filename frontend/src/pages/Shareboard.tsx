@@ -1,3 +1,4 @@
+import { displayTitle } from "../lib/content";
 import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
@@ -100,7 +101,7 @@ const ShareBoard = () => {
                       <h1
                         className={`text-xs truncate ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}
                       >
-                        {content.title.slice(0, 14) + ".."}
+                        {displayTitle(content).slice(0, 14) + ".."}
                       </h1>
                       <h1
                         className={`text-xs flex-shrink-0 ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}

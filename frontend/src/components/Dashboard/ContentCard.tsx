@@ -5,7 +5,8 @@ import { Trash, Edit2Icon } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
-import { useDeleteContent, useToggleVisibility } from "../../hooks/useContentQueries";
+import { useDeleteContent, useToggleVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
+import { displayTitle } from "../../lib/content";
 
 import type { ContentItem, Tag } from "../../api/types";
 
@@ -18,6 +19,7 @@ const ContentCard = ({
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const pubOrPriv = content.sharing;
   const visibility = useToggleVisibility();
+  const refresh = useRefreshPreview();
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
@@ -81,8 +83,16 @@ const ContentCard = ({
                 day: "numeric",
               })}
             </p>
-            <h1 className="text-4xl font-advercase">{content.title}</h1>
-            <h1 className="text-md">{content.notes}</h1>
+            <h1 className="text-4xl font-advercase">{displayTitle(content)}</h1>
+            <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
+            {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
+            {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
+            {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}
+            {content.link && <button type="button" className="mt-3 rounded-md border border-orange-600 px-3 py-2 text-sm text-orange-700"
+              disabled={!token || refresh.isPending || content.enrichment?.status === "pending"}
+              onClick={async () => { if (!token) return; setError(""); try { await refresh.mutateAsync({ token, contentId: content._id }); } catch (error) { setError(error instanceof Error ? error.message : "Unable to refresh preview."); } }}>
+              {refresh.isPending || content.enrichment?.status === "pending" ? "Refreshing preview..." : "Refresh preview"}
+            </button>}
           </div>
           {content.tags.length > 0 && (
             <div>

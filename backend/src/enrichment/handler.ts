@@ -10,7 +10,7 @@ export function enrichmentFields(link: string | null | undefined) {
   const canonicalUrl = link ? canonicalizeUrl(link) : "";
   const provider = canonicalUrl ? detectType(canonicalUrl) : "";
   const status: "pending" | "skipped" = canonicalUrl ? "pending" : "skipped";
-  return { canonicalUrl, provider, meta: {}, enrichment: { status } };
+  return { canonicalUrl, provider, meta: {}, enrichment: { status, ...(status === "pending" ? { requestedAt: new Date() } : {}) } };
 }
 export async function scheduleEnrichment(contentId: string) {
   try {

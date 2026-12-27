@@ -43,7 +43,7 @@ it.each([[false, "Error-free update", "text-green-600"], [true, "Saved successfu
   });
 it.each([
   ["signup", () => h(SignupPage), "Sign Up", ["Enter your username", "Enter your password", "e.g. Things I'm learning about photography"]],
-  ["add", () => h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }), /add to your archive/, ["Give it a name.."]],
+  ["add", () => h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }), /add to your archive/, ["Paste a link or write a note"]],
   ["edit", () => h(EditContent, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }), /update your neuron/, ["Give it a name.."]],
   ["username", () => h(Settings, { username: "Old" }), "Update Username", ["Username"]],
   ["phrase", () => h(Settings, { username: "Old" }), "Update Quote", ["e.g. Things I'm learning about photography"]],
@@ -58,7 +58,7 @@ it.each([
     await user.clear(input);
     await user.type(input, placeholder === "Old password" ? "old-password" : "new-value");
   }
-  if (name === "add") await user.selectOptions(document.querySelector<HTMLSelectElement>('select[name="type"]')!, "youtube");
+
   const button = screen.getByRole("button", { name: buttonName });
   expect(button.closest("form")).toBeTruthy();
   await user.dblClick(button);

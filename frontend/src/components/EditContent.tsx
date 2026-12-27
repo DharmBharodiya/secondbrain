@@ -1,5 +1,5 @@
 import ResponsiveImage from "./ResponsiveImage";
-import { Input, Select } from "./ui/Fields";
+import { Input, Select, Textarea } from "./ui/Fields";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { Link, X } from "lucide-react";
@@ -43,15 +43,11 @@ const EditContent = ({
     if (editContentMutation.isPending) return;
     setStatus("error");
     // Validate title
-    if (!title.trim()) {
+    if (!title.trim() && !link.trim() && !editData.imageUrl) {
       setMessage("Please enter a title");
       return;
     }
 
-    if (title.trim().length < 3) {
-      setMessage("Title must be at least 3 characters long");
-      return;
-    }
 
     const separatedTagsArray = tagsSorted();
     // console.log("tagsjoine: ", tagsJoined);
@@ -65,7 +61,7 @@ const EditContent = ({
           contentId: editData._id,
           token: token,
           data: {
-            title: title.trim(),
+            ...(title.trim() ? { title: title.trim() } : {}),
             link: link.trim() || null,
             type: type.trim(),
             tags: separatedTagsArray.length ? separatedTagsArray : null,
@@ -120,8 +116,8 @@ const EditContent = ({
           onChange={(e) => setTitle(e.target.value)}
         />
 
-        <Input label="Add your thoughts.."
-          type="text"
+        <Textarea label="Add your thoughts.."
+          rows={3} maxLength={5000}
           name="notes"
           className="text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 text-center font-garamond font-light text-gray-600"
           placeholder="Add your thoughts.."
@@ -163,6 +159,8 @@ const EditContent = ({
             <option value="spotify">spotify</option>
             <option value="quote">quote</option>
             <option value="image">image</option>
+            <option value="note">note</option>
+            <option value="article">article</option>
             <option value="default">default</option>
           </Select>
         </div>

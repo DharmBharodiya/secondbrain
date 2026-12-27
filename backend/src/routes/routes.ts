@@ -27,6 +27,8 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { detectType, displayTitle } from "../shared/urls.js";
+import { enrichmentLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
@@ -161,6 +163,20 @@ const contentSchema = z.object({
     z.array(z.string().trim().min(1).max(40)).max(20).optional()),
   sharing: z.enum(["public", "private"]).default("private"),
 });
+const captureSchema = contentSchema.extend({
+  title: z.string().trim().max(200).optional(), type: contentSchema.shape.type.optional(),
+  text: z.string().max(5000).optional(),
+  link: contentSchema.shape.link.refine(value => !value || !/\s/.test(value.trim()), "Link must be a single URL without spaces"),
+});
+
+router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, async (req: CustomRequest, res) => {
+  const content = await ContentModel.findOne({ _id: req.params.contentId as string, userId: new mongoose.Types.ObjectId(req.userId) }).select("link").lean();
+  if (!content) return res.status(404).json({ message: "Content not found." });
+  if (!content.link) return res.status(400).json({ message: "This item has no link to refresh." });
+  await ContentModel.updateOne({ _id: content._id, link: content.link }, { $set: { enrichment: { status: "pending", requestedAt: new Date() } } });
+  await scheduleEnrichment(content._id.toString());
+  return res.status(202).json({ message: "Preview refresh queued." });
+});
 
 router.put("/user", AuthMiddleware, async (req: CustomRequest, res) => {
   const userId = req.userId;
@@ -208,12 +224,18 @@ router.post(
     let uploaded: Awaited<ReturnType<typeof UploadFile>> | undefined;
     try {
       const userId = req.userId;
-      const { title, link, type, notes, tags, sharing } = contentSchema.parse(req.body);
+      const capture = captureSchema.parse(req.body);
+      const { link, tags, sharing } = capture;
       const file = req.file; // the req.file here is populated my multer
+      const text = capture.text ?? capture.notes ?? "";
+      if (!link && !file && !capture.title && !text.trim()) throw new z.ZodError([{ code: "custom", path: ["text"], message: "Paste a link, write a note or choose an image." }]);
+      const type = capture.type ?? (file ? "image" : link ? detectType(link) : "note");
+      const title = capture.title || (!link && !file ? text.trimStart().split(/\r?\n/)[0]!.trim().slice(0, 80) : "");
+      const notes = capture.text ?? capture.notes;
       let fileUrl = null;
       if (file) {
         const detected = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
-        if (req.body.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
+        if (type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
           throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
         }
         uploaded = await UploadFile(file.buffer);
@@ -624,7 +646,7 @@ router.get(
       const tags = await TagModel.find({ title: regex }).select("_id").lean();
       const result = await readContentPage({
         userId: new mongoose.Types.ObjectId(userId), ...(type ? { type } : {}),
-        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
+        $and: [boundary, { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] }],
       }, limit, starred);
       res.json({ searchResults: result.contents, nextCursor: result.nextCursor, starredIds: result.starredIds });
     } catch (e) {
@@ -677,7 +699,7 @@ router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, 
           .map((tag: any) => tag.title)
           .join(" ");
         const text =
-          `${item.title} ${item.notes} ${item.link} ${item.type} ${tagTitles}`.toLowerCase();
+          `${item.title} ${item.notes} ${item.link} ${item.type} ${tagTitles} ${item.meta?.title ?? ""} ${item.meta?.description ?? ""} ${item.meta?.siteName ?? ""}`.toLowerCase();
 
         // Count how many meaningful words match
         const matchCount = meaningfulWords.filter((word: string) =>
@@ -714,7 +736,7 @@ ${topContent
   .map(
     (c, i) => `
 ${i + 1}.
-Title: ${c.title}
+Title: ${displayTitle({ title: c.title ?? null, link: c.link ?? null, meta: { title: c.meta?.title ?? null } })}
 Notes: ${c.notes}
 Link: ${c.link}
 Type: ${c.type}

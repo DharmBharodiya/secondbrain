@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
+import { captureUrl, displayTitle } from "../lib/content";
 import { BoardTaglineHelp } from "../components/ui/BoardTagline";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
@@ -41,6 +42,8 @@ const Dashboard = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [contentFormOpen, setContentFormOpen] = useState(false);
+  const [captureValue, setCaptureValue] = useState("");
+  const dashboardRoot = useRef<HTMLDivElement>(null);
   const [contentCardOpen, setContentCardOpen] = useState(false);
   const [selectedContentId, setSelectedContentId] = useState<string>();
   const [shareMessage, setShareMessage] = useState("");
@@ -57,9 +60,9 @@ const Dashboard = () => {
   const { theme, starredOpened, setStarredOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
-  const contentQuery = useFetchUserContent(token, folders ?? undefined);
+  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !debouncedSearch);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
-  const starQuery = useFetchStarredContent(token, folders ?? undefined);
+  const starQuery = useFetchStarredContent(token, folders ?? undefined, starredOpened && !debouncedSearch);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
   const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened);
   const activeQuery = debouncedSearch ? searchQuery : starredOpened ? starQuery : contentQuery;
@@ -78,6 +81,19 @@ const Dashboard = () => {
   const username = UserDetails?.user?.username ?? "";
 
   const queryClient = useQueryClient();
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const target = document.activeElement;
+      const editable = (node: EventTarget | null) => node instanceof HTMLElement && node.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
+      if (editable(target) || editable(event.target)) return;
+      if (target && target !== document.body && !dashboardRoot.current?.contains(target)) return;
+      const value = captureUrl(event.clipboardData?.getData("text/plain") ?? "");
+      if (!value) return;
+      event.preventDefault(); setCaptureValue(value); setContentFormOpen(true);
+    };
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, []);
 
   useEffect(() => {
     setStarredOpened(false);
@@ -128,7 +144,7 @@ const Dashboard = () => {
 
 
   return <>
-    <div className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
+    <div ref={dashboardRoot} className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
 
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
       <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
@@ -140,8 +156,8 @@ const Dashboard = () => {
               <Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} />
               <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
               className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] md:w-auto max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
-              trigger={<button type="button" aria-label="Add content" className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
-              <ContentForm showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
+              trigger={<button type="button" aria-label="Add content" onClick={() => setCaptureValue("")} className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
+              <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} />
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
               <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
@@ -177,9 +193,9 @@ const Dashboard = () => {
                 <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>
                 <div className="flex justify-between items-center px-3 mt-1 mb-1 text-xs"><span>{formatContentDate(content.createdAt)}</span><span>{new Date(content.createdAt).toLocaleDateString("en-US", { weekday: "short", year: "2-digit", month: "short", day: "numeric" })}</span></div>
                 <div className="flex gap-3 items-center px-3 py-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions">
-                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + content.title}>Open</button>
+                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + displayTitle(content)}>Open</button>
                   <StarComponent contentId={content._id} />
-                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + content.title} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
+                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
               </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
           </div>

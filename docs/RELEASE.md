@@ -1,5 +1,7 @@
 # Release runbook
 
+The capture UI imports the platform-only `backend/src/shared/urls.ts` module for URL detection and display titles. Keep Vercel's **Include source files outside of the Root Directory in the Build Step** setting enabled when using `frontend/` as the project root ([Vercel monorepo documentation](https://vercel.com/docs/monorepos/monorepo-faq)). This module has no database, environment or Node-only imports; backend dependencies are not needed by the frontend build.
+
 Target: the outer GitHub repository, Vercel frontend project `secondbrain-mocha.vercel.app` with root directory `frontend/`, and a Render free Node web service with root directory `backend/`. This guide is for operator execution; the agent has not pushed or deployed anything.
 
 ## Environment variables

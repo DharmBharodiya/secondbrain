@@ -24,7 +24,8 @@ function mount() {
 }
 it("adds the entered title once without displaying a title warning after success resets the form", async () => {
   mount(); const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Give it a name.." }), "Entered title");
+  await user.type(screen.getByRole("textbox", { name: "Title (optional - we'll fill it in)" }), "Entered title");
+  await user.click(screen.getByText("More options"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Content type" }), "youtube");
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
   await screen.findByText("Content added.");
@@ -40,28 +41,30 @@ it("validates only on submit and clears validation after success or a reset", as
   const view = mount(); const user = userEvent.setup();
   expect(screen.queryByText(/please enter (a )?title/i)).toBeNull();
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
-  expect(screen.getByRole("alert").textContent).toContain("Please enter a title");
+  expect(screen.getByRole("alert").textContent).toContain("Paste a link");
   fireEvent.reset(view.container.querySelector("form")!);
   expect(screen.queryByRole("alert")).toBeNull();
-  await user.type(screen.getByRole("textbox", { name: "Give it a name.." }), "A title");
+  await user.type(screen.getByRole("textbox", { name: "Title (optional - we'll fill it in)" }), "A title");
+  await user.click(screen.getByText("More options"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Content type" }), "quote");
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
-  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Content added."));
+  await waitFor(() => expect(screen.getByText("Content added.")).toBeTruthy());
   expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.reset(view.container.querySelector("form")!);
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText("Content added.")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 it("always offers image upload; selecting a file switches type, previews it and uploads without a link", async () => {
   mount(); const user = userEvent.setup();
   const input = screen.getByLabelText("Upload an image") as HTMLInputElement;
   expect(input.accept).toBe("image/jpeg,image/png,image/webp,image/gif,image/avif");
+  await user.click(screen.getByText("More options"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Content type" }), "youtube");
   await user.upload(input, new File(["image"], "photo.png", { type: "image/png" }));
   expect((screen.getByRole("combobox", { name: "Content type" }) as HTMLSelectElement).value).toBe("image");
   expect(screen.getByText("photo.png")).toBeTruthy();
   expect(screen.getByRole("img", { name: "Preview of photo.png" }).getAttribute("src")).toBe("blob:preview-photo.png");
-  await user.type(screen.getByRole("textbox", { name: "Give it a name.." }), "Photo");
+  await user.type(screen.getByRole("textbox", { name: "Title (optional - we'll fill it in)" }), "Photo");
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
   await screen.findByText("Content added.");
   const data = vi.mocked(request).mock.calls[0][1]?.body as FormData;
@@ -73,10 +76,11 @@ it("switching away from image clears the file and never sends the old file", asy
   mount(); const user = userEvent.setup();
   const input = screen.getByLabelText("Upload an image") as HTMLInputElement;
   await user.upload(input, new File(["image"], "photo.webp", { type: "image/webp" }));
+  await user.click(screen.getByText("More options"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Content type" }), "quote");
   expect(screen.queryByText("photo.webp")).toBeNull(); expect(input.files?.length).toBe(0);
   expect(screen.getByLabelText("Upload an image")).toBeTruthy();
-  await user.type(screen.getByRole("textbox", { name: "Give it a name.." }), "Quote");
+  await user.type(screen.getByRole("textbox", { name: "Title (optional - we'll fill it in)" }), "Quote");
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
   await screen.findByText("Content added.");
   expect((vi.mocked(request).mock.calls[0][1]?.body as FormData).has("file")).toBe(false);
@@ -87,7 +91,8 @@ it.each([
   ["document.txt", "text/plain", 5, /JPEG, PNG, WebP, GIF or AVIF/],
 ] as const)("rejects %s before any request", async (name, type, size, error) => {
   mount(); const user = userEvent.setup({ applyAccept: false });
-  await user.type(screen.getByRole("textbox", { name: "Give it a name.." }), "Title");
+  await user.type(screen.getByRole("textbox", { name: "Title (optional - we'll fill it in)" }), "Title");
+  await user.click(screen.getByText("More options"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Content type" }), "quote");
   const file = new File([new Uint8Array(size)], name, { type });
   await user.upload(screen.getByLabelText("Upload an image"), file);
