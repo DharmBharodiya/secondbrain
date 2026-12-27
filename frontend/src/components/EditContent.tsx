@@ -1,5 +1,7 @@
 import ResponsiveImage from "./ResponsiveImage";
 import { Input, Select, Textarea } from "./ui/Fields";
+import IntentFields from "./ui/IntentFields";
+import { intentChanges, type IntentValue } from "../lib/intents";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { Link, X } from "lucide-react";
@@ -26,6 +28,7 @@ const EditContent = ({
   const [notes, setNotes] = useState<string>(editData.notes ?? "");
   const [link, setLink] = useState<string>(editData.link ?? "");
   const [tags, setTags] = useState<string>(tagsJoinedString);
+  const [purpose, setPurpose] = useState<IntentValue>({ intent: editData.intent ?? null, why: editData.why ?? "" });
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"success" | "error">("error");
 
@@ -66,6 +69,7 @@ const EditContent = ({
             type: type.trim(),
             tags: separatedTagsArray.length ? separatedTagsArray : null,
             notes: notes.trim() || null,
+            ...intentChanges(editData, purpose),
           },
         });
 
@@ -143,6 +147,7 @@ const EditContent = ({
           onChange={(e) => setTags(e.target.value)}
           placeholder="Tags - work, fun..."
         />
+        <IntentFields value={purpose} onChange={setPurpose} disabled={editContentMutation.isPending} />
         <div className="flex justify-center w-full my-2 mt-2">
           <p className="font-garamond text-xl">Type : </p>
           <Select label="Content type"

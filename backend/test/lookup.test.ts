@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { api, createUser, models } from "./helpers.js";
+import { api, createUser, models, spendRateLimit } from "./helpers.js";
+import { lookupLimiter } from "../src/middlewares/rateLimits.js";
 const lookup = (token: string, url?: string) => api.get("/api/v1/content/lookup").query(url === undefined ? {} : { url }).set("Authorization", token);
 it.each([
   ["https://example.com/story?id=1", "https://EXAMPLE.com/story?utm_source=mail&id=1&fbclid=x#part"],
@@ -33,8 +34,8 @@ it("requires authentication and a single valid URL", async () => {
   await api.get("/api/v1/content/lookup?url=https://a.example&url=https://b.example").set("Authorization", token).expect(400);
 });
 it("limits lookups to 120 per user in 15 minutes", async () => {
-  const { token } = await createUser(), other = await createUser("other");
-  for (let index = 0; index < 120; index++) await lookup(token, "https://example.com").expect(200);
+  const { user, token } = await createUser(), other = await createUser("other");
+  await spendRateLimit(lookupLimiter, user._id.toString(), 119); await lookup(token, "https://example.com").expect(200);
   expect((await lookup(token, "https://example.com").expect(429)).body.error.code).toBe("rate_limited");
   await lookup(other.token, "https://example.com").expect(200);
 });

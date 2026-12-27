@@ -60,6 +60,8 @@ Migration **007-canonical-urls** fills `canonicalUrl` for items that have a link
 
 Migration **008-enrichment-backfill** enqueues one `enrich-content` job for each item with a valid link that has no `enrichment.status`, or whose enrichment failed more than 24 hours ago. Dry-run reports `jobsToEnqueue` and `invalidLinks` (skipped). Jobs start three seconds apart (1,000 items take about 50 minutes), use the normal `enrich:<contentId>` dedupe key, and skip items that already have an active job. Content is not changed by the migration itself; the worker (`WORKER_ENABLED=true`) fills metadata later. `down` changes no data: queued jobs are left to finish.
 
+Migration **009-save-intent-inbox** keeps existing items out of the new Inbox. Items without a `triagedAt` field get `triagedAt = createdAt` (or the timestamp in their ID when `createdAt` is missing), and items without `openCount` get 0. It creates `content_owner_triaged_created` on `{userId:1, triagedAt:1, createdAt:-1}` and `content_owner_intent_created` on `{userId:1, intent:1, createdAt:-1}`. Dry-run reports `itemsToTriage`, `openCountsToSet` and `indexesToCreate`. Content timestamps never change, and an explicit `triagedAt: null` (a new item waiting in the Inbox) is left alone. Apply it before starting the new API; until then, legacy items from the last `INBOX_DAYS` days appear in the Inbox. `down` drops both indexes and keeps the field values.
+
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
 ```powershell
@@ -68,7 +70,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 

@@ -7,5 +7,6 @@ import { taglineMigration } from "./005-taglines.js";
 import { jobsMigration } from "./006-jobs.js";
 import { canonicalUrlsMigration } from "./007-canonical-urls.js";
 import { enrichmentBackfillMigration } from "./008-enrichment-backfill.js";
+import { saveIntentInboxMigration } from "./009-save-intent-inbox.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration];

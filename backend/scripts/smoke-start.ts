@@ -53,7 +53,9 @@ export async function smokeStart() {
     child.stderr!.on("data", chunk => { stderr += String(chunk); });
     const base = `http://127.0.0.1:${port}`;
     let health = 0;
-    for (let attempt = 0; attempt < 100; attempt++) {
+    // A deadline rather than a number of attempts: refused connections fail at once, so
+    // attempts run out quickly while a busy machine is still loading the server's modules.
+    for (const deadline = Date.now() + 45_000; Date.now() < deadline;) {
       if (child.exitCode !== null) throw new Error(`Compiled server exited before readiness: ${stdout} ${stderr}`);
       try { health = (await fetch(base + "/healthz", { signal: AbortSignal.timeout(1000) })).status; } catch { /* wait for this test child only */ }
       if (health === 200) break;

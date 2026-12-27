@@ -2,6 +2,7 @@ import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tansta
 import { useEffect, useMemo, useState } from "react";
 import { createEnrichmentInterval } from "../api/enrichmentPolling";
 import type { PublicBoard } from "../api/types";
+import type { Intent } from "../lib/intents";
 import type { LoginInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
@@ -16,6 +17,9 @@ import {
   DeleteContentService,
   FetchContentService,
   LookupContentService,
+  InboxCountService,
+  OpenContentService,
+  TriageContentService,
   GetSharedContent,
   GetStarredContent,
   SetSharedBrainService,
@@ -68,28 +72,95 @@ export const useFetchStarredContent = (token: string, type?: string, poll = true
   refetchInterval,
 }); };
 
-export const useFetchUserContent = (token: string, type?: string, poll = true) => {
+export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: type && type !== "all" ? ["userContent", token, type] : ["userContent", token],
+  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : [])],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, signal }),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
   refetchInterval,
 }); };
-export const useSearchContent = (token: string, search: string, type?: string, starred = false, poll = true) => {
+export const useSearchContent = (token: string, search: string, type?: string, starred = false, poll = true, intent: Intent | null = null) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: ["contentSearch", token, { search, type, starred }],
+  queryKey: ["contentSearch", token, { search, type, starred, ...(intent ? { intent } : {}) }],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, signal } satisfies PageOptions),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, intent, signal } satisfies PageOptions),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token && !!search,
   refetchInterval,
 }); };
+
+export const useInboxContent = (token: string, enabled: boolean) => {
+  const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems), []);
+  return useInfiniteQuery({
+    queryKey: ["inboxContent", token],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, view: "inbox", signal }),
+    getNextPageParam: page => page.nextCursor ?? undefined,
+    select: contentItems,
+    enabled: !!token && enabled,
+    refetchInterval,
+  });
+};
+
+export const useInboxCount = (token: string) => useQuery({
+  queryKey: ["inboxCount", token], queryFn: ({ signal }) => InboxCountService(token, signal), enabled: !!token,
+});
+
+// Best effort: a failed open record must never interrupt reading, so callers ignore errors.
+export const useMarkOpened = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ token, contentId }: { token: string; contentId: string }) => OpenContentService(token, contentId),
+    onSuccess: ({ lastOpenedAt, openCount }, { token, contentId }) => {
+      patchContent(client, token, contentId, { lastOpenedAt, openCount, inInbox: false });
+      void client.invalidateQueries({ queryKey: ["inboxContent", token] });
+      void client.invalidateQueries({ queryKey: ["inboxCount", token] });
+    },
+  });
+};
+
+// Takes an item out of the Inbox, either by choosing an intent or by marking it as seen.
+export const useTriageContent = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ["inboxTriage"],
+    mutationFn: ({ token, contentId, intent }: { token: string; contentId: string; intent?: Intent }) =>
+      intent ? UpdateContentService(contentId, token, { intent }) : TriageContentService(token, contentId),
+    onMutate: async ({ token, contentId, intent }) => {
+      await Promise.all([...contentKeys, "inboxCount"].map(key => client.cancelQueries({ queryKey: [key, token] })));
+      const inbox = client.getQueryData<ContentData>(["inboxContent", token]);
+      const page = inbox?.pages.findIndex(page => page.contents.some(item => item._id === contentId)) ?? -1;
+      const index = inbox?.pages[page]?.contents.findIndex(item => item._id === contentId) ?? -1;
+      const item = inbox?.pages[page]?.contents[index];
+      patchContent(client, token, contentId, { inInbox: false, ...(intent ? { intent } : {}) });
+      if (item) client.setQueryData<number>(["inboxCount", token], count => count && count - 1);
+      return { item, page, index };
+    },
+    onError: (_error, { token, contentId }, context) => {
+      const item = context?.item;
+      if (!item) return;
+      // Put back only this item, preserving other items triaged at the same time.
+      patchContent(client, token, contentId, { inInbox: true, intent: item.intent ?? null });
+      client.setQueryData<ContentData>(["inboxContent", token], current => current && ({ ...current, pages: current.pages.map((page, number) => {
+        if (number !== Math.min(context.page, current.pages.length - 1) || page.contents.some(other => other._id === contentId)) return page;
+        const contents = [...page.contents];
+        contents.splice(Math.min(context.index, contents.length), 0, item);
+        return { ...page, contents };
+      }) }));
+      client.setQueryData<number>(["inboxCount", token], count => count === undefined ? count : count + 1);
+    },
+    onSettled: (_data, _error, { token }) => {
+      // Do not hold the caller's result back while lists refresh.
+      if (client.isMutating({ mutationKey: ["inboxTriage"] }) === 1) void invalidateContent(client, token);
+    },
+  });
+};
 
 // Advisory only: a slow or failed lookup must never get in the way of saving.
 export const useContentLookup = (token: string | null | undefined, link: string) => {
@@ -161,6 +232,9 @@ export const useUpdateContent = () => {
       if (params.data.link !== undefined) patch.link = params.data.link?.trim() ?? "";
       if (params.data.notes !== undefined) patch.notes = params.data.notes?.trim() ?? "";
       if (params.data.type?.trim()) patch.type = params.data.type.trim() as ContentType;
+      if (params.data.intent !== undefined) patch.intent = params.data.intent;
+      if (params.data.why !== undefined) patch.why = params.data.why;
+      if (params.data.intent || params.data.why) patch.inInbox = false;
       patchContent(client, params.token, params.contentId, patch);
       return invalidateContent(client, params.token);
     },

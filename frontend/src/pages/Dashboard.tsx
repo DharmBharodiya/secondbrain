@@ -17,6 +17,8 @@ import {
   useBoardSharing,
   useSearchContent,
   useOpenedContent,
+  useInboxContent,
+  useMarkOpened,
 } from "../hooks/useContentQueries";
 
 import {
@@ -30,6 +32,11 @@ import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
+import InboxList from "../components/Dashboard/InboxList";
+import IntentChips from "../components/ui/IntentChips";
+import IntentLabel from "../components/ui/IntentLabel";
+import { intentDetails, type Intent } from "../lib/intents";
+import { contentKeys } from "../api/contentCache";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -51,6 +58,7 @@ const Dashboard = () => {
   const [shareMessage, setShareMessage] = useState("");
   const [settings, setSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const { folders } = useContext(FolderContent);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -59,15 +67,20 @@ const Dashboard = () => {
   const context = useContext(AuthContext);
   const token = context?.token as string;
 
-  const { theme, starredOpened, setStarredOpened } = useContext(AuthContext);
+  const { theme, starredOpened, setStarredOpened, inboxOpened, setInboxOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
-  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !debouncedSearch);
+  // Searching always covers the library, even when it starts from the Inbox.
+  const showInbox = inboxOpened && !debouncedSearch;
+  // The intent chips are hidden with starred items, so an earlier choice must not filter them.
+  const intent = starredOpened ? null : intentFilter;
+  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !showInbox && !debouncedSearch, intent);
+  const inboxQuery = useInboxContent(token, showInbox);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
   const starQuery = useFetchStarredContent(token, folders ?? undefined, starredOpened && !debouncedSearch);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
-  const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened);
-  const activeQuery = debouncedSearch ? searchQuery : starredOpened ? starQuery : contentQuery;
+  const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened, true, intent);
+  const activeQuery = debouncedSearch ? searchQuery : showInbox ? inboxQuery : starredOpened ? starQuery : contentQuery;
   const searchUserContent = useMemo(() => activeQuery.data ?? [], [activeQuery.data]);
   const { data: openedContent } = useOpenedContent(token, contentCardOpen ? openedItem : undefined);
   const selectedContent = useMemo(() => {
@@ -80,6 +93,14 @@ const Dashboard = () => {
   const collectionPending = activeQuery.isPending;
   const collectionError = activeQuery.isError;
   const retryContent = () => { void activeQuery.refetch(); };
+
+  const markOpened = useMarkOpened();
+  const openDetail = (item: ContentItem, mayLeaveList = showInbox || !!intent) => {
+    // Opening or editing can remove an item from these lists, so the dialog keeps its own copy.
+    setOpenedItem(mayLeaveList ? item : undefined);
+    setSelectedContentId(item._id); setContentCardOpen(true);
+    if (token) markOpened.mutate({ token, contentId: item._id });
+  };
 
   const username = UserDetails?.user?.username ?? "";
 
@@ -100,7 +121,8 @@ const Dashboard = () => {
 
   useEffect(() => {
     setStarredOpened(false);
-  }, [setStarredOpened]);
+    setInboxOpened(false);
+  }, [setStarredOpened, setInboxOpened]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -129,9 +151,7 @@ const Dashboard = () => {
 
   // Handle content added - invalidate queries to refetch fresh data
   const handleContentAdded = () => {
-    queryClient.invalidateQueries({ queryKey: ["userContent"] });
-    queryClient.invalidateQueries({ queryKey: ["starredContent"] });
-    queryClient.invalidateQueries({ queryKey: ["contentSearch"] });
+    for (const key of [...contentKeys, "inboxCount"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 
   const handleShare = async () => {
@@ -160,7 +180,7 @@ const Dashboard = () => {
               <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
               className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] md:w-auto max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
               trigger={<button type="button" aria-label="Add content" onClick={() => setCaptureValue("")} className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
-              <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} onOpenExisting={item => { setOpenedItem(item); setSelectedContentId(item._id); setContentCardOpen(true); }} />
+              <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} onOpenExisting={item => openDetail(item, true)} />
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
               <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
@@ -189,22 +209,28 @@ const Dashboard = () => {
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
             {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
           </Modal>
+          <div className="dashboard-list flex w-full flex-col items-center">
+          {showInbox ? <InboxList items={searchUserContent} isPending={collectionPending} isError={collectionError} hasMore={!!activeQuery.hasNextPage}
+            onRetry={retryContent} onOpen={openDetail} onBack={() => setInboxOpened(false)} /> : <>
+          {!starredOpened && <div className="dashboard-intents z-10 mb-4 w-[90%]"><IntentChips label="Filter by intent" value={intentFilter} onChange={setIntentFilter} /></div>}
           <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
             {collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
               : collectionPending ? <p role="status">Loading your collection...</p>
               : searchUserContent.length ? searchUserContent.map((content: ContentItem) => <article key={content._id} className="break-inside-avoid relative group mb-2.5 w-full max-h-fit">
                 <div className="px-1 py-1 rounded-2xl bg-slate-100 border-2 border-slate-100 hover:border-gray-300 flex justify-center"><ContentPreview item={content} size="grid" /></div>
                 <div className="flex justify-between items-center px-3 mt-1 mb-1 text-xs"><span>{formatContentDate(content.createdAt)}</span><span>{new Date(content.createdAt).toLocaleDateString("en-US", { weekday: "short", year: "2-digit", month: "short", day: "numeric" })}</span></div>
+                {content.intent && <div className="px-3"><IntentLabel intent={content.intent} /></div>}
                 <div className="flex gap-3 items-center px-3 py-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions">
-                  <button className="text-orange-700 underline" onClick={() => { setSelectedContentId(content._id); setContentCardOpen(true); }} aria-label={"Open " + displayTitle(content)}>Open</button>
+                  <button className="text-orange-700 underline" onClick={() => openDetail(content)} aria-label={"Open " + displayTitle(content)}>Open</button>
                   <StarComponent contentId={content._id} />
                   {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
-              </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
-          </div>
+              </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : intent ? `Nothing saved as "${intentDetails[intent].label}" yet` : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
+          </div></>}
           <div ref={loadMoreRef} className="py-4">
             {isFetchNextPageError && <p role="alert">Unable to load more items. Try again.</p>}
             {hasNextPage && <button type="button" onClick={() => { void fetchNextPage(); }} disabled={isFetchingNextPage}>{isFetchingNextPage ? "Loading more..." : "Load more"}</button>}
+          </div>
           </div>
         </main>
       </div>

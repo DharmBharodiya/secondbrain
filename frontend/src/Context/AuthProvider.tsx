@@ -20,6 +20,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return storedTheme || "light";
   });
   const [starredOpened, setStarredOpenedState] = useState(false);
+  const [inboxOpened, setInboxOpenedState] = useState(false);
 
   // Wrapper for setTheme that also saves to localStorage
   const setTheme = useCallback((value: "light" | "dark") => {
@@ -31,6 +32,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const setStarredOpened = useCallback((value: boolean) => {
     console.log("setStarredOpened called with:", value);
     setStarredOpenedState(value);
+    if (value) setInboxOpenedState(false);
+  }, []);
+  // Starred and Inbox are separate views, so opening one closes the other.
+  const setInboxOpened = useCallback((value: boolean) => {
+    setInboxOpenedState(value);
+    if (value) setStarredOpenedState(false);
   }, []);
 
   function logOut() {
@@ -53,6 +60,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setTheme,
         starredOpened,
         setStarredOpened,
+        inboxOpened,
+        setInboxOpened,
         settingsOpened,
         setSettingsOpened,
       }}

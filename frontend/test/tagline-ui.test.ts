@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, type ReactNode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { fill } from "./fill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
@@ -30,7 +31,7 @@ it.each([["Signup", () => h(SignupPage)], ["Settings", () => h(Settings, { usern
   expect(input.required).toBe(false); expect(input.maxLength).toBe(120);
   expect(input.placeholder).toBe("e.g. Things I'm learning about photography");
   expect(screen.getByText("Shown publicly on your shared board.")).toBeTruthy();
-  await user.type(input, "Photography"); expect(screen.getByText("11/120")).toBeTruthy();
+  await fill(user, input, "Photography"); expect(screen.getByText("11/120")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "What is this?" }));
   expect(screen.getByRole("dialog").textContent).toContain("Never put a password or private information here.");
 });
@@ -38,7 +39,7 @@ it("keeps the signup tagline separate from credentials and permits omission", as
   mount(h(SignupPage)); const user = userEvent.setup();
   const tagline = screen.getByLabelText("Board tagline (optional)");
   expect(tagline.closest("fieldset")?.contains(screen.getByLabelText("Password"))).toBe(false);
-  await user.type(screen.getByLabelText("Username"), "Owner"); await user.type(screen.getByLabelText("Password"), "synthetic-password");
+  await fill(user, screen.getByLabelText("Username"), "Owner"); await fill(user, screen.getByLabelText("Password"), "synthetic-password");
   await user.click(screen.getByRole("button", { name: "Sign Up" }));
   expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string).sharedQuote).toBe("");
 });
@@ -54,10 +55,10 @@ it.each([["Signup", () => h(SignupPage), "Sign Up"], ["Settings", () => h(Settin
   vi.mocked(request).mockRejectedValue(new ApiError(400, "tagline_matches_password", message));
   mount(element()); const user = userEvent.setup();
   if (_name === "Signup") {
-    await user.type(screen.getByLabelText("Username"), "Owner");
-    await user.type(screen.getByLabelText("Password"), "synthetic-password");
+    await fill(user, screen.getByLabelText("Username"), "Owner");
+    await fill(user, screen.getByLabelText("Password"), "synthetic-password");
   }
-  await user.type(screen.getByLabelText("Board tagline (optional)"), "synthetic-password");
+  await fill(user, screen.getByLabelText("Board tagline (optional)"), "synthetic-password");
   await user.click(screen.getByRole("button", { name: button }));
   expect(await screen.findByText(message)).toBeTruthy();
 });

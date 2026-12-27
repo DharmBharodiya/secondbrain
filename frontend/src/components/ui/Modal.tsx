@@ -18,7 +18,8 @@ export default function Modal({ open, onOpenChange, title, children, trigger, cl
         onCloseAutoFocus={event => {
           if (!trigger) {
             event.preventDefault();
-            const target = previousFocus.current?.isConnected ? previousFocus.current : document.querySelector<HTMLElement>('[aria-label="Open menu"]');
+            const target = previousFocus.current?.isConnected ? previousFocus.current
+              : document.querySelector<HTMLElement>("[data-focus-fallback]") ?? document.querySelector<HTMLElement>('[aria-label="Open menu"]');
             target?.focus();
           }
         }}>

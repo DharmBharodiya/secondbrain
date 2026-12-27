@@ -19,6 +19,7 @@ const envSchema = z.object({
   BCRYPT_COST: z.coerce.number().int().min(4).max(31).default(12),
   JWT_TTL: z.string().regex(/^[1-9]\d*(?:s|m|h|d|w)$/).default("7d")
     .transform((value) => value as NonNullable<SignOptions["expiresIn"]>),
+  INBOX_DAYS: z.coerce.number().int().min(1).max(365).default(14),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
 });
 

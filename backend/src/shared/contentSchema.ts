@@ -1,14 +1,20 @@
 import { z } from "zod";
+import { intents, WHY_MAX } from "./intents.js";
 export const metaSchema = z.object({
   title: z.string().max(500).optional(), description: z.string().max(5000).optional(),
   siteName: z.string().max(200).optional(), author: z.string().max(300).optional(),
   thumbnailUrl: z.string().max(2048).optional(), publishedAt: z.iso.datetime().optional(),
 }).strict();
-export const contentDTOSchema = z.object({
+// Anyone with a board link can read this shape: never add private owner fields to it.
+export const publicContentDTOSchema = z.object({
   _id: z.string(), title: z.string(), type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
   link: z.string(), notes: z.string(), tags: z.array(z.object({ _id: z.string(), title: z.string() }).strict()),
   imageUrl: z.string(), sharing: z.enum(["public", "private"]), createdAt: z.iso.datetime().nullable(), updatedAt: z.iso.datetime().nullable(),
   canonicalUrl: z.string(), provider: z.string(), meta: metaSchema,
   enrichment: z.object({ status: z.enum(["pending", "done", "failed", "skipped"]) }).strict(),
+}).strict();
+export const contentDTOSchema = publicContentDTOSchema.extend({
+  intent: z.enum(intents).nullable(), why: z.string().max(WHY_MAX).nullable(),
+  lastOpenedAt: z.iso.datetime().nullable(), openCount: z.number().int().min(0), inInbox: z.boolean(),
 }).strict();
 export type ContentMeta = z.infer<typeof metaSchema>;

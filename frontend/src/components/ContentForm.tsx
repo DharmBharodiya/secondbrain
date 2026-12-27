@@ -1,5 +1,7 @@
 import ResponsiveImage from "./ResponsiveImage";
 import { Input, Select, Textarea } from "./ui/Fields";
+import IntentFields from "./ui/IntentFields";
+import type { IntentValue } from "../lib/intents";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
@@ -33,6 +35,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
   const [message, setMessage] = useState(""), [succeeded, setSucceeded] = useState(false);
   const [file, setFile] = useState<File | null>(null), [fileError, setFileError] = useState("");
   const [sharing, setSharing] = useState("private");
+  const [purpose, setPurpose] = useState<IntentValue>({ intent: null, why: "" });
   const input = useRef<HTMLInputElement>(null), fileId = useId(), formId = useId();
   const mutation = useUploadNewContent();
   const link = captureUrl(value);
@@ -40,7 +43,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
   const savedAt = new Date(existing?.createdAt ?? "");
   const kind: ContentType = override || (file ? "image" : link ? detectType(link) : "note");
   const clearFile = () => { setFile(null); setFileError(""); setMessage(""); if (input.current) input.current.value = ""; };
-  const reset = () => { setValue(""); setTitle(""); setOverride(""); setTags(""); setNotes(""); setSharing("private"); clearFile(); setSucceeded(false); };
+  const reset = () => { setValue(""); setTitle(""); setOverride(""); setTags(""); setNotes(""); setSharing("private"); setPurpose({ intent: null, why: "" }); clearFile(); setSucceeded(false); };
   const submit = async () => {
     if (mutation.isPending || succeeded) return;
     const error = fileError || (file ? imageError(file) : "");
@@ -53,6 +56,8 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
     if (!link && value.trim()) body.append("text", value);
     if (link) body.append("notes", notes);
     tags.split(",").map(tag => tag.trim()).filter(Boolean).forEach(tag => body.append("tags", tag));
+    if (purpose.intent) body.append("intent", purpose.intent);
+    if (purpose.why.trim()) body.append("why", purpose.why.trim());
     if (kind === "image" && file) body.append("file", file);
     try {
       if (!token) { setMessage("Sign in to save content."); return; }
@@ -74,6 +79,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
           <button type="submit" disabled={mutation.isPending || succeeded} className="min-h-11 text-orange-700 underline">Save anyway</button>
         </div>
       </div>}
+      <IntentFields value={purpose} onChange={setPurpose} disabled={mutation.isPending || succeeded} />
       <label htmlFor={`${formId}-title`} className="text-sm">Title (optional - we'll fill it in)</label>
       <input id={`${formId}-title`} type="text" name="title" placeholder="Title (optional - we'll fill it in)" maxLength={200} value={title} onChange={event => setTitle(event.target.value)} className="w-full rounded-md border border-gray-300 p-2" />
       <Input label="tags" name="tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Tags - work, fun..." className="w-full rounded-md border border-gray-300 p-2" />

@@ -5,6 +5,7 @@ import { Trash, Edit2Icon } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
+import IntentEditor from "./IntentEditor";
 import { useDeleteContent, useToggleVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { displayTitle } from "../../lib/content";
 
@@ -85,6 +86,7 @@ const ContentCard = ({
             </p>
             <h1 className="text-4xl font-advercase">{displayTitle(content)}</h1>
             <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
+            <IntentEditor key={content._id} content={content} />
             {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
             {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
             {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}
