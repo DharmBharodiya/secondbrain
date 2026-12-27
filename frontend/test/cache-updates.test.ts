@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, Fragment, type ReactNode } from "react";
 import { render, screen, cleanup, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { fill } from "./fill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
@@ -72,9 +73,9 @@ it("editing the title updates the open detail without refreshing the page", asyn
   const { user, detail } = await openDetail();
   await user.click(within(detail).getByRole("button", { name: "Edit content" }));
   const input = screen.getByDisplayValue("Original title");
-  await user.clear(input); await user.type(input, "Updated title");
+  await user.clear(input); await fill(user, input, "Updated title");
   await user.click(screen.getByRole("button", { name: /update your neuron/ }));
-  expect(await screen.findByRole("heading", { name: "Updated title" }, { timeout: 2500 })).toBeTruthy();
+  expect(await within(detail).findByRole("heading", { name: "Updated title" }, { timeout: 2500 })).toBeTruthy();
 });
 function ProfileSettings() {
   const { data } = useFetchUser("synthetic-token");
@@ -109,7 +110,7 @@ it("username updates the displayed query-backed name without invalidating conten
   client.setQueryData<PublicBoard>(["sharedContent", "owned"], { content: [], shareQuote: { username: "Owner", sharedQuote: "Quote" } });
   const user = userEvent.setup(); mount(h(ProfileSettings));
   const input = screen.getByPlaceholderText("Username");
-  await user.clear(input); await user.type(input, "New owner");
+  await user.clear(input); await fill(user, input, "New owner");
   await user.click(screen.getByRole("button", { name: "Update Username" }));
   expect(await screen.findByRole("heading", { name: "New owner" })).toBeTruthy();
   expect(client.getQueryData<PublicBoard>(["sharedContent", "owned"])?.shareQuote.username).toBe("New owner");
@@ -119,7 +120,7 @@ it("share-phrase updates the displayed query-backed phrase", async () => {
   client.setQueryData(["boardSharing", "synthetic-token"], { enabled: true, path: "/brain/owned" });
   client.setQueryData<PublicBoard>(["sharedContent", "owned"], { content: [], shareQuote: { username: "Owner", sharedQuote: "Quote" } });
   const user = userEvent.setup(); mount(h(ProfileSettings));
-  await user.type(screen.getByPlaceholderText("e.g. Things I'm learning about photography"), "New phrase");
+  await fill(user, screen.getByPlaceholderText("e.g. Things I'm learning about photography"), "New phrase");
   await user.click(screen.getByRole("button", { name: "Update Quote" }));
   await waitFor(() => expect(screen.getByTestId("phrase").textContent).toBe("New phrase"));
   expect(client.getQueryData<PublicBoard>(["sharedContent", "owned"])?.shareQuote.sharedQuote).toBe("New phrase");

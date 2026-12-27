@@ -144,10 +144,9 @@ it("offers a retry when the Inbox fails to load", async () => {
   mount(); fireEvent.click(button(/^Inbox/)); const alert = await screen.findByText(/Unable to load your Inbox/); broken = false;
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" })); expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeTruthy();
 });
-it("has no serious axe violations in the library filters, Inbox, empty Inbox or detail editor", async () => {
-  mount(); await screen.findByRole("button", { name: "Open Gamma" }); expect(await violations()).toEqual([]);
-  fireEvent.click(button("Open Gamma")); fireEvent.click(await screen.findByRole("button", { name: "Edit intent" })); expect(await violations()).toEqual([]);
-  fireEvent.click(button("Close Content details")); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  fireEvent.click(button(/^Inbox/)); await screen.findByRole("button", { name: "Open Alpha" }); expect(await violations()).toEqual([]);
-  items = []; await act(async () => { await client.invalidateQueries(); }); await screen.findByText("You're all caught up"); expect(await violations()).toEqual([]);
-});
+it.each([
+  ["library filters", async () => { await screen.findByRole("button", { name: "Open Gamma" }); }],
+  ["detail editor", async () => { fireEvent.click(await screen.findByRole("button", { name: "Open Gamma" })); fireEvent.click(await screen.findByRole("button", { name: "Edit intent" })); }],
+  ["Inbox", async () => { fireEvent.click(button(/^Inbox/)); await screen.findByRole("button", { name: "Open Alpha" }); }],
+  ["empty Inbox", async () => { items = []; fireEvent.click(button(/^Inbox/)); await screen.findByText("You're all caught up"); }],
+])("has no serious axe violations in the %s", async (_name, show) => { mount(); await show(); expect(await violations()).toEqual([]); });

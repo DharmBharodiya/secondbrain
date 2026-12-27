@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
-import { api, createUser, models } from "./helpers.js";
+import { api, createUser, models, spendRateLimit } from "./helpers.js";
+import { openedLimiter } from "../src/middlewares/rateLimits.js";
 import { loadEnv } from "../src/config/env.js";
 const minute = 60000, day = 24 * 60 * minute;
 type Session = Awaited<ReturnType<typeof createUser>>;
@@ -111,10 +112,10 @@ describe("opened", () => {
   });
   it("is limited to 300 per user in 15 minutes", async () => {
     const path = `/content/${new mongoose.Types.ObjectId()}/opened`;
-    for (let batch = 0; batch < 10; batch++) await Promise.all(Array.from({ length: 30 }, () => call("post", path).expect(404)));
+    await spendRateLimit(openedLimiter, owner.user._id.toString(), 299); await call("post", path).expect(404);
     expect((await call("post", path).expect(429)).body.error.code).toBe("rate_limited");
     await call("post", path, (await createUser("other")).token).expect(404);
-  }, 30_000);
+  });
 });
 describe("ownership", () => {
   it("hides other users' items on every new endpoint", async () => {
