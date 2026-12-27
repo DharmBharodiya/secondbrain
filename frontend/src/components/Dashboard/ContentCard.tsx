@@ -84,7 +84,7 @@ const ContentCard = ({
               })}
             </p>
             <h1 className="text-4xl font-advercase">{displayTitle(content)}</h1>
-            <h1 className="text-md">{content.notes}</h1>
+            <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
             {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
             {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
             {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}

@@ -86,6 +86,14 @@ it("shows detail metadata and disables Refresh preview during the request", asyn
   expect(request).toHaveBeenCalledWith("/content/id/enrich", expect.objectContaining({ method: "POST" }));
   expect((screen.getByRole("button", { name: "Refreshing preview..." }) as HTMLButtonElement).disabled).toBe(true);
 });
+it("renders multi-line notes in the detail view as lines of plain text", () => {
+  const notes = "First line\nSecond line\n<b>not bold</b>";
+  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(ContentCard, { content: { ...item, type: "youtube", link: "https://youtu.be/dQw4w9WgXcQ", notes }, setcardopen: vi.fn() })))));
+  const rendered = screen.getByText(/First line/);
+  expect(rendered.textContent).toBe(notes);
+  expect(rendered.className).toContain("whitespace-pre-wrap");
+  expect(rendered.querySelector("b")).toBeNull();
+});
 it("can edit notes on a link captured without a user title", async () => {
   vi.mocked(request).mockResolvedValue({ message: "Updated." });
   function Editor() { const context = useContext(AuthContext); return h(AuthContext.Provider, { value: { ...context, token: "synthetic", editData: item } }, h(EditContent, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() })); }
