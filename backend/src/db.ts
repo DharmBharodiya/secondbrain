@@ -144,6 +144,15 @@ ConversationSchema.index({ userId: 1, updatedAt: -1 }, { name: "conversations_ow
 // Counted from the last message, so a conversation in use does not disappear.
 ConversationSchema.index({ updatedAt: 1 }, { name: "conversations_ttl", expireAfterSeconds: CONVERSATION_TTL_SECONDS });
 
+// Pairs of items the owner marked as not related. The lower ID is always "a", so a pair has one record.
+const EchoDismissalSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  a: { type: Schema.Types.ObjectId, ref: "Content", required: true },
+  b: { type: Schema.Types.ObjectId, ref: "Content", required: true },
+  createdAt: { type: Date, required: true },
+}, { versionKey: false });
+EchoDismissalSchema.index({ userId: 1, a: 1, b: 1 }, { name: "echo_dismissals_pair", unique: true });
+
 const StarredSchema = new mongoose.Schema({
   contentId: {
     type: mongoose.Types.ObjectId,
@@ -212,6 +221,7 @@ const LinkModel = model("Links", LinkSchema);
 const ContentModel = model("Content", ContentSchema);
 const EmbeddingModel = model("Embedding", EmbeddingSchema, "embeddings");
 const ConversationModel = model("Conversation", ConversationSchema, "conversations");
+const EchoDismissalModel = model("EchoDismissal", EchoDismissalSchema, "echo_dismissals");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -223,6 +233,7 @@ export {
   ContentModel,
   EmbeddingModel,
   ConversationModel,
+  EchoDismissalModel,
   LinkModel,
   TagModel,
   StarModel,

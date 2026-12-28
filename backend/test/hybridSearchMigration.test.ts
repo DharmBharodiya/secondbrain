@@ -30,7 +30,7 @@ async function seed() {
   await models.JobModel.create([{ type: "enrich-content", payload: {}, dedupeKey: `enrich:${ids[2]}` }, { type: "other", payload: {}, dedupeKey: `embed:${ids[3]}` }]);
   return { ids, user };
 }
-it("are registered in order, before 012 and 013", () => { expect(migrations.slice(9).map(item => item.id)).toEqual([migration.id, embeddingJobsMigration.id, "012-account-deletions", "013-conversations"]); });
+it("are registered in order, before later migrations", () => { expect(migrations.slice(9).map(item => item.id)).toEqual([migration.id, embeddingJobsMigration.id, "012-account-deletions", "013-conversations", "014-echo-dismissals"]); });
 it("dry run reports counts and writes nothing", async () => {
   await seed(); const before = await all(); const lines: string[] = [];
   await runMigrations(db(), [migration, embeddingJobsMigration], { action: "up", dryRun: true, logDatabase: false, log: line => lines.push(line) });

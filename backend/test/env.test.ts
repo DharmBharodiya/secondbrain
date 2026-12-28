@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_ECHO_MIN_SIMILARITY } from "../src/config/embeddingDefaults.js";
 
 const valid = {
   MONGODB_URI: "mongodb://127.0.0.1:27017/archive_security_test",
@@ -22,7 +23,7 @@ describe("O02/S03 validated configuration", () => {
   });
   it("reads the search weights and rejects impossible ones", async () => {
     const { loadEnv } = await import("../src/config/env.js");
-    expect(loadEnv(valid)).toMatchObject({ SEARCH_MIN_SIMILARITY: 0.65, SEARCH_LEXICAL_WEIGHT: 0.25, SEARCH_LEXICAL_TOP: 50 });
+    expect(loadEnv(valid)).toMatchObject({ SEARCH_MIN_SIMILARITY: 0.65, SEARCH_LEXICAL_WEIGHT: 0.25, SEARCH_LEXICAL_TOP: 50, ECHO_MIN_SIMILARITY: DEFAULT_ECHO_MIN_SIMILARITY });
     expect(loadEnv({ ...valid, SEARCH_LEXICAL_WEIGHT: "0", SEARCH_LEXICAL_TOP: "10" })).toMatchObject({ SEARCH_LEXICAL_WEIGHT: 0, SEARCH_LEXICAL_TOP: 10 });
     expect(() => loadEnv({ ...valid, SEARCH_LEXICAL_WEIGHT: "-1" })).toThrow(/SEARCH_LEXICAL_WEIGHT/);
     expect(() => loadEnv({ ...valid, SEARCH_LEXICAL_TOP: "51" })).toThrow(/SEARCH_LEXICAL_TOP/);

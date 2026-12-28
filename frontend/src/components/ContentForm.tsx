@@ -11,7 +11,7 @@ import type { ContentItem, ContentType } from "../api/types";
 
 interface ContentFormProps {
   showClose?: boolean; initialValue?: string;
-  handleClick: () => void; onContentAdded?: () => void;
+  handleClick: () => void; onContentAdded?: (contentId?: string) => void;
   contentFormOpenFunction: (value: boolean) => void;
   onOpenExisting?: (item: ContentItem) => void;
 }
@@ -61,7 +61,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
     try {
       if (!token) { setMessage("Sign in to save content."); return; }
       const result = await mutation.mutateAsync({ token, formData: body });
-      reset(); setSucceeded(true); setMessage(result); onContentAdded?.(); contentFormOpenFunction(false);
+      reset(); setSucceeded(true); setMessage(result.message); onContentAdded?.(result.contentId); contentFormOpenFunction(false);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Failed to add content"); }
   };
   return <div className="text-black w-full max-w-80 md:w-100 md:max-w-none min-w-0 p-5 rounded-md relative bg-white">

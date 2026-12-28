@@ -79,7 +79,7 @@ it("React Query polls pending results and stops when enrichment is done", async 
 it("shows detail metadata and disables Refresh preview during the request", async () => {
   vi.mocked(request).mockImplementation(() => new Promise(() => {}));
   localStorage.setItem("token", "synthetic");
-  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(ContentCard, { content: { ...item, meta: { ...item.meta, author: "Author" } }, setcardopen: vi.fn() })))));
+  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(ContentCard, { content: { ...item, meta: { ...item.meta, author: "Author" } }, setcardopen: vi.fn(), onOpenItem: vi.fn() })))));
   expect(screen.getByText("By Author")).toBeTruthy();
   const button = screen.getByRole("button", { name: "Refresh preview" });
   await userEvent.setup().click(button);
@@ -88,7 +88,7 @@ it("shows detail metadata and disables Refresh preview during the request", asyn
 });
 it("renders multi-line notes in the detail view as lines of plain text", () => {
   const notes = "First line\nSecond line\n<b>not bold</b>";
-  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(ContentCard, { content: { ...item, type: "youtube", link: "https://youtu.be/dQw4w9WgXcQ", notes }, setcardopen: vi.fn() })))));
+  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(ContentCard, { content: { ...item, type: "youtube", link: "https://youtu.be/dQw4w9WgXcQ", notes }, setcardopen: vi.fn(), onOpenItem: vi.fn() })))));
   const rendered = screen.getByText(/First line/);
   expect(rendered.textContent).toBe(notes);
   expect(rendered.className).toContain("whitespace-pre-wrap");

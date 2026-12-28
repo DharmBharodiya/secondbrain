@@ -6,7 +6,7 @@ import { cosineSimilarity } from "./ranking.js";
 import { decodeVector } from "./vectors.js";
 
 export interface VectorMatch { contentId: string; score: number }
-export interface VectorSearchOptions { limit: number; minScore: number; only?: ReadonlySet<string> }
+export interface VectorSearchOptions { limit: number; minScore: number; only?: ReadonlySet<string>; exclude?: ReadonlySet<string> }
 // Every call names one owner. An implementation must never read another owner's vectors.
 export interface VectorIndex {
   hasVectors(userId: Types.ObjectId): Promise<boolean>;
@@ -43,9 +43,9 @@ export class BruteForceVectorIndex implements VectorIndex {
     return entries;
   }
   async hasVectors(userId: Types.ObjectId) { return (await this.load(userId)).length > 0; }
-  async search(userId: Types.ObjectId, query: Float32Array, { limit, minScore, only }: VectorSearchOptions) {
+  async search(userId: Types.ObjectId, query: Float32Array, { limit, minScore, only, exclude }: VectorSearchOptions) {
     return (await this.load(userId))
-      .filter(entry => !only || only.has(entry.contentId))
+      .filter(entry => (!only || only.has(entry.contentId)) && !exclude?.has(entry.contentId))
       .map(entry => ({ contentId: entry.contentId, score: cosineSimilarity(query, entry.vector) }))
       .filter(match => match.score >= minScore)
       .sort((a, b) => b.score - a.score || a.contentId.localeCompare(b.contentId))

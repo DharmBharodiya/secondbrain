@@ -35,6 +35,7 @@ async function seed(name: string, items = 2) {
     { type: "embed-library", payload: { userId: id } },
   ]);
   await saveTurn(userId, undefined, `${name} question`, "Answer [1]", [{ n: 1, itemId: contents[0]!._id, quote: name }]);
+  await models.EchoDismissalModel.create({ userId, a: contents[0]!._id, b: contents[1]!._id, createdAt: new Date() });
   const db = mongoose.connection.db!;
   await db.collection(backups[0]!).insertOne({ userId, contentId: contents[0]!._id });
   await db.collection(backups[1]!).insertOne({ _id: contents[0]!._id, assignedId: `archive/${name}-0` });
@@ -50,12 +51,12 @@ async function stored({ user, contents }: Seeded) {
     users: await models.UserModel.countDocuments({ _id: userId }), contents: await models.ContentModel.countDocuments({ userId }),
     stars: await models.StarModel.countDocuments(own), comments: await models.CommentModel.countDocuments({ userId }),
     boards: await models.LinkModel.countDocuments({ userId }), embeddings: await models.EmbeddingModel.countDocuments(own),
-    conversations: await models.ConversationModel.countDocuments({ userId }),
+    conversations: await models.ConversationModel.countDocuments({ userId }), dismissals: await models.EchoDismissalModel.countDocuments({ userId }),
     jobs: await models.JobModel.countDocuments({ type: { $ne: "delete-account" }, $or: [{ "payload.userId": String(userId) }, { "payload.contentId": { $in: ids.map(String) } }] }),
     starBackups: await db.collection(backups[0]!).countDocuments(own), assetBackups: await db.collection(backups[1]!).countDocuments({ _id: { $in: ids } }),
   };
 }
-const nothing = { users: 0, contents: 0, stars: 0, comments: 0, boards: 0, embeddings: 0, conversations: 0, jobs: 0, starBackups: 0, assetBackups: 0 };
+const nothing = { users: 0, contents: 0, stars: 0, comments: 0, boards: 0, embeddings: 0, conversations: 0, dismissals: 0, jobs: 0, starBackups: 0, assetBackups: 0 };
 const mark = (userId: unknown) => models.UserModel.updateOne({ _id: userId }, { deletedAt: new Date() });
 
 it.each([
@@ -115,7 +116,7 @@ it("deletes everything of that user in every collection, and nothing of anyone e
   await remove(owner.token).expect(202);
   expect(await work()).toBe(true);
   expect(await stored(owner)).toEqual(nothing);
-  expect(await stored(other)).toEqual({ users: 1, contents: 2, stars: 1, comments: 1, boards: 1, embeddings: 2, conversations: 1, jobs: 3, starBackups: 1, assetBackups: 1 });
+  expect(await stored(other)).toEqual({ users: 1, contents: 2, stars: 1, comments: 1, boards: 1, embeddings: 2, conversations: 1, dismissals: 1, jobs: 3, starBackups: 1, assetBackups: 1 });
   expect((await models.CommentModel.find().lean()).map(comment => comment.shareId)).toEqual(["other-board"]);
   expect(destroy.mock.calls.map(([id]) => id).sort()).toEqual(["archive/owner-0", "archive/owner-1"]);
   expect(await jobs()).toEqual([expect.objectContaining({ status: "done", payload: { userId: String(owner.user._id) } })]);

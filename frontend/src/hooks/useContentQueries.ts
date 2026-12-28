@@ -8,6 +8,7 @@ import type { LoginInput, SignupInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
 import { patchContent, invalidateContent, contentData, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
+import { forgetEchoesOf } from "../api/echoes";
 import { updateProfile } from "../api/profileCache";
 import {
   LoginService,
@@ -282,6 +283,7 @@ export const useDeleteContent = () => {
     mutationFn: (params: DeleteContentProps) => DeleteContentService(params),
     onSuccess: (_result, { token, contentId }) => {
       removeContent(client, token, contentId);
+      forgetEchoesOf(client, token, contentId);
       void invalidateContent(client, token);
     },
   });
@@ -362,6 +364,7 @@ export const useUpdateAiFeatures = () => {
     onSuccess: (_result, { token, aiFeaturesEnabled }) => {
       client.setQueryData<UserResult>(["user", token], current => current?.user ? { ...current, user: { ...current.user, aiFeaturesEnabled } } : current);
       void client.invalidateQueries({ queryKey: ["contentSearch", token] });
+      void client.invalidateQueries({ queryKey: ["echoes", token] });
     },
     // The setting may have been saved even if the request failed, so show what the server has.
     onError: (_error, { token }) => client.invalidateQueries({ queryKey: ["user", token] }),

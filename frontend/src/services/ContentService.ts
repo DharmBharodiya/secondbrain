@@ -32,8 +32,8 @@ export function OpenContentService(token: string, contentId: string) {
 export async function TriageContentService(token: string, contentId: string) {
   return (await request<MessageResult>(`/content/${contentId}/triage`, { token, method: "POST" })).message;
 }
-export async function UploadContentService({ token, formData }: { token: string; formData: FormData }) {
-  return (await request<MessageResult>("/content", { token, method: "POST", body: formData })).message;
+export function UploadContentService({ token, formData }: { token: string; formData: FormData }) {
+  return request<MessageResult & { contentId?: string }>("/content", { token, method: "POST", body: formData });
 }
 export async function UpdateContentService(contentId: string, token: string, data: UpdateContentProps) {
   return (await request<MessageResult>("/content/" + contentId, { token, method: "PUT", body: JSON.stringify(data) })).message || "Content updated successfully";

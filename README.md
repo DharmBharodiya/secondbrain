@@ -68,7 +68,7 @@ Names only; required settings and optional defaults are documented in the linked
 | Scope | Names |
 | --- | --- |
 | Backend required | `MONGODB_URI`, `JWT_SECRET` or `JWT_SECRET_USER`, `CLOUD_NAME`, `API_KEY`, `API_SECRET`, `CORS_ORIGINS`, `PUBLIC_APP_URL` |
-| Backend optional | `GEMINI_API_KEY` (without it, Ask is unavailable and search matches words only), `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS`, `ASK_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP` |
+| Backend optional | `GEMINI_API_KEY` (without it, Ask is unavailable and search matches words only), `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS`, `ASK_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP`, `ECHO_MIN_SIMILARITY` |
 | Frontend production build | `VITE_API_URL` |
 
 ## Testing and builds
@@ -94,6 +94,8 @@ npm.cmd --prefix frontend run build
 npm.cmd --prefix backend run eval:embed
 npm.cmd --prefix backend run eval:search
 ```
+
+`eval:echoes` is also offline. It checks the similarity threshold for related items on half of the same items and rewrites [docs/ECHOES_EVAL.md](docs/ECHOES_EVAL.md); CI runs it with `--check`. After an intended change, use `eval:echoes -- --update-baseline`. The other half was scored once, with `--half-b`.
 
 ## Project structure
 

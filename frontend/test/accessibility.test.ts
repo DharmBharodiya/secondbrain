@@ -34,7 +34,7 @@ function mount(element: React.ReactNode) {
 it.each([
   ["Dashboard", () => h(Dashboard)],
   ["ContentForm", () => h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() })],
-  ["ContentCard", () => h(ContentCard, { content: item, setcardopen: vi.fn() })],
+  ["ContentCard", () => h(ContentCard, { content: item, setcardopen: vi.fn(), onOpenItem: vi.fn() })],
   ["ShareBoard", () => h(Routes, null, h(Route, { path: "/brain/:shareId", element: h(ShareBoard) }))],
 ] as const)("%s has no serious or critical axe violations", async (_name, element) => {
   mount(element());

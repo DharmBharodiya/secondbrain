@@ -1,0 +1,8 @@
+{
+  "model": "gemini-embedding-2",
+  "dims": 768,
+  "threshold": 0.74,
+  "precision": 1,
+  "coverage": 0.41,
+  "shown": 61
+}
