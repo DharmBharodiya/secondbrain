@@ -93,9 +93,9 @@ Migration **010-hybrid-search** prepares search and is **safe to run while the p
 
 Migration **011-embedding-jobs** must run **after the new version is deployed**. It enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job and items of users who turned AI features off. It first repairs `tagNames` for items that the previous version saved or edited after 010 ran. Dry-run reports `tagNamesToSet` and `jobsToEnqueue`. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. `down` changes no data: queued jobs are left to finish.
 
-Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 012 first; `up` applies both again.
+Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 013 (if applied) and then 012 first; `up` applies all of them again.
 
-Migration **012-conversations** creates `conversations_owner_recent` on `{userId:1, updatedAt:-1}` and the TTL index `conversations_ttl` on `{updatedAt:1}`, which deletes Ask conversations 30 days after their last message. It is safe to run while the previous version is live, and must run before `POST /ask` is used in production: without it conversations are **never** deleted. `down` drops both indexes and keeps the conversations.
+Migration **013-conversations** creates `conversations_owner_recent` on `{userId:1, updatedAt:-1}` and the TTL index `conversations_ttl` on `{updatedAt:1}`, which deletes Ask conversations 30 days after their last message. It is safe to run while the previous version is live, and must run before `POST /ask` is used in production: without it conversations are **never** deleted. `down` drops both indexes and keeps the conversations.
 
 ### Order for releasing 010 and 011
 
@@ -111,9 +111,9 @@ npm.cmd run migrate:dry
 npm.cmd run migrate:up -- --confirm-db archive_dev
 ```
 
-If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011, unless 012 has been applied: then run it twice) and then `migrate:up` to enqueue the jobs again.
+If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011, unless later migrations have been applied: run it once for each of those first) and then `migrate:up` to enqueue the jobs again.
 
-To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 down and up again: unchanged items under the same model are skipped without a provider call.
+To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 (and any later migrations, first) down and up again: unchanged items under the same model are skipped without a provider call.
 
 `down` rolls back the **latest applied migration only**. Review its plan and confirm each rollback separately:
 
@@ -123,7 +123,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 012, then 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 013, then 012, then 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 

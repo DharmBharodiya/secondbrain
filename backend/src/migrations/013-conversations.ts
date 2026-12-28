@@ -7,7 +7,7 @@ const indexes = [
 
 // Adds only what the previous version ignores, so it can run while that version is serving traffic.
 export const conversationsMigration: Migration = {
-  id: "012-conversations",
+  id: "013-conversations",
   async plan(db, direction): Promise<Record<string, number>> {
     const existing = (await Promise.all(indexes.map(index => hasIndex(db, "conversations", index.name)))).filter(Boolean).length;
     return direction === "down" ? { indexesToDrop: existing } : { indexesToCreate: indexes.length - existing };

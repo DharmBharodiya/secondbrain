@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import mongoose from "mongoose";
 import { api, createUser, models } from "./helpers.js";
 import { sweepEnrichment } from "../src/jobs/enrichmentSweep.js";
-import { conversationsMigration as migration } from "../src/migrations/012-conversations.js";
+import { conversationsMigration as migration } from "../src/migrations/013-conversations.js";
 import { migrations } from "../src/migrations/index.js";
 import { readHistory, saveTurn } from "../src/modules/ask/conversations.js";
 
@@ -88,7 +88,7 @@ it("removes a deleted account's conversations and keeps everyone else's", async 
   await models.UserModel.deleteOne({ _id: user._id }); await sweepEnrichment({});
   expect((await models.ConversationModel.find().lean()).map(row => row.title)).toEqual(["kept"]);
 });
-it("migration 012 creates the same indexes as the model, and only those", async () => {
+it("migration 013 creates the same indexes as the model, and only those", async () => {
   const db = mongoose.connection.db!, collection = models.ConversationModel.collection;
   const named = async () => (await collection.indexes()).filter(index => index.name !== "_id_").map(({ name, key, expireAfterSeconds }) => ({ name, key, expireAfterSeconds }));
   const fromModel = await named();
