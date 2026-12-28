@@ -1,9 +1,11 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, type KeyboardEvent } from "react";
 import { Command, defaultFilter } from "cmdk";
 import { NotebookPen } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
-import { usePaletteSearch, useRecentContent } from "../../hooks/useContentQueries";
+import { useMarkOpened, usePaletteSearch, useRecentContent } from "../../hooks/useContentQueries";
 import { isRateLimited, rateLimitedMessage } from "../../api/queryClient";
+import { httpURL } from "../../features/content/providers/url";
+import { isMac } from "../../lib/platform";
 import type { ContentItem, ContentPage } from "../../api/types";
 import { CommandRow, ItemRow } from "./PaletteRows";
 import { useCommands, type PaletteCommand, type PaletteHandlers } from "./useCommands";
@@ -15,7 +17,7 @@ const STRONG_MATCH = 0.5;
 type Row = { id: string; item: ContentItem } | (PaletteCommand & { item?: undefined });
 const itemRow = (item: ContentItem): Row => ({ id: `item:${item._id}`, item });
 
-export default function CommandPalette(props: PaletteHandlers & { close: (then: () => void) => void }) {
+export default function CommandPalette(props: PaletteHandlers & { close: (then?: () => void) => void }) {
   const { close, onOpenItem, onCapture } = props;
   const { token } = useContext(AuthContext);
   const [input, setInput] = useState("");
@@ -60,10 +62,22 @@ export default function CommandPalette(props: PaletteHandlers & { close: (then: 
   const [selection, setSelection] = useState({ list, id: "" });
   const selected = selection.list === list && ids.includes(selection.id) ? selection.id : ids[0] ?? "";
 
+  const markOpened = useMarkOpened();
   const open = (item: ContentItem) => close(() => onOpenItem(item));
+  // The library runs the selected row on Enter, so only the modified Enter is handled here.
+  const openSource = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return;
+    const item = groups.flatMap(({ rows }) => rows).find(row => row.id === selected)?.item;
+    const url = item && httpURL(item.link);
+    if (!url) return; // Without a link this acts like Enter.
+    event.preventDefault();
+    window.open(url.href, "_blank", "noopener,noreferrer");
+    if (token) markOpened.mutate({ token, contentId: item._id });
+    close();
+  };
 
   return <Command label="Search your archive or run an action" shouldFilter={false} vimBindings={false} className="flex min-h-0 flex-1 flex-col"
-    value={selected} onValueChange={id => setSelection({ list, id })}>
+    value={selected} onValueChange={id => setSelection({ list, id })} onKeyDown={openSource}>
     <Command.Input autoFocus value={input} onValueChange={change} maxLength={100} placeholder="Search or run an action..."
       className="w-full border-b border-gray-400/40 bg-transparent py-4 pr-14 pl-4 text-base outline-none" />
     <div role="status" className="px-4 text-sm [&>p]:pt-3">
@@ -79,5 +93,8 @@ export default function CommandPalette(props: PaletteHandlers & { close: (then: 
         {rows.map(row => row.item ? <ItemRow key={row.id} id={row.id} item={row.item} onSelect={() => open(row.item)} /> : <CommandRow key={row.id} command={row} />)}
       </Command.Group>)}
     </Command.List>
+    <p className="hidden gap-4 border-t border-gray-400/40 px-4 py-2 text-xs opacity-80 md:flex">
+      <span>↑↓ Move</span><span>Enter Open</span><span>{isMac() ? "⌘" : "Ctrl"} Enter Open link in new tab</span><span>Esc Close</span>
+    </p>
   </Command>;
 }
