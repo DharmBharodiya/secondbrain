@@ -14,6 +14,7 @@ vi.mock("../src/app.js", () => ({ buildApp: () => ({ listen: mocks.listen }) }))
 vi.mock("../src/jobs/queue.js", () => ({ Worker: class { start = mocks.workerStart; stop = mocks.workerStop; } }));
 vi.mock("../src/enrichment/handler.js", () => ({ enrichContent: vi.fn(), reconcileEnrichment: vi.fn() }));
 vi.mock("../src/modules/search/embeddings.js", () => ({ embedContent: vi.fn(), embedLibrary: vi.fn(), purgeEmbeddings: vi.fn() }));
+vi.mock("../src/modules/account/deletion.js", () => ({ deleteAccount: vi.fn() }));
 vi.mock("../src/jobs/enrichmentSweep.js", () => ({ sweepEnrichment: vi.fn(), ensureEnrichmentSweep: vi.fn(async () => {}) }));
 
 let signalListeners: Map<string, NodeJS.SignalsListener[]>;
