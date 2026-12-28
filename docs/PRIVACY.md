@@ -43,7 +43,7 @@ A failed job is retried up to five times, and a sweep every ten minutes queues i
 
 **What stays:**
 
-- an image Cloudinary failed to delete. The failure does not stop the deletion; it is logged as `asset_cleanup_failed` with the image's ID, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
+- an image Cloudinary failed to delete. The failure does not stop the deletion: the image's ID, with nothing about the user, goes into `pending_asset_deletions` and is retried for about seven days. After that it is marked failed, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
 - images from before image IDs were stored, if migration 004 has not recorded an ID for them
 - tag names that other users' items also use. Tags are shared and have no owner
 - the finished job, holding only the user ID, for seven days

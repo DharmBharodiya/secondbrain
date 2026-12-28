@@ -36,9 +36,11 @@ async function deleteContentBatch(userId: mongoose.Types.ObjectId) {
   if (!items.length) return false;
   const ids = items.map(item => item._id);
   const assets = items.filter(item => item.imagePublicId);
-  // deleteAsset logs failures with the asset's ID and never throws.
+  // Failures are recorded and retried separately, so they do not hold up the account.
   for (let start = 0; start < assets.length; start += assetConcurrency) {
-    await Promise.all(assets.slice(start, start + assetConcurrency).map(item => deleteAsset(item.imagePublicId!, item.imageResourceType || "image")));
+    const handled = await Promise.all(assets.slice(start, start + assetConcurrency).map(item => deleteAsset(item.imagePublicId!, item.imageResourceType || "image")));
+    // Keep the items, which hold the only other copy of the image IDs, until this job is retried.
+    if (handled.includes(false)) throw new Error("Unable to record a failed asset deletion");
   }
   await StarModel.deleteMany({ contentId: { $in: ids } });
   await EmbeddingModel.deleteMany({ contentId: { $in: ids } });

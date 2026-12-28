@@ -171,6 +171,17 @@ JobSchema.index({ status: 1, runAt: 1 }, { name: "jobs_due" });
 JobSchema.index({ lockedUntil: 1 }, { name: "jobs_lease" });
 JobSchema.index({ dedupeKey: 1 }, { name: "jobs_dedupe", unique: true, sparse: true });
 JobSchema.index({ updatedAt: 1 }, { name: "jobs_done_ttl", expireAfterSeconds: 604800, partialFilterExpression: { status: "done" } });
+// Images Cloudinary failed to delete. The ID is "<resource type>:<public ID>", so an asset is recorded once.
+const AssetDeletionSchema = new Schema({
+  _id: { type: String, required: true },
+  publicId: { type: String, required: true },
+  resourceType: { type: String, required: true },
+  status: { type: String, enum: ["pending", "failed"], required: true },
+  attempts: { type: Number, required: true },
+  firstFailedAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+});
+const AssetDeletionModel = model("AssetDeletion", AssetDeletionSchema, "pending_asset_deletions");
 const JobModel = model("Job", JobSchema, "jobs");
 const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
@@ -180,6 +191,7 @@ const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
 export {
+  AssetDeletionModel,
   JobModel,
   UserModel,
   ContentModel,
