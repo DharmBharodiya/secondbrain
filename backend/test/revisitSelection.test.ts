@@ -105,6 +105,30 @@ describe("diversity", () => {
   });
 });
 
+describe("anniversary place", () => {
+  const year = new Date("2025-12-28T09:00:00Z"), halfYear = new Date("2026-06-28T09:00:00Z");
+  const busy = () => Array.from({ length: 10 }, () => make({ intent: "try" }));
+  const codes = (items: RevisitItem[], perDay = 5) => selectRevisit(items, context(), perDay).map(({ reason }) => reason.code);
+  it.each([3, 5, 7])("keeps one of %i places for an anniversary, however many stronger reasons there are", perDay => {
+    expect(codes([...busy(), make({ createdAt: halfYear })], perDay)).toEqual([...Array(perDay - 1).fill("try_unopened"), "saved_six_months_ago"]);
+    expect(codes(busy(), perDay)).toEqual(Array(perDay).fill("try_unopened"));
+  });
+  it("is one place only, and one year comes before six months", () => {
+    expect(codes([...busy(), make({ createdAt: halfYear }), make({ createdAt: year }), make({ createdAt: year })])).toEqual([...Array(4).fill("try_unopened"), "saved_one_year_ago"]);
+    expect(codes([make({ createdAt: halfYear }), make({ createdAt: year })])).toEqual(["saved_one_year_ago", "saved_six_months_ago"]);
+  });
+  it("gives the anniversary as the reason for an item that also has a stronger one, and lists it once", () => {
+    expect(codes([make({ intent: "try", createdAt: year })])).toEqual(["saved_one_year_ago"]);
+  });
+  it("skips items that are resting, done or archived", () => {
+    for (const fields of [{ lastRevisitShownAt: ago(1) }, { revisitDoneAt: ago(9) }, { archivedAt: ago(9) }]) expect(codes([make({ createdAt: year, ...fields })])).toEqual([]);
+  });
+  it("counts towards the limit of two of a type", () => {
+    const items = [make({ createdAt: year, type: "note" }), ...Array.from({ length: 3 }, () => make({ intent: "try", type: "note" })), make({ intent: "learn" }), make({ intent: "learn" })];
+    expect(codes(items)).toEqual(["try_unopened", "learn_unopened", "learn_unopened", "saved_one_year_ago"]);
+  });
+});
+
 describe("calendar", () => {
   it("accepts IANA names only", () => {
     for (const zone of ["Asia/Kolkata", "America/New_York", "UTC"]) expect(isTimeZone(zone)).toBe(true);

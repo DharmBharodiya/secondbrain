@@ -35,13 +35,18 @@ it("keeps every promise over 30 days with the fixture library", async () => {
   // Kept apart from the database, so that the checks do not rely on what they are checking.
   const finished = new Set<string>(), restingUntil = new Map<string, number>(), snoozes = new Map<string, number>();
   const reasons = new Map<RevisitReason, number>(), actions = new Map<string, number>(), sizes: number[] = [], seen = new Set<string>();
-  let shown = 0;
+  let shown = 0, anniversaryDays = 0;
   for (let n = 0; n < DAYS; n++) {
     vi.setSystemTime(start + n * DAY); const now = Date.now();
     const list = (await readToday(userId))!;
     expect(list.date).toBe(new Date(now).toISOString().slice(0, 10)); expect(list.entries.length).toBeLessThanOrEqual(PER_DAY); expect(list.remaining).toBe(list.entries.length);
     const groups = list.entries.flatMap(({ item }) => [`type:${item.type}`, ...(item.link ? [`site:${new URL(item.link).hostname}`] : [])]);
     for (const group of groups) expect(groups.filter(other => other === group).length).toBeLessThanOrEqual(2);
+    // Fixture items are saved at noon, so these are the whole calendar days one year and six months back.
+    const past = [`2025-${list.date.slice(5)}`, list.date.replace("-12-", "-06-")];
+    const anniversaries = saved.filter(item => past.includes(item.createdAt.toISOString().slice(0, 10)) && !finished.has(String(item._id)) && (restingUntil.get(String(item._id)) ?? 0) <= now);
+    if (anniversaries.length) anniversaryDays++;
+    expect(list.entries.some(entry => entry.reasonCode.startsWith("saved_"))).toBe(anniversaries.length > 0);
     for (const { item, reasonCode, reason } of list.entries) {
       expect(finished.has(item.id)).toBe(false); expect(restingUntil.get(item.id) ?? 0).toBeLessThanOrEqual(now); expect(reason).not.toBe("");
       reasons.set(reasonCode, (reasons.get(reasonCode) ?? 0) + 1); seen.add(item.id);
@@ -65,7 +70,7 @@ it("keeps every promise over 30 days with the fixture library", async () => {
 
   // docs/REVISIT.md quotes these results, so it has to change with them.
   const table = [
-    `| Items shown | ${shown} (${seen.size} different) |`, `| Items per day | ${Math.min(...sizes)} to ${Math.max(...sizes)} |`,
+    `| Items shown | ${shown} (${seen.size} different) |`, `| Items per day | ${Math.min(...sizes)} to ${Math.max(...sizes)} |`, `| Days with an anniversary | ${anniversaryDays} |`,
     ...revisitReasons.map(code => `| Reason \`${code}\` | ${reasons.get(code) ?? 0} |`),
     ...["done", "later", "letgo", "open", "ignore"].map(step => `| Script: ${step} | ${actions.get(step) ?? 0} |`),
   ].join("\n");

@@ -16,7 +16,7 @@ An item can be on today's list if all of these hold:
 
 ## Reasons
 
-An item that fits several reasons gets the first one in this table.
+An item that fits several reasons gets the first one in this table, except for the [anniversary place](#order-and-size).
 
 | Reason | When it applies | What you read | Weight |
 | --- | --- | --- | --- |
@@ -38,7 +38,9 @@ Details:
 
 **Score = weight × age factor.** The age factor grows evenly from 1.00 for something saved today to 1.10 for something saved a year ago or earlier. That is less than the gap between any two weights, so the reason always decides first and age only orders items with the same reason, oldest first. Remaining ties are settled by item ID.
 
-The list takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. This variety is a preference, not a promise: if it leaves fewer than three items, the remaining places go to the next highest scores, whatever their type or site. A library of nothing but articles still gets a full list.
+**One place is kept for an anniversary.** An anniversary lasts a single day, and stronger reasons would often crowd it out. So if any item was saved exactly one year or six months ago, the best one is on the list, and the anniversary is the reason shown even if the item also fits a stronger one. One year comes before six months. Other anniversary items compete for the remaining places by score as usual, and without any anniversary the place is not held back.
+
+The list then takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. The anniversary item counts too. This variety is a preference, not a promise: if it leaves fewer than three items, the remaining places go to the next highest scores, whatever their type or site. A library of nothing but articles still gets a full list.
 
 ## One list per day
 
@@ -62,17 +64,18 @@ Choosing a second action for the same item replaces the first. Yesterday's list 
 
 [`revisitSimulation.test.ts`](../backend/test/revisitSimulation.test.ts) runs the real service for 30 days (2 to 31 December 2026, five items a day) over the 200 synthetic items used to evaluate search, with every seventh item starred. A script takes the shown cards in turn: done, later, open, let go, later, ignore, done.
 
-It checks every day that no item came back before its wait or the 3-day rest ended, that done and archived items never returned, that the size and variety limits held, and that the list was unchanged in the evening. All of these held, and every reason appeared at least once:
+It checks every day that no item came back before its wait or the 3-day rest ended, that done and archived items never returned, that the size and variety limits held, that an anniversary was listed on exactly the days when an item with one was available (not resting, done or archived), and that the list was unchanged in the evening. All of these held, and every reason appeared at least once:
 
 | Measure | Result |
 | --- | --- |
 | Items shown | 150 (97 different) |
 | Items per day | 5 to 5 |
+| Days with an anniversary | 3 |
 | Reason `try_unopened` | 65 |
-| Reason `learn_unopened` | 41 |
+| Reason `learn_unopened` | 39 |
 | Reason `starred_unopened` | 15 |
 | Reason `related_recent` | 8 |
-| Reason `saved_one_year_ago` | 1 |
+| Reason `saved_one_year_ago` | 3 |
 | Reason `saved_six_months_ago` | 1 |
 | Reason `not_opened_lately` | 19 |
 | Script: done | 43 |
@@ -81,7 +84,7 @@ It checks every day that no item came back before its wait or the 3-day rest end
 | Script: open | 22 |
 | Script: ignore | 21 |
 
-The library has many unopened items to try and to learn, so those reasons fill most places. The test fails if these numbers change without this table changing too.
+The library has many unopened items to try and to learn, so those reasons fill most places. Before a place was kept for anniversaries, `saved_one_year_ago` appeared once instead of three times. The test fails if these numbers change without this table changing too.
 
 ## API
 

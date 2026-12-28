@@ -68,14 +68,16 @@ export const rules: readonly Rule[] = [
   } },
 ];
 
+const anniversaryRules = rules.filter(({ code }) => code === "saved_one_year_ago" || code === "saved_six_months_ago");
+
 /** At most 10% extra, which is less than the gap to the next rule. It only orders items with the same reason. */
 export const ageFactor = (days: number) => 1 + AGE_BONUS * Math.min(Math.max(days, 0), AGE_BONUS_DAYS) / AGE_BONUS_DAYS;
 
 /** Null when nothing about the item gives a reason to bring it back today. */
-export function scoreItem(item: RevisitItem, context: RevisitContext): Selected | null {
+export function scoreItem(item: RevisitItem, context: RevisitContext, from = rules): Selected | null {
   const today = context.toLocalDate(context.now), savedOn = context.toLocalDate(item.createdAt);
   const facts = { item, today, savedOn, age: daysBetween(savedOn, today), context };
-  for (const { code, weight, explain } of rules) {
+  for (const { code, weight, explain } of from) {
     const reason = explain(facts);
     if (reason) return { item, reason: { code, ...reason }, score: weight * ageFactor(facts.age) };
   }
@@ -89,9 +91,12 @@ function groupsOf({ type, link }: RevisitItem) {
 // The ID settles ties, so the same library always gives the same list.
 const byScore = (a: Selected, b: Selected) => b.score - a.score || (a.item.id < b.item.id ? -1 : 1);
 export function selectRevisit(items: RevisitItem[], context: RevisitContext, perDay: number) {
-  const ranked = items.filter(item => isCandidate(item, context.now)).flatMap(item => scoreItem(item, context) ?? []).sort(byScore);
+  const candidates = items.filter(item => isCandidate(item, context.now));
+  // An anniversary lasts one day, so the best one has a place of its own, even if the item also has a stronger reason.
+  const [anniversary] = candidates.flatMap(item => scoreItem(item, context, anniversaryRules) ?? []).sort(byScore);
+  const ranked = candidates.filter(item => item !== anniversary?.item).flatMap(item => scoreItem(item, context) ?? []).sort(byScore);
   const used = new Map<string, number>(), selected: Selected[] = [];
-  for (const candidate of ranked) {
+  for (const candidate of anniversary ? [anniversary, ...ranked] : ranked) {
     if (selected.length === perDay) break;
     const groups = groupsOf(candidate.item);
     if (groups.some(group => (used.get(group) ?? 0) >= MAX_PER_GROUP)) continue;
