@@ -34,6 +34,7 @@ Settings → **Delete account** (`DELETE /user`) asks for the current password a
 
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
+- tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
 - their own stars, their comments on any board, everyone's comments on their board, their board link, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
@@ -44,7 +45,7 @@ A failed job is retried up to five times, and a sweep every ten minutes queues i
 
 - an image Cloudinary failed to delete. The failure does not stop the deletion; it is logged as `asset_cleanup_failed` with the image's ID, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
 - images from before image IDs were stored, if migration 004 has not recorded an ID for them
-- tag names, which are shared by all users and have no owner
+- tag names that other users' items also use. Tags are shared and have no owner
 - the finished job, holding only the user ID, for seven days
 - server logs, database backups, and anything Google has already received
 

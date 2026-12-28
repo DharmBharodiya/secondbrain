@@ -3,6 +3,7 @@ import { CommentModel, ContentModel, EmbeddingModel, JobModel, LinkModel, StarMo
 import { enqueue, type Payload } from "../../jobs/queue.js";
 import { getLogger } from "../../logger.js";
 import { deleteAsset } from "../../utils/assets.js";
+import { deleteOrphanTags } from "../../utils/tags.js";
 import { vectorIndex } from "../search/vectorIndex.js";
 
 export const DELETE_CONFIRMATION = "delete my account";
@@ -31,7 +32,7 @@ export async function resumeAccountDeletions() {
 }
 
 async function deleteContentBatch(userId: mongoose.Types.ObjectId) {
-  const items = await ContentModel.find({ userId }).select("imagePublicId imageResourceType").limit(batchSize).lean();
+  const items = await ContentModel.find({ userId }).select("imagePublicId imageResourceType tags").limit(batchSize).lean();
   if (!items.length) return false;
   const ids = items.map(item => item._id);
   const assets = items.filter(item => item.imagePublicId);
@@ -47,6 +48,8 @@ async function deleteContentBatch(userId: mongoose.Types.ObjectId) {
   await ContentModel.db.collection("migration_004_assets_backup").deleteMany({ _id: { $in: ids } });
   // Last, because a retry finds everything above through the items.
   await ContentModel.deleteMany({ _id: { $in: ids }, userId });
+  // Tags still used by this user's next batch or by anyone else are kept. The sweep covers an interruption here.
+  await deleteOrphanTags([...new Map(items.flatMap(item => item.tags ?? []).map(id => [String(id), id])).values()]);
   return true;
 }
 

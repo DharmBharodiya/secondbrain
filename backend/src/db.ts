@@ -38,6 +38,9 @@ const TagSchema = new Schema({
     required: true,
     unique: true,
   },
+  // Internal, for removing tags that no item uses any more. See utils/tags.ts.
+  usedAt: Date,
+  checkedAt: Date,
 });
 
 const LinkSchema = new Schema({

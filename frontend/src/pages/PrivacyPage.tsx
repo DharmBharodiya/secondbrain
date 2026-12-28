@@ -36,7 +36,7 @@ const PrivacyPage = () => {
       <h2 className="mt-8 mb-2 text-xl font-semibold">Your data</h2>
       <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item.</p>
       <p className="mt-3">You can also delete your whole account in Settings. This can't be undone. You are signed out everywhere and your public board disappears straight away. We then delete your saves, uploaded images, stars, comments, board link and every comment on your board, search data and finally your username and password, usually within a few minutes. If something goes wrong, we keep retrying. The one exception is an image that Cloudinary fails to delete: we log it so it can be removed by hand.</p>
-      <p className="mt-3">A few things are not removed: tag names, which are shared between accounts and not linked to you; and what other companies have already received, such as text sent to Google. A record holding only your old account number is deleted a week later.</p>
+      <p className="mt-3">A few things are not removed: tag names that other people's saves also use, which are not linked to you; and what other companies have already received, such as text sent to Google. A record holding only your old account number is deleted a week later.</p>
 
       <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
     </main>

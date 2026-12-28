@@ -5,7 +5,6 @@ import {
   ContentModel,
   LinkModel,
   UserModel,
-  TagModel,
   StarModel,
   CommentModel,
 } from "../db.js";
@@ -22,6 +21,7 @@ import multer from "multer";
 import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
 import { deleteAsset } from "../utils/assets.js";
+import { useTags } from "../utils/tags.js";
 import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
@@ -303,23 +303,8 @@ router.post(
         fileUrl = uploaded.secure_url;
       }
 
-      let tagIds: mongoose.Types.ObjectId[] = [];
-
       const tagsArray = tags ?? [];
-
-      if (tagsArray && tagsArray.length > 0) {
-        for (let tagname of tagsArray) {
-          let tag = await TagModel.findOne({ title: tagname });
-
-          if (!tag) {
-            tag = await TagModel.create({
-              title: tagname,
-            });
-          }
-
-          tagIds.push(tag._id);
-        }
-      }
+      const tagIds = await useTags(tagsArray);
 
       const content = await ContentModel.create({
         title: title,
@@ -327,7 +312,7 @@ router.post(
         type: type,
         notes: notes || null,
         userId: new mongoose.Types.ObjectId(userId),
-        tags: tagIds || [],
+        tags: tagIds,
         tagNames: tagsArray,
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
@@ -469,24 +454,11 @@ router.put(
         req.body,
       );
 
-      let tagIds: mongoose.Types.ObjectId[] = [];
-      if (tags) {
-        for (let tagname of tags) {
-          let tag = await TagModel.findOne({ title: tagname });
-
-          if (!tag) {
-            tag = await TagModel.create({ title: tagname });
-          }
-
-          tagIds.push(tag._id);
-        }
-      }
-
       const updateData: any = {};
       if (title !== undefined) updateData.title = title;
       if (type !== undefined) updateData.type = type;
       if (link !== undefined) updateData.link = link;
-      if (tags !== undefined) Object.assign(updateData, { tags: tagIds, tagNames: tags ?? [] });
+      if (tags !== undefined) Object.assign(updateData, { tags: await useTags(tags ?? []), tagNames: tags ?? [] });
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
