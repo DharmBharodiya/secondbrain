@@ -2,13 +2,13 @@ import { Input } from "./ui/Fields";
 import { AiFeaturesField } from "./ui/AiFeatures";
 import { BoardTaglineField } from "./ui/BoardTagline";
 import { useMutation } from "@tanstack/react-query";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { useUpdateAiFeatures, useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
 import { ExportData, UpdatePassword } from "../services/ContentService";
 import { downloadExport } from "../api/downloadExport";
 
-const Settings = ({ username, aiFeaturesEnabled }: { username: string; aiFeaturesEnabled?: boolean }) => {
+const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { username: string; aiFeaturesEnabled?: boolean; startAtTagline?: boolean }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"success" | "error">("error");
@@ -17,6 +17,17 @@ const Settings = ({ username, aiFeaturesEnabled }: { username: string; aiFeature
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const { token, theme, setToken } = useContext(AuthContext);
+
+  const taglineForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!startAtTagline) return;
+    // Waits a frame so the dialog first records where to return focus when it closes.
+    const frame = requestAnimationFrame(() => {
+      taglineForm.current?.querySelector("input")?.focus({ preventScroll: true });
+      taglineForm.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [startAtTagline]);
 
   const updateMutation = useUpdateUsername();
   const quoteMutation = useUpdateSharedQuote();
@@ -202,7 +213,7 @@ const Settings = ({ username, aiFeaturesEnabled }: { username: string; aiFeature
       </form>
 
       {/* Update Shared Quote Section */}
-      <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdateSharedQuote(); }}>
+      <form ref={taglineForm} className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdateSharedQuote(); }}>
         <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
         <button
           className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"

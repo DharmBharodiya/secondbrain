@@ -57,6 +57,7 @@ const Dashboard = () => {
   const [openedItem, setOpenedItem] = useState<ContentItem>();
   const [shareMessage, setShareMessage] = useState("");
   const [settings, setSettings] = useState(false);
+  const [editingTagline, setEditingTagline] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const { folders } = useContext(FolderContent);
@@ -108,6 +109,8 @@ const Dashboard = () => {
   };
 
   const username = UserDetails?.user?.username ?? "";
+  const tagline = UserDetails?.user?.sharedQuote?.trim();
+  const editTagline = () => { setEditingTagline(true); setSettings(true); context.setSettingsOpened(true); };
 
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -175,7 +178,7 @@ const Dashboard = () => {
     <div ref={dashboardRoot} className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
 
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
-      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} aiFeaturesEnabled={UserDetails?.user?.aiFeaturesEnabled} /></Suspense></Modal>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); if (!open) setEditingTagline(false); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} aiFeaturesEnabled={UserDetails?.user?.aiFeaturesEnabled} startAtTagline={editingTagline} /></Suspense></Modal>
       <div className="h-screen w-full min-w-0 flex flex-col flex-1">
         <main ref={contentScrollRef} className="p-4 md:p-6 md:pt-10 flex items-center flex-col h-screen w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto">
           <div className="dashboard-title mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
@@ -204,6 +207,10 @@ const Dashboard = () => {
             You're searching very fast. Wait a moment and try again. <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
           </p>}
           <div className="dashboard-share-feedback mb-3 min-h-6">
+            {UserDetails?.user && <div className="mb-1 flex items-center gap-2 text-xs">
+              <p className="min-w-0 truncate opacity-70"><span className="sr-only">Board tagline: </span>{tagline ? `“${tagline}”` : "No tagline"}</p>
+              <button type="button" onClick={editTagline} className="shrink-0 cursor-pointer py-1 underline">Edit in Settings</button>
+            </div>}
             {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
               : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
               : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">Access Sharable Link</a> : null}
