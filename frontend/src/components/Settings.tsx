@@ -11,7 +11,7 @@ import { downloadExport } from "../api/downloadExport";
 import { ApiError } from "../api/client";
 import { isRateLimited } from "../api/queryClient";
 
-const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { username: string; aiFeaturesEnabled?: boolean; startAtTagline?: boolean }) => {
+const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; aiFeaturesEnabled?: boolean; startAt?: "tagline" | "ai" }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"success" | "error">("error");
@@ -23,15 +23,17 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
 
   const exportButton = useRef<HTMLButtonElement>(null);
   const taglineForm = useRef<HTMLFormElement>(null);
+  const aiSection = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!startAtTagline) return;
+    if (!startAt) return;
     // Waits a frame so the dialog first records where to return focus when it closes.
     const frame = requestAnimationFrame(() => {
-      taglineForm.current?.querySelector("input")?.focus({ preventScroll: true });
-      taglineForm.current?.scrollIntoView({ block: "center" });
+      const section = startAt === "ai" ? aiSection.current : taglineForm.current;
+      section?.querySelector("input")?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [startAtTagline]);
+  }, [startAt]);
 
   const updateMutation = useUpdateUsername();
   const quoteMutation = useUpdateSharedQuote();
@@ -190,7 +192,7 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
           onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
       </section>
 
-      <section className="ml-10 mb-12 max-w-md">
+      <section ref={aiSection} className="ml-10 mb-12 max-w-md">
         <h2 className="text-orange-500 text-lg font-semibold mb-3">AI features:</h2>
         {/* Disabled until the saved choice is known. */}
         <AiFeaturesField checked={aiMutation.isPending ? aiMutation.variables.aiFeaturesEnabled : aiFeaturesEnabled ?? false}

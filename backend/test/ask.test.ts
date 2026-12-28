@@ -93,6 +93,16 @@ it.each([["provider_busy", 503, "provider_busy"], ["rate_limited", 503, "provide
     const { body } = await ask("sourdough").expect(status);
     expect(body).toEqual({ error: { code, message }, message }); expect(await models.ConversationModel.countDocuments()).toBe(0);
   });
+it("does not store an answer whose request was cancelled", async () => {
+  const { ask, save } = await owner(); await save("Sourdough");
+  let finish!: (text: string) => void;
+  generate.mockReturnValueOnce(new Promise(done => { finish = done; }));
+  const pending = ask("sourdough"); pending.end(() => {});
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledOnce());
+  pending.abort(); await new Promise(done => setTimeout(done, 100)); finish(reply("Yes [i1]."));
+  await new Promise(done => setTimeout(done, 200));
+  expect(await models.ConversationModel.countDocuments()).toBe(0);
+});
 it("allows 30 questions an hour and 100 a day for each user", async () => {
   const [hourly, daily] = askLimiters;
   const first = await owner("first"), second = await owner("second"), third = await owner("third");

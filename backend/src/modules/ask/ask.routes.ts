@@ -40,6 +40,8 @@ askRouter.post("/ask", AuthMiddleware, ...askLimiters, async (req: CustomRequest
   try {
     const { answer, citations, confidence, outcome, droppedRefs } = await ask({ userId, question, history, log: req.log });
     if (droppedRefs || outcome === "failed") req.log.warn({ outcome, droppedRefs }, "Ask reply needed correction");
+    // Cancelled while waiting. The user never saw this answer, so it must not turn up in the conversation.
+    if (res.closed) return;
     const id = await saveTurn(userId, conversationId, question, answer, citations.map(({ n, item, quote }) => ({ n, itemId: item._id, ...(quote ? { quote } : {}) })), confidence);
     return res.json({ answer, citations: citations.map(({ item, ...rest }) => ({ ...rest, item: toCitedItem(item) })), confidence, conversationId: id } satisfies AskResponse);
   } catch (error) {
