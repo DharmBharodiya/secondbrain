@@ -34,7 +34,9 @@ const PrivacyPage = () => {
       <p className="mt-3">When you save a link, our server visits that page to fetch its title and description. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
 
       <h2 className="mt-8 mb-2 text-xl font-semibold">Your data</h2>
-      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Archive does not have a button to delete a whole account yet.</p>
+      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item.</p>
+      <p className="mt-3">You can also delete your whole account in Settings. This can't be undone. You are signed out everywhere and your public board disappears straight away. We then delete your saves, uploaded images, stars, comments, board link, search data and finally your username and password, usually within a few minutes. If something goes wrong, we keep retrying. The one exception is an image that Cloudinary fails to delete: we log it so it can be removed by hand.</p>
+      <p className="mt-3">A few things are not removed: tag names, which are shared between accounts and not linked to you; comments other people wrote on your board, which nobody can open any more; and what other companies have already received, such as text sent to Google. A record holding only your old account number is deleted a week later.</p>
 
       <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
     </main>

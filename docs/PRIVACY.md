@@ -20,9 +20,34 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
 - search matches words only, and AI chat returns `ai_unavailable`.
 
-The data export includes the setting. Archive has no account-deletion feature yet; when an account is removed from the database, a sweep that runs every ten minutes deletes its vectors, and its queued jobs send nothing.
+The data export includes the setting. Deleting the account also stops all AI use at once; see [Deleting an account](#deleting-an-account).
 
 Turning it back on queues their items again, three seconds apart. Opting out cannot take back what Google has already received.
+
+## Deleting an account
+
+Settings → **Delete account** (`DELETE /user`) asks for the current password and the phrase `delete my account`, and is limited to five attempts per 15 minutes per user. It cannot be undone.
+
+**At once:** every session ends, sign-in stops working, the public board and its comments return 404, and nothing more is sent to Gemini.
+
+**In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes, for that user only:
+
+- their items, with everyone's stars on them, and the items' vectors and jobs
+- their uploaded images on Cloudinary
+- their own stars, their comments on any board, their board link, and jobs that name them
+- their entries in the backup collections of migrations 001 and 004
+- last, the user record. Until then the username stays taken.
+
+A failed job is retried up to five times, and a sweep every ten minutes queues it again for as long as the user record exists. The job needs a running worker (`WORKER_ENABLED`).
+
+**What stays:**
+
+- an image Cloudinary failed to delete. The failure does not stop the deletion; it is logged as `asset_cleanup_failed` with the image's ID, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
+- images from before image IDs were stored, if migration 004 has not recorded an ID for them
+- tag names, which are shared by all users and have no owner
+- comments other people wrote on the deleted board, which can no longer be opened
+- the finished job, holding only the user ID, for seven days
+- server logs, database backups, and anything Google has already received
 
 ## Search by meaning (embeddings)
 
