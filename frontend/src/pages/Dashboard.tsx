@@ -39,7 +39,7 @@ import IntentChips from "../components/ui/IntentChips";
 import IntentLabel from "../components/ui/IntentLabel";
 import { intentDetails, type Intent } from "../lib/intents";
 import { contentKeys } from "../api/contentCache";
-import { isRateLimited } from "../api/queryClient";
+import { isRateLimited, rateLimitedMessage } from "../api/queryClient";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -214,7 +214,7 @@ const Dashboard = () => {
             </div>
           </header>
           {searchLimited && <p role="alert" className="-mt-2 md:-mt-6 mb-4 w-full text-center text-sm">
-            You're searching very fast. Wait a moment and try again. <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
+            {rateLimitedMessage} <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
           </p>}
           <div className="dashboard-share-feedback mb-3 min-h-6">
             <div className="mb-2 text-sm">

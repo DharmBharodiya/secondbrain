@@ -23,6 +23,10 @@ export function ItemRow({ id, item, onSelect }: { id: string; item: ContentItem;
       <span className="block truncate">{displayTitle(item)}</span>{" "}
       <span className="block truncate text-xs opacity-80">{item.meta?.siteName || typeLabels[item.type]}</span>
     </span>
+    {!!item.matchReasons?.length && <span className="flex max-w-28 shrink-0 flex-wrap justify-end gap-1">
+      <span className="sr-only">Matched:</span>
+      {item.matchReasons.map(reason => <span key={reason} className="rounded-full bg-gray-500/20 px-2 py-0.5 text-xs">{reason}</span>)}
+    </span>}
   </Command.Item>;
 }
 export function CommandRow({ command: { id, name, icon: Icon, count, run } }: { command: PaletteCommand }) {

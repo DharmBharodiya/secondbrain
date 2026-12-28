@@ -15,7 +15,7 @@ function pagePath(path: string, options: PageOptions) {
 }
 export async function FetchContentService(token: string, options: PageOptions = {}): Promise<ContentPage> {
   if (options.search) {
-    const result = await request<{ searchResults: ContentItem[]; nextCursor: string | null; starredIds?: string[] }>(pagePath("/content/search", options), { token, signal: options.signal });
+    const result = await request<{ searchResults: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: ContentPage["mode"] }>(pagePath("/content/search", options), { token, signal: options.signal });
     return { ...result, contents: result.searchResults };
   }
   return request<ContentPage>(pagePath("/content", options), { token, signal: options.signal });
