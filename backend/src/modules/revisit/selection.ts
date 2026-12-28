@@ -7,6 +7,8 @@ export const QUIET_DAYS = 60;
 /** How long an item rests after being shown, and how recent a save or open must be to bring up related items. */
 export const RECENT_MS = 3 * DAY_MS;
 export const MAX_PER_GROUP = 2;
+/** A varied list shorter than this is filled up without regard to variety. */
+export const MIN_LISTED = 3;
 const AGE_BONUS = 0.1, AGE_BONUS_DAYS = 365;
 
 export interface RevisitItem {
@@ -84,10 +86,10 @@ function groupsOf({ type, link }: RevisitItem) {
   const site = link && URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, "") : "";
   return [`type:${type}`, ...(site ? [`site:${site}`] : [])];
 }
+// The ID settles ties, so the same library always gives the same list.
+const byScore = (a: Selected, b: Selected) => b.score - a.score || (a.item.id < b.item.id ? -1 : 1);
 export function selectRevisit(items: RevisitItem[], context: RevisitContext, perDay: number) {
-  const ranked = items.filter(item => isCandidate(item, context.now)).flatMap(item => scoreItem(item, context) ?? [])
-    // The ID settles ties, so the same library always gives the same list.
-    .sort((a, b) => b.score - a.score || (a.item.id < b.item.id ? -1 : 1));
+  const ranked = items.filter(item => isCandidate(item, context.now)).flatMap(item => scoreItem(item, context) ?? []).sort(byScore);
   const used = new Map<string, number>(), selected: Selected[] = [];
   for (const candidate of ranked) {
     if (selected.length === perDay) break;
@@ -96,5 +98,9 @@ export function selectRevisit(items: RevisitItem[], context: RevisitContext, per
     for (const group of groups) used.set(group, (used.get(group) ?? 0) + 1);
     selected.push(candidate);
   }
-  return selected;
+  // Variety is a preference: a library of one kind still gets a full list.
+  if (selected.length < Math.min(MIN_LISTED, perDay)) {
+    selected.push(...ranked.filter(candidate => !selected.includes(candidate)).slice(0, perDay - selected.length));
+  }
+  return selected.sort(byScore);
 }

@@ -87,6 +87,19 @@ describe("diversity", () => {
     const items = ["https://a.example/1", "https://www.a.example/2", "https://a.example/3", "https://b.example/1", null, null, null].map(link => make({ intent: "try", link }));
     expect(selectRevisit(items, context(), 7).map(({ item }) => item.link)).toEqual(["https://a.example/1", "https://www.a.example/2", "https://b.example/1", null, null, null]);
   });
+  it.each([3, 5, 7])("fills all %i places by score when a library holds only articles", perDay => {
+    const items = Array.from({ length: 10 }, (_, i) => make({ intent: "try", type: "article", link: `https://a.example/${i}`, createdAt: ago(100 - i) }));
+    expect(selectRevisit(items, context(), perDay).map(({ item }) => item.id)).toEqual(items.slice(0, perDay).map(item => item.id));
+    expect(selectRevisit(items.slice(0, 2), context(), perDay)).toHaveLength(2);
+  });
+  it("fills up in score order, and only when fewer than three varied items were found", () => {
+    const articles = Array.from({ length: 4 }, () => make({ intent: "try", type: "article" })), note = make({ intent: "learn", type: "note" });
+    const types = (items: RevisitItem[]) => selectRevisit(items, context(), 5).map(({ item }) => item.type);
+    expect(types([...articles, note])).toEqual(["article", "article", "note"]);
+    expect(types([make({ starred: true, type: "article" }), ...articles])).toEqual(Array(5).fill("article"));
+    const starred = make({ starred: true, type: "article" });
+    expect(selectRevisit([starred, ...articles], context(), 5).at(-1)!.item.id).toBe(starred.id);
+  });
   it.each([3, 5, 7])("never lists more than %i", perDay => {
     expect(selectRevisit(Array.from({ length: 20 }, () => make({ intent: "try" })), context(), perDay)).toHaveLength(perDay);
   });

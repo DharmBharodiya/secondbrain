@@ -38,7 +38,7 @@ Details:
 
 **Score = weight × age factor.** The age factor grows evenly from 1.00 for something saved today to 1.10 for something saved a year ago or earlier. That is less than the gap between any two weights, so the reason always decides first and age only orders items with the same reason, oldest first. Remaining ties are settled by item ID.
 
-The list takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. The limit is never relaxed, so a library with only one type of item gets at most two a day.
+The list takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. This variety is a preference, not a promise: if it leaves fewer than three items, the remaining places go to the next highest scores, whatever their type or site. A library of nothing but articles still gets a full list.
 
 ## One list per day
 
