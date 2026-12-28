@@ -29,9 +29,10 @@ import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
+import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
 import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -140,7 +141,8 @@ router.post("/signin", signinLimiter, async (req, res) => {
 
     const passwordMatch = await bcrypt.compare(password, verifiedUser.password);
 
-    if (!passwordMatch) {
+    // Checked after the password, so the response does not reveal that the account is being deleted.
+    if (!passwordMatch || verifiedUser.deletedAt) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
@@ -249,6 +251,23 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
   }
 
   res.status(200).json({ message: "Shared quote updated successfully." });
+});
+
+const accountDeletionSchema = z.object({ password: z.string().min(1), confirmation: z.string() });
+router.delete("/user", AuthMiddleware, accountDeletionLimiter, async (req: CustomRequest, res) => {
+  const { password, confirmation } = accountDeletionSchema.parse(req.body);
+  if (confirmation !== DELETE_CONFIRMATION) {
+    const message = `Type "${DELETE_CONFIRMATION}" to confirm.`;
+    return res.status(400).json({ error: { code: "confirmation_mismatch", message }, message });
+  }
+  const user = await UserModel.findById(req.userId).select("+password").lean();
+  // Not a 401: the session is still valid, and clients sign out on that status.
+  if (!user || !await bcrypt.compare(password, user.password)) {
+    const message = "Password is incorrect.";
+    return res.status(403).json({ error: { code: "wrong_password", message }, message });
+  }
+  await requestAccountDeletion(user._id);
+  return res.status(202).json({ message: "Your account is closed. Its data is being deleted." });
 });
 
 router.put("/user/ai-features", AuthMiddleware, aiSettingLimiter, async (req: CustomRequest, res) => {
@@ -618,19 +637,19 @@ router.get("/brain/:shareId", async (req, res) => {
       return res.status(404).json({ message: "Sorry! No such brains." });
     }
 
+    const owner = await UserModel.findById(brain.userId)
+      .select("username sharedQuote deletedAt")
+      .lean();
+
+    if (!owner || owner.deletedAt) {
+      return res.status(404).json({ message: "Sorry! No such brains." });
+    }
+
     if (brain.share === true) {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
       }).sort({ createdAt: -1 }).select(publicContentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-
-      const owner = await UserModel.findById(brain.userId)
-        .select("username sharedQuote")
-        .lean();
-
-      if (!owner) {
-        return res.status(404).json({ message: "Sorry! No such brains." });
-      }
 
       const shareQuote = {
         username: owner.username,
@@ -842,8 +861,10 @@ const commentSchema = z.object({
   comment: z.string().trim().min(1).max(1000),
 });
 
-function getEnabledBoardByShareId(shareId: string) {
-  return LinkModel.findOne({ hash: shareId, share: true });
+async function getEnabledBoardByShareId(shareId: string) {
+  const board = await LinkModel.findOne({ hash: shareId, share: true });
+  if (!board || await UserModel.exists({ _id: board.userId, deletedAt: { $ne: null } })) return null;
+  return board;
 }
 
 router.post(

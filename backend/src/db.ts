@@ -28,6 +28,8 @@ const UserSchema = new Schema({
   },
   // Accounts from before this setting have no value, which means enabled. Read it with aiFeaturesOn().
   aiFeaturesEnabled: { type: Boolean, default: true },
+  // Set when the owner deletes the account. The delete-account job then removes the data and this document.
+  deletedAt: Date,
 });
 
 const TagSchema = new Schema({
