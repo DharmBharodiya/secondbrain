@@ -7,8 +7,6 @@ export const QUIET_DAYS = 60;
 /** How long an item rests after being shown, and how recent a save or open must be to bring up related items. */
 export const RECENT_MS = 3 * DAY_MS;
 export const MAX_PER_GROUP = 2;
-/** A varied list shorter than this is filled up without regard to variety. */
-export const MIN_LISTED = 3;
 const AGE_BONUS = 0.1, AGE_BONUS_DAYS = 365;
 
 export interface RevisitItem {
@@ -103,9 +101,7 @@ export function selectRevisit(items: RevisitItem[], context: RevisitContext, per
     for (const group of groups) used.set(group, (used.get(group) ?? 0) + 1);
     selected.push(candidate);
   }
-  // Variety is a preference: a library of one kind still gets a full list.
-  if (selected.length < Math.min(MIN_LISTED, perDay)) {
-    selected.push(...ranked.filter(candidate => !selected.includes(candidate)).slice(0, perDay - selected.length));
-  }
+  // Variety is a preference: places it leaves open go to the best of the rest.
+  selected.push(...ranked.filter(candidate => !selected.includes(candidate)).slice(0, perDay - selected.length));
   return selected.sort(byScore);
 }

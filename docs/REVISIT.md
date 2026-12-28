@@ -40,7 +40,7 @@ Details:
 
 **One place is kept for an anniversary.** An anniversary lasts a single day, and stronger reasons would often crowd it out. So if any item was saved exactly one year or six months ago, the best one is on the list, and the anniversary is the reason shown even if the item also fits a stronger one. One year comes before six months. Other anniversary items compete for the remaining places by score as usual, and without any anniversary the place is not held back.
 
-The list then takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. The anniversary item counts too. This variety is a preference, not a promise: if it leaves fewer than three items, the remaining places go to the next highest scores, whatever their type or site. A library of nothing but articles still gets a full list.
+The list then takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. The anniversary item counts too. This variety is a preference, not a promise: any places it leaves open go to the next highest scores, whatever their type or site. So a list is shorter than the number you chose only when no other item has a reason to come back that day, and a library of nothing but articles gets a full list too.
 
 ## One list per day
 
@@ -64,29 +64,31 @@ Choosing a second action for the same item replaces the first. Yesterday's list 
 
 ## A simulated month
 
-[`revisitSimulation.test.ts`](../backend/test/revisitSimulation.test.ts) runs the real service for 30 days (2 to 31 December 2026, five items a day) over the 200 synthetic items used to evaluate search, with every seventh item starred. A script takes the shown cards in turn: done, later, open, let go, later, ignore, done.
+[`revisitSimulation.test.ts`](../backend/test/revisitSimulation.test.ts) runs the real service for 30 days (2 to 31 December 2026) over the 200 synthetic items used to evaluate search, with every seventh item starred. It does so twice: with the whole library and five items a day, and with only its articles and seven items a day. A script takes the shown cards in turn: done, later, open, let go, later, ignore, done.
 
-It checks every day that no item came back before its wait or the 3-day rest ended, that done and archived items never returned, that the size and variety limits held, that an anniversary was listed on exactly the days when an item with one was available (not resting, done or archived), and that the list was unchanged in the evening. All of these held, and every reason appeared at least once:
+It checks every day that no item came back before its wait or the 3-day rest ended, that done and archived items never returned, that no list was longer than it should be, that a list was short only when no other item had a reason (not checked for "related"), that an anniversary was listed on exactly the days when an item with one was available (not resting, done or archived), and that the list was unchanged in the evening. All of these held. In the mixed library no list needed more than two items of a type or site, and every reason appeared at least once:
 
-| Measure | Result |
-| --- | --- |
-| Items shown | 150 (97 different) |
-| Items per day | 5 to 5 |
-| Days with an anniversary | 3 |
-| Reason `try_unopened` | 65 |
-| Reason `learn_unopened` | 39 |
-| Reason `starred_unopened` | 15 |
-| Reason `related_recent` | 8 |
-| Reason `saved_one_year_ago` | 3 |
-| Reason `saved_six_months_ago` | 1 |
-| Reason `not_opened_lately` | 19 |
-| Script: done | 43 |
-| Script: later | 43 |
-| Script: letgo | 21 |
-| Script: open | 22 |
-| Script: ignore | 21 |
+| Measure | Whole library, 5 a day | Articles only, 7 a day |
+| --- | --- | --- |
+| Items in the library | 200 | 113 |
+| Items shown | 150 (97 different) | 181 (107 different) |
+| Full days | 30 of 30 | 24 of 30 |
+| Items per day | 5 to 5 | 0 to 7 |
+| Days with an anniversary | 3 | 2 |
+| Reason `try_unopened` | 65 | 41 |
+| Reason `learn_unopened` | 39 | 80 |
+| Reason `starred_unopened` | 15 | 7 |
+| Reason `related_recent` | 8 | 5 |
+| Reason `saved_one_year_ago` | 3 | 2 |
+| Reason `saved_six_months_ago` | 1 | 0 |
+| Reason `not_opened_lately` | 19 | 46 |
+| Script: done | 43 | 51 |
+| Script: later | 43 | 52 |
+| Script: letgo | 21 | 26 |
+| Script: open | 22 | 26 |
+| Script: ignore | 21 | 26 |
 
-The library has many unopened items to try and to learn, so those reasons fill most places. Before a place was kept for anniversaries, `saved_one_year_ago` appeared once instead of three times. The test fails if these numbers change without this table changing too.
+The library has many unopened items to try and to learn, so those reasons fill most places. The articles-only library has 113 items, of which 77 are gone for good by the end of the month and others are put off, so at seven a day it runs out of items with a reason on some days. Before a place was kept for anniversaries, `saved_one_year_ago` appeared once instead of three times in the whole library. The test fails if these numbers change without this table changing too.
 
 ## API
 

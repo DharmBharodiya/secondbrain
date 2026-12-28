@@ -79,23 +79,29 @@ describe("scores", () => {
 });
 
 describe("diversity", () => {
-  it("takes at most two items of one type", () => {
+  it("prefers at most two items of one type", () => {
     const items = [...Array.from({ length: 5 }, () => make({ intent: "try", type: "article", createdAt: ago(200) })), make({ intent: "learn", type: "note" }), make({ intent: "learn", type: "quote" })];
-    expect(selectRevisit(items, context(), 5).map(({ item }) => item.type)).toEqual(["article", "article", "note", "quote"]);
+    const types = (perDay: number) => selectRevisit(items, context(), perDay).map(({ item }) => item.type);
+    expect(types(3)).toEqual(["article", "article", "note"]);
+    // A third article only comes in once every varied item has a place.
+    expect(types(5)).toEqual(["article", "article", "article", "note", "quote"]);
+    expect(types(7)).toEqual([...Array(5).fill("article"), "note", "quote"]);
   });
-  it("takes at most two items of one site, whatever their type, ignoring www", () => {
+  it("prefers at most two items of one site, whatever their type, ignoring www", () => {
     const items = ["https://a.example/1", "https://www.a.example/2", "https://a.example/3", "https://b.example/1", null, null, null].map(link => make({ intent: "try", link }));
-    expect(selectRevisit(items, context(), 7).map(({ item }) => item.link)).toEqual(["https://a.example/1", "https://www.a.example/2", "https://b.example/1", null, null, null]);
+    const links = (perDay: number) => selectRevisit(items, context(), perDay).map(({ item }) => item.link);
+    expect(links(5)).toEqual(["https://a.example/1", "https://www.a.example/2", "https://b.example/1", null, null]);
+    expect(links(7)).toEqual(items.map(item => item.link));
   });
   it.each([3, 5, 7])("fills all %i places by score when a library holds only articles", perDay => {
     const items = Array.from({ length: 10 }, (_, i) => make({ intent: "try", type: "article", link: `https://a.example/${i}`, createdAt: ago(100 - i) }));
     expect(selectRevisit(items, context(), perDay).map(({ item }) => item.id)).toEqual(items.slice(0, perDay).map(item => item.id));
-    expect(selectRevisit(items.slice(0, 2), context(), perDay)).toHaveLength(2);
+    expect(selectRevisit(items.slice(0, 2), context(), perDay)).toHaveLength(2); // Nothing left to add.
   });
-  it("fills up in score order, and only when fewer than three varied items were found", () => {
+  it("fills up with the best of the rest, in score order", () => {
     const articles = Array.from({ length: 4 }, () => make({ intent: "try", type: "article" })), note = make({ intent: "learn", type: "note" });
     const types = (items: RevisitItem[]) => selectRevisit(items, context(), 5).map(({ item }) => item.type);
-    expect(types([...articles, note])).toEqual(["article", "article", "note"]);
+    expect(types([...articles, note])).toEqual([...Array(4).fill("article"), "note"]);
     expect(types([make({ starred: true, type: "article" }), ...articles])).toEqual(Array(5).fill("article"));
     const starred = make({ starred: true, type: "article" });
     expect(selectRevisit([starred, ...articles], context(), 5).at(-1)!.item.id).toBe(starred.id);
@@ -123,9 +129,10 @@ describe("anniversary place", () => {
   it("skips items that are resting, done or archived", () => {
     for (const fields of [{ lastRevisitShownAt: ago(1) }, { revisitDoneAt: ago(9) }, { archivedAt: ago(9) }]) expect(codes([make({ createdAt: year, ...fields })])).toEqual([]);
   });
-  it("counts towards the limit of two of a type", () => {
+  it("counts towards the two of a type", () => {
     const items = [make({ createdAt: year, type: "note" }), ...Array.from({ length: 3 }, () => make({ intent: "try", type: "note" })), make({ intent: "learn" }), make({ intent: "learn" })];
-    expect(codes(items)).toEqual(["try_unopened", "learn_unopened", "learn_unopened", "saved_one_year_ago"]);
+    expect(codes(items, 4)).toEqual(["try_unopened", "learn_unopened", "learn_unopened", "saved_one_year_ago"]);
+    expect(codes(items)).toEqual(["try_unopened", "try_unopened", "learn_unopened", "learn_unopened", "saved_one_year_ago"]);
   });
 });
 
