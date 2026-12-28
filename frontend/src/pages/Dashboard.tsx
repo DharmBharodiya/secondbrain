@@ -32,6 +32,7 @@ import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
+import PaletteLauncher from "../components/palette/PaletteLauncher";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
 import IntentLabel from "../components/ui/IntentLabel";
@@ -199,6 +200,7 @@ const Dashboard = () => {
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
+              <PaletteLauncher />
             </div>
           </header>
           {searchLimited && <p role="alert" className="-mt-2 md:-mt-6 mb-4 w-full text-center text-sm">
