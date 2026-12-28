@@ -3,6 +3,14 @@ import { ContentModel, StarModel } from "../db.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "./contentDTO.js";
 import { page } from "./pagination.js";
 
+// Last opened first, as one short list without further pages.
+export async function readRecentlyOpened(userId: mongoose.Types.ObjectId, limit: number) {
+  const rows = await ContentModel.find({ userId, lastOpenedAt: { $ne: null } }).sort({ lastOpenedAt: -1, _id: -1 }).limit(limit)
+    .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+  const stars = await StarModel.find({ userId, contentId: { $in: rows.map(item => item._id) } }).select("contentId").lean();
+  return { contents: rows.map(toContentDTO), nextCursor: null, starredIds: stars.map(star => star.contentId!.toString()) };
+}
+
 export async function readContentPage(filter: Record<string, unknown> & { userId: mongoose.Types.ObjectId }, limit: number, starred = false) {
   if (!starred) {
     const rows = await ContentModel.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit + 1)

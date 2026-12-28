@@ -14,7 +14,7 @@ import type { CustomRequest } from "../middlewares/AuthMiddleware.js";
 import mongoose from "mongoose";
 import { generateBoardSlug } from "../utils/utils.js";
 import { pagination } from "../utils/pagination.js";
-import { readContentPage } from "../utils/contentPage.js";
+import { readContentPage, readRecentlyOpened } from "../utils/contentPage.js";
 import { requestError } from "../logger.js";
 import * as z from "zod";
 import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
@@ -395,7 +395,8 @@ router.get(
     const { limit, boundary } = pagination(req.query);
     const type = contentSchema.shape.type.optional().parse(req.query.type);
     const intent = intentSchema.optional().parse(req.query.intent);
-    const view = z.literal("inbox").optional().parse(req.query.view);
+    const view = z.enum(["inbox", "recent"]).optional().parse(req.query.view);
+    if (view === "recent") return res.json(await readRecentlyOpened(new mongoose.Types.ObjectId(req.userId), limit));
     res.json(await readContentPage({
       userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view ? inboxFilter() : {}),
     }, limit));

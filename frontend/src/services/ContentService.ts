@@ -2,19 +2,20 @@ import { request } from "../api/client";
 import type { Intent } from "../lib/intents";
 import type { ArchiveExport, ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null; intent?: Intent | null; why?: string | null }
-export interface PageOptions { cursor?: string | null; type?: string; intent?: Intent | null; view?: "inbox"; search?: string; starred?: boolean; signal?: AbortSignal }
+export interface PageOptions { cursor?: string | null; type?: string; intent?: Intent | null; view?: "inbox" | "recent"; limit?: number; search?: string; starred?: boolean; signal?: AbortSignal }
 function pagePath(path: string, options: PageOptions) {
   const params = new URLSearchParams();
   if (options.cursor) params.set("cursor", options.cursor);
   if (options.type && options.type !== "all") params.set("type", options.type);
   if (options.intent) params.set("intent", options.intent);
   if (options.view) params.set("view", options.view);
+  if (options.limit) params.set("limit", String(options.limit));
   if (options.search) { params.set("q", options.search); params.set("starred", String(!!options.starred)); }
   return path + (params.size ? "?" + params : "");
 }
 export async function FetchContentService(token: string, options: PageOptions = {}): Promise<ContentPage> {
   if (options.search) {
-    const result = await request<{ searchResults: ContentItem[]; nextCursor: string | null; starredIds?: string[] }>(pagePath("/content/search", options), { token, signal: options.signal });
+    const result = await request<{ searchResults: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: ContentPage["mode"] }>(pagePath("/content/search", options), { token, signal: options.signal });
     return { ...result, contents: result.searchResults };
   }
   return request<ContentPage>(pagePath("/content", options), { token, signal: options.signal });

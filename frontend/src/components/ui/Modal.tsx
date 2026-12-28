@@ -1,12 +1,16 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, type ReactNode, type ReactElement } from "react";
+import { useRef, type ReactNode, type ReactElement, type RefObject } from "react";
 import { X } from "lucide-react";
 
 interface ModalProps {
   open: boolean; onOpenChange: (open: boolean) => void; title: string;
   children: ReactNode; trigger?: ReactElement; className?: string;
+  // For content that focuses itself on mount, which hides the earlier focus from this component.
+  returnFocus?: RefObject<HTMLElement | null>;
+  // Runs after focus has returned, so another dialog opened here restores focus to the same place.
+  onClosed?: () => void;
 }
-export default function Modal({ open, onOpenChange, title, children, trigger, className }: ModalProps) {
+export default function Modal({ open, onOpenChange, title, children, trigger, className, returnFocus, onClosed }: ModalProps) {
   const previousFocus = useRef<HTMLElement | null>(null);
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
@@ -18,10 +22,12 @@ export default function Modal({ open, onOpenChange, title, children, trigger, cl
         onCloseAutoFocus={event => {
           if (!trigger) {
             event.preventDefault();
-            const target = previousFocus.current?.isConnected ? previousFocus.current
+            const previous = (returnFocus ?? previousFocus).current;
+            const target = previous?.isConnected ? previous
               : document.querySelector<HTMLElement>("[data-focus-fallback]") ?? document.querySelector<HTMLElement>('[aria-label="Open menu"]');
             target?.focus();
           }
+          onClosed?.();
         }}>
         <Dialog.Title className="sr-only">{title}</Dialog.Title>
         <Dialog.Close asChild><button type="button" aria-label={`Close ${title}`} className="absolute top-2 right-2 z-50 rounded-full bg-orange-600 text-white p-2"><X size={18} /></button></Dialog.Close>

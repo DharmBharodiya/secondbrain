@@ -6,7 +6,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { AuthContext } from "../Context/AuthContext";
 import { useContentLookup, useUploadNewContent } from "../hooks/useContentQueries";
-import { captureUrl, detectType } from "../lib/content";
+import { captureUrl, detectType, typeLabels } from "../lib/content";
 import type { ContentItem, ContentType } from "../api/types";
 
 interface ContentFormProps {
@@ -26,7 +26,6 @@ function UploadPreview({ file }: { file: File }) {
   useEffect(() => { const url = URL.createObjectURL(file); if (image.current) image.current.src = url; return () => URL.revokeObjectURL(url); }, [file]);
   return <img ref={image} alt={`Preview of ${file.name}`} className="mt-2 h-16 w-16 rounded-md object-cover" />;
 }
-const labels: Record<ContentType, string> = { youtube: "YouTube", twitter: "X", instagram: "Instagram", pinterest: "Pinterest", spotify: "Spotify", article: "Website", default: "Website", note: "Note", quote: "Quote", image: "Image" };
 export default function ContentForm({ handleClick, showClose = true, initialValue = "", onContentAdded, contentFormOpenFunction, onOpenExisting }: ContentFormProps) {
   const { token } = useContext(AuthContext);
   const [value, setValue] = useState(initialValue), [title, setTitle] = useState("");
@@ -71,7 +70,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
     <form className="mt-5 flex w-full flex-col gap-3" onSubmit={event => { event.preventDefault(); void submit(); }} onReset={event => { event.preventDefault(); reset(); }}>
       <label htmlFor={`${formId}-capture`} className="font-semibold">Paste a link or write a note</label>
       <textarea id={`${formId}-capture`} name="capture" autoFocus value={value} maxLength={5000} rows={3} className="w-full rounded-md border border-orange-600 p-3 text-lg" placeholder="Paste a link or write a note" onChange={event => { setValue(event.target.value); setMessage(""); }} />
-      <output className="w-fit rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-800" aria-label="Detected kind">{labels[kind]}</output>
+      <output className="w-fit rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-800" aria-label="Detected kind">{typeLabels[kind]}</output>
       {existing && <div role="status" aria-label="Already saved" className="rounded-md border border-orange-300 bg-orange-50 p-3 text-sm">
         <p>{Number.isFinite(savedAt.getTime()) ? `You saved this on ${savedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "You already saved this"}</p>
         <div className="mt-1 flex gap-4">
@@ -91,7 +90,7 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
       </div>
       <details><summary className="cursor-pointer text-sm text-orange-700">More options</summary>
         <Select label="Content type" name="type" value={override} disabled={mutation.isPending || succeeded} className="mt-2 w-full rounded-md border p-2" onChange={event => { const type = event.target.value as ContentType | ""; setOverride(type); if (type && type !== "image") clearFile(); }}>
-          <option value="">Auto-detect</option>{Object.entries(labels).map(([type, name]) => <option key={type} value={type}>{name}</option>)}
+          <option value="">Auto-detect</option>{Object.entries(typeLabels).map(([type, name]) => <option key={type} value={type}>{name}</option>)}
         </Select>
         {link && <Textarea label="Add your thoughts.." placeholder="Add your thoughts.." value={notes} maxLength={5000} onChange={event => setNotes(event.target.value)} className="mt-2 w-full rounded-md border p-2" />}
       </details>

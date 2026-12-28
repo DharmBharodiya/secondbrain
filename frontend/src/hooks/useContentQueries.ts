@@ -105,6 +105,20 @@ export const useInboxContent = (token: string, enabled: boolean) => {
   });
 };
 
+// Last opened first. Kept under a content key so edits and deletions elsewhere apply to it.
+export const useRecentContent = (token: string) => useQuery({
+  queryKey: ["userContent", token, { view: "recent" }],
+  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { view: "recent", limit: 5, signal })], pageParams: [null] }),
+  select: contentItems, enabled: !!token, staleTime: 0,
+});
+
+// Changing the query aborts the request for the previous one.
+export const usePaletteSearch = (token: string, search: string) => useQuery({
+  queryKey: ["contentSearch", token, { palette: search }],
+  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { search, limit: 8, signal })], pageParams: [null] }),
+  enabled: !!token && !!search, refetchOnWindowFocus: false,
+});
+
 export const useInboxCount = (token: string) => useQuery({
   queryKey: ["inboxCount", token], queryFn: ({ signal }) => InboxCountService(token, signal), enabled: !!token,
 });

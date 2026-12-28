@@ -31,12 +31,14 @@ import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
+import PaletteLauncher from "../components/palette/PaletteLauncher";
+import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
 import IntentLabel from "../components/ui/IntentLabel";
 import { intentDetails, type Intent } from "../lib/intents";
 import { contentKeys } from "../api/contentCache";
-import { isRateLimited } from "../api/queryClient";
+import { isRateLimited, rateLimitedMessage } from "../api/queryClient";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -60,7 +62,7 @@ const Dashboard = () => {
   const [editingTagline, setEditingTagline] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
-  const { folders } = useContext(FolderContent);
+  const { folders, setFolders } = useContext(FolderContent);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -106,6 +108,14 @@ const Dashboard = () => {
     setOpenedItem(mayLeaveList ? item : undefined);
     setSelectedContentId(item._id); setContentCardOpen(true);
     if (token) markOpened.mutate({ token, contentId: item._id });
+  };
+
+  // Going to a view shows all of it, so close what covers it and drop the search that would replace it.
+  const goTo = (view: DashboardView) => {
+    setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setChatOpen(false);
+    setSearch(""); setDebouncedSearch("");
+    setInboxOpened(view === "inbox"); setStarredOpened(view === "starred");
+    if (view === "library") { setFolders("all"); setIntentFilter(null); }
   };
 
   const username = UserDetails?.user?.username ?? "";
@@ -201,10 +211,12 @@ const Dashboard = () => {
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
+              <PaletteLauncher onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
+                onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => { setSettings(true); context.setSettingsOpened(true); }} />
             </div>
           </header>
           {searchLimited && <p role="alert" className="-mt-2 md:-mt-6 mb-4 w-full text-center text-sm">
-            You're searching very fast. Wait a moment and try again. <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
+            {rateLimitedMessage} <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
           </p>}
           <div className="dashboard-share-feedback mb-3 min-h-6">
             {UserDetails?.user && <div className="mb-1 flex items-center gap-2 text-xs">
