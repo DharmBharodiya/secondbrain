@@ -91,6 +91,18 @@ describe("Inbox window", () => {
   });
 });
 describe("opened", () => {
+  it("lists the owner's opened items, last opened first, up to the limit", async () => {
+    const other = await createUser("other");
+    const items = [];
+    for (const title of ["A", "B", "C", "Never opened"]) items.push(await add({ title }));
+    await models.ContentModel.create({ title: "Foreign", userId: other.user._id, lastOpenedAt: new Date() });
+    await models.StarModel.create({ userId: owner.user._id, contentId: items[1]!._id });
+    for (const index of [2, 0, 1]) { await call("post", `/content/${items[index]!._id}/opened`).expect(200); vi.setSystemTime(Date.now() + minute); }
+    const { body } = await call("get", "/content?view=recent").expect(200);
+    expect(titles(body.contents)).toEqual(["B", "A", "C"]); expect(body).toMatchObject({ nextCursor: null, starredIds: [String(items[1]!._id)] });
+    expect(titles((await call("get", "/content?view=recent&limit=2").expect(200)).body.contents)).toEqual(["B", "A"]);
+    await api.get("/api/v1/content?view=recent").expect(401);
+  });
   it("counts again only 10 minutes after the previous counted open, however often it is opened", async () => {
     const item = await add(); const start = Date.now(); const counts: number[] = [];
     for (const minutes of [0, 6, 9.99, 10, 16, 19, 20]) {

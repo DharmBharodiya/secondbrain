@@ -2,14 +2,16 @@ import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { TextSearch } from "lucide-react";
 import Modal from "../ui/Modal";
 import { AuthContext } from "../../Context/AuthContext";
+import type { PaletteHandlers } from "./useCommands";
 import { isPaletteShortcut, paletteShortcut } from "../../lib/platform";
 
 const CommandPalette = lazy(() => import("./CommandPalette"));
 
-export default function PaletteLauncher() {
+export default function PaletteLauncher(handlers: PaletteHandlers) {
   const { theme } = useContext(AuthContext);
   const [open, setOpen] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const afterClose = useRef<() => void>(undefined);
   const shortcut = paletteShortcut();
 
   useEffect(() => {
@@ -32,9 +34,10 @@ export default function PaletteLauncher() {
       <kbd className="hidden whitespace-nowrap font-sans md:inline">{shortcut.label}</kbd>
     </button>
     <Modal open={open} onOpenChange={setOpen} title="Command palette" returnFocus={returnFocus}
+      onClosed={() => { const next = afterClose.current; afterClose.current = undefined; next?.(); }}
       className={`fixed inset-0 z-[50001] flex h-dvh flex-col overflow-hidden md:inset-x-0 md:top-[12vh] md:bottom-auto md:mx-auto md:h-auto md:max-h-[70vh] md:w-full md:max-w-xl md:rounded-2xl md:shadow-2xl ${theme === "dark" ? "bg-neutral-900 text-white" : "bg-white text-black"}`}>
       <Suspense fallback={<p role="status" className="p-4">Loading...</p>}>
-        <CommandPalette />
+        <CommandPalette {...handlers} close={then => { afterClose.current = then; setOpen(false); }} />
       </Suspense>
     </Modal>
   </>;
