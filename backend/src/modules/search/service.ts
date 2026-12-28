@@ -6,6 +6,7 @@ import { EmbeddingError } from "../../integrations/llm.js";
 import { getLogger } from "../../logger.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../../utils/contentDTO.js";
 import type { SearchResult } from "../../shared/contentSchema.js";
+import { aiEnabledFor } from "./aiSetting.js";
 import { lexicalSearch, type OwnedFilter } from "./lexical.js";
 import { LruCache } from "./lruCache.js";
 import { wordReasons } from "./matchReasons.js";
@@ -17,7 +18,7 @@ export const SEARCH_LIMIT = 50;
 export const MIN_SEMANTIC_QUERY = 3;
 export interface SearchFilters { type?: string | undefined; intent?: string | undefined; starred?: boolean }
 export type EmbedQuery = (query: string) => Promise<Float32Array>;
-interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; fusion: Fusion; now?: () => number }
+interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; fusion: Fusion; now?: () => number; mayUseAi?: (userId: mongoose.Types.ObjectId) => Promise<boolean> }
 
 export function cachedQueryEmbedder(embed: EmbedQuery, options: { now?: () => number } = {}): EmbedQuery {
   const cache = new LruCache<Float32Array>({ maxWeight: 500, ttlMs: 10 * 60000, ...options });
@@ -31,11 +32,12 @@ export function cachedQueryEmbedder(embed: EmbedQuery, options: { now?: () => nu
   };
 }
 
-export function createSearchService({ index, embedQuery, minScore, fusion, now = Date.now }: Dependencies) {
+export function createSearchService({ index, embedQuery, minScore, fusion, now = Date.now, mayUseAi = async () => true }: Dependencies) {
   // Null means the vector stage could not run, so the answer rests on words alone.
   async function semanticSearch(filter: OwnedFilter, filtered: boolean, query: string): Promise<VectorMatch[] | null> {
     if ([...query.trim()].length < MIN_SEMANTIC_QUERY) return null;
     try {
+      if (!await mayUseAi(filter.userId)) return null;
       if (!await index.hasVectors(filter.userId)) return null;
       const [vector, allowed] = await Promise.all([
         embedQuery(query),
@@ -82,7 +84,7 @@ export function createSearchService({ index, embedQuery, minScore, fusion, now =
 }
 
 export const searchContent = createSearchService({
-  index: vectorIndex, minScore: env.SEARCH_MIN_SIMILARITY,
+  index: vectorIndex, mayUseAi: aiEnabledFor, minScore: env.SEARCH_MIN_SIMILARITY,
   fusion: { lexicalWeight: env.SEARCH_LEXICAL_WEIGHT, lexicalTop: env.SEARCH_LEXICAL_TOP },
   embedQuery: cachedQueryEmbedder(async query => (await embeddings.embed([query], { taskType: "query" }))[0]!),
 });

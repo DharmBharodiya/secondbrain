@@ -3,6 +3,7 @@ import Button from "./Button";
 import { ArrowUpRightIcon } from "lucide-react";
 
 import { useContext } from "react";
+import { Link } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 
 const Footer = () => {
@@ -34,6 +35,7 @@ const Footer = () => {
               <ArrowUpRightIcon />
             </div>
           </Button>
+        <Link to="/privacy" className="mt-5 text-sm text-black underline">Privacy</Link>
       </div>
       <div
         className="md:h-[95%] md:w-[95%] w-[100%] h-full md:rounded-4xl"

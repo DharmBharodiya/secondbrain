@@ -16,7 +16,7 @@ export interface ContentItem {
 }
 export interface MessageResult { message: string }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: "hybrid" | "lexical" }
-export interface UserSummary { _id: string; username: string; sharedQuote?: string }
+export interface UserSummary { _id: string; username: string; sharedQuote?: string; aiFeaturesEnabled?: boolean }
 export interface UserResult { user: UserSummary | null }
 export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote"> }
 export interface CommentItem { _id: string; comment: string; userId: string; shareId: string; createdAt: string }
@@ -24,6 +24,6 @@ export interface BoardState { enabled: boolean; path: string | null }
 export type SharingResponse = BoardState & MessageResult;
 export interface ArchiveExport {
   schemaVersion: 1; exportedAt: string;
-  profile: { username: string; sharedQuote: string };
+  profile: { username: string; sharedQuote: string; aiFeaturesEnabled: boolean };
   contents: ContentItem[]; starredItemIds: string[]; board: BoardState;
 }

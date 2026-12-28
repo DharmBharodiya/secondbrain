@@ -2,12 +2,12 @@ import { useContext, useId, useRef, type ReactNode } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { AuthContext } from "../../Context/AuthContext";
 
-export function InfoHint({ title, children }: { title: string; children: ReactNode }) {
+export function InfoHint({ title, label = "What is this?", children }: { title: string; label?: string; children: ReactNode }) {
   const { theme } = useContext(AuthContext);
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   return <Popover.Root>
-    <Popover.Trigger ref={trigger} type="button" aria-label="What is this?"
+    <Popover.Trigger ref={trigger} type="button" aria-label={label}
       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
       <span aria-hidden="true">i</span>
     </Popover.Trigger>

@@ -4,11 +4,15 @@ import type { Db, Migration } from "./runner.js";
 
 const spacingMs = 3000;
 
-// Every owned item without a waiting job. Items still being enriched are embedded when that finishes,
+// Every owned item without a waiting job, except those of users who turned AI features off. Items still being enriched are embedded when that finishes,
 // and items whose text is already embedded are skipped by the job itself.
 function candidates(db: Db) {
   return db.collection("contents").aggregate<{ _id: Types.ObjectId }>([
     { $match: { userId: { $type: "objectId" } } }, { $sort: { _id: 1 } },
+    { $lookup: { from: "users", localField: "userId", foreignField: "_id", pipeline: [
+      { $match: { aiFeaturesEnabled: false } }, { $project: { _id: 1 } },
+    ], as: "optedOut" } },
+    { $match: { "optedOut.0": { $exists: false } } },
     { $project: { keys: [{ $concat: ["embed:", { $toString: "$_id" }] }, { $concat: ["enrich:", { $toString: "$_id" }] }] } },
     { $lookup: { from: "jobs", localField: "keys", foreignField: "dedupeKey", pipeline: [
       { $match: { status: { $in: ["queued", "running"] } } }, { $limit: 1 }, { $project: { _id: 1 } },
