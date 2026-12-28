@@ -5,17 +5,21 @@ M3 migrations are release operations, not application startup actions. Productio
 ## Back up and rehearse first
 
 1. Schedule a maintenance window and stop application writes through your deployment controls. The migration lock coordinates migration runners only; it does not block API writes. Keep writes paused until migration verification completes.
-2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control, and delete it within 30 days, as the [privacy page](PRIVACY.md#backups) promises. There are no automatic backups. Never paste connection strings into reports, shell history or logs.
+2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control, and delete it within 30 days, as the [privacy page](PRIVACY.md#backups) promises. Keep each backup in its own folder in `C:\ADIT\backups`: [`scripts/prune-backups.ps1`](../scripts/prune-backups.ps1) lists the folders there that are older than 30 days, and deletes them only with `-Confirm`. There are no automatic backups, and nothing runs that script for you. Never paste connection strings into reports, shell history or logs.
 3. Restore into a separate disposable database and check collection counts, representative content, existing board URLs and indexes. Rehearse both migration and rollback against that restored copy before production. Do not change the development `.env` away from `archive_dev`.
 
 Example MongoDB Database Tools commands below are **operator instructions, not commands executed in this task**. Use a restricted-permission, gitignored YAML config file supported by the tools to provide credentials; these commands contain only database names and local paths:
 
 ```powershell
 # Run from backend/. The config holds connection credentials; never commit it.
-New-Item -ItemType Directory -Force .cache/backups
-mongodump --config .cache/mongotools.yml --db archive_dev --archive=.cache/backups/before-m3.archive.gz --gzip
+$backup = "C:\ADIT\backups\$(Get-Date -Format yyyy-MM-dd)-before-m3"
+New-Item -ItemType Directory -Force $backup
+mongodump --config .cache/mongotools.yml --db archive_dev --archive="$backup\archive_dev.gz" --gzip
 # Restore into a separate database; never restore over the source for rehearsal.
-mongorestore --config .cache/mongotools.yml --archive=.cache/backups/before-m3.archive.gz --gzip --nsFrom="archive_dev.*" --nsTo="archive_restore_check.*"
+mongorestore --config .cache/mongotools.yml --archive="$backup\archive_dev.gz" --gzip --nsFrom="archive_dev.*" --nsTo="archive_restore_check.*"
+# List backup folders older than 30 days, then delete them. Another folder: -Path <folder>.
+powershell -ExecutionPolicy Bypass -File ..\scripts\prune-backups.ps1
+powershell -ExecutionPolicy Bypass -File ..\scripts\prune-backups.ps1 -Confirm
 ```
 
 Validate the restored copy using an operator tool with an explicit target. The migration CLI accepts an environment-provided `MONGODB_URI`, which takes precedence over dotenv; it does not need JWT or provider API credentials. Migration 004 also requires `CLOUD_NAME` to verify ownership of legacy image URLs. For production, use the release environment's secret injection. Never print secret variables. MongoDB Database Tools must be installed separately. A backup is not considered verified until a restore has succeeded.
