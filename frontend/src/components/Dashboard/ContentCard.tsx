@@ -6,6 +6,7 @@ import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import IntentEditor from "./IntentEditor";
+import RelatedItems from "../echoes/RelatedItems";
 import { useDeleteContent, useToggleVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { displayTitle } from "../../lib/content";
 
@@ -14,7 +15,8 @@ import type { ContentItem, Tag } from "../../api/types";
 const ContentCard = ({
   content,
   setcardopen,
-}: { content: ContentItem; setcardopen: (value: boolean) => void }) => {
+  onOpenItem,
+}: { content: ContentItem; setcardopen: (value: boolean) => void; onOpenItem: (id: string) => Promise<void> }) => {
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -149,6 +151,7 @@ const ContentCard = ({
           </button>
         </div>
       </div>
+      <RelatedItems key={content._id} contentId={content._id} onOpenItem={onOpenItem} />
     </div>
   );
 };

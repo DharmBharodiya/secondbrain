@@ -32,6 +32,7 @@ import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
 import PaletteLauncher, { type PaletteControl } from "../components/palette/PaletteLauncher";
 import AskLauncher, { type AskControl } from "../components/ask/AskLauncher";
+import EchoStrip from "../components/echoes/EchoStrip";
 import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
@@ -57,6 +58,7 @@ const Dashboard = () => {
   const [contentCardOpen, setContentCardOpen] = useState(false);
   const [selectedContentId, setSelectedContentId] = useState<string>();
   const [openedItem, setOpenedItem] = useState<ContentItem>();
+  const [savedId, setSavedId] = useState<string>();
   const [shareMessage, setShareMessage] = useState("");
   const [settings, setSettings] = useState(false);
   const [settingsStart, setSettingsStart] = useState<"tagline" | "ai">();
@@ -111,6 +113,8 @@ const Dashboard = () => {
     setSelectedContentId(item._id); setContentCardOpen(true);
     if (token) markOpened.mutate({ token, contentId: item._id });
   };
+
+  const openById = async (id: string) => openDetail(await GetContentItem(token, id), true);
 
   // Going to a view shows all of it, so close what covers it and drop the search that would replace it.
   const goTo = (view: DashboardView) => {
@@ -171,7 +175,8 @@ const Dashboard = () => {
   }, [shareMessage]);
 
   // Handle content added - invalidate queries to refetch fresh data
-  const handleContentAdded = () => {
+  const handleContentAdded = (contentId?: string) => {
+    setSavedId(contentId);
     for (const key of [...contentKeys, "inboxCount"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 
@@ -205,7 +210,7 @@ const Dashboard = () => {
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
               <AskLauncher ref={askControl} open={askOpen} onOpenChange={setAskOpen} onSearch={question => palette.current?.search(question)} onSettings={() => openSettings("ai")}
-                onOpenItem={async id => openDetail(await GetContentItem(token, id), true)} />
+                onOpenItem={openById} />
             </div>
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
@@ -228,7 +233,7 @@ const Dashboard = () => {
             {shareMessage && <p role="status">{shareMessage}</p>}
           </div>
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
-            {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} />}
+            {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} onOpenItem={openById} />}
           </Modal>
           <div className="dashboard-list flex w-full flex-col items-center">
           {showInbox ? <InboxList items={searchUserContent} isPending={collectionPending} isError={collectionError} hasMore={!!activeQuery.hasNextPage}
@@ -256,6 +261,7 @@ const Dashboard = () => {
           </div>
         </main>
       </div>
+      {savedId && <EchoStrip key={savedId} contentId={savedId} onOpenItem={openById} onClose={() => setSavedId(undefined)} />}
     </div>
   </>;
 };
