@@ -33,6 +33,7 @@ import { searchContent } from "../modules/search/service.js";
 import { exportConversations } from "../modules/ask/conversations.js";
 import { deleteDismissalsOf, dismissEcho, exportDismissals } from "../modules/echoes/dismissals.js";
 import { readEchoes } from "../modules/echoes/service.js";
+import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -392,9 +393,9 @@ router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
-  }).select("_id username sharedQuote aiFeaturesEnabled").lean();
+  }).select("_id username sharedQuote aiFeaturesEnabled " + revisitSettingsProjection).lean();
 
-  return res.status(200).json({ user: userInfo && { ...userInfo, aiFeaturesEnabled: aiFeaturesOn(userInfo) } });
+  return res.status(200).json({ user: userInfo && { ...userInfo, aiFeaturesEnabled: aiFeaturesOn(userInfo), ...revisitSettings(userInfo) } });
 });
 
 router.get(
