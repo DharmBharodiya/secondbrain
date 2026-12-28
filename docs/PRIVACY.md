@@ -20,6 +20,8 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
 - search matches words only, and AI chat returns `ai_unavailable`.
 
+The data export includes the setting. Archive has no account-deletion feature yet; when an account is removed from the database, a sweep that runs every ten minutes deletes its vectors, and its queued jobs send nothing.
+
 Turning it back on queues their items again, three seconds apart. Opting out cannot take back what Google has already received.
 
 ## Search by meaning (embeddings)

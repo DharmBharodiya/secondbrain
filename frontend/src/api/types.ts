@@ -23,6 +23,6 @@ export interface BoardState { enabled: boolean; path: string | null }
 export type SharingResponse = BoardState & MessageResult;
 export interface ArchiveExport {
   schemaVersion: 1; exportedAt: string;
-  profile: { username: string; sharedQuote: string };
+  profile: { username: string; sharedQuote: string; aiFeaturesEnabled: boolean };
   contents: ContentItem[]; starredItemIds: string[]; board: BoardState;
 }

@@ -4,6 +4,7 @@ import { embeddings } from "../src/config/embeddings.js";
 import { model } from "../src/config/gemini.js";
 import { enrichContent } from "../src/enrichment/handler.js";
 import { safeFetch } from "../src/integrations/fetcher.js";
+import { sweepEnrichment } from "../src/jobs/enrichmentSweep.js";
 import { Worker } from "../src/jobs/queue.js";
 import { embedContent, embedLibrary, purgeEmbeddings } from "../src/modules/search/embeddings.js";
 import { encodeVector } from "../src/modules/search/vectors.js";
@@ -106,4 +107,14 @@ it("limits turning AI features on, but never turning them off", async () => {
   expect((await call("get", "/user").expect(200)).body.user.aiFeaturesEnabled).toBe(false);
   await set("false").expect(429);
   await api.put("/api/v1/user/ai-features").send({ aiFeaturesEnabled: false }).expect(401);
+});
+it("removes a deleted account's embeddings, even when a job is still running, and keeps everyone else's", async () => {
+  const { user } = await owner(); const other = await owner(undefined, "other");
+  const running = await models.ContentModel.create({ userId: user._id, title: "Running" });
+  await embedded(user._id, "Stored"); await embedded(other.user._id, "Kept");
+  embed.mockImplementationOnce(async () => { await models.UserModel.deleteOne({ _id: user._id }); return [new Float32Array([1, 0, 0])]; });
+  await embedContent({ contentId: String(running._id) }, { spacingMs: 0 });
+  expect(await models.EmbeddingModel.countDocuments({ contentId: running._id })).toBe(0);
+  await sweepEnrichment({});
+  expect((await models.EmbeddingModel.find().lean()).map(row => String(row.userId))).toEqual([String(other.user._id)]);
 });

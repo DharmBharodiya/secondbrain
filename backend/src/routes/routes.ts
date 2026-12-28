@@ -42,7 +42,7 @@ const router = express.Router();
 
 router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, res) => {
   const userId = new mongoose.Types.ObjectId(req.userId);
-  const profile = await UserModel.findById(userId).select("username sharedQuote -_id").lean();
+  const profile = await UserModel.findById(userId).select("username sharedQuote aiFeaturesEnabled -_id").lean();
   if (!profile) return res.status(401).json({ message: "User no longer exists." });
   const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
     .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
@@ -57,7 +57,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
   const exportedAt = new Date().toISOString();
   res.attachment(`archive-export-${exportedAt.slice(0, 10)}.json`).set("Cache-Control", "no-store").json({
     schemaVersion: 1, exportedAt,
-    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "" },
+    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile) },
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
   });

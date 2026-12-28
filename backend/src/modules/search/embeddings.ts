@@ -49,6 +49,15 @@ export async function purgeEmbeddings(payload: Payload) {
   await EmbeddingModel.deleteMany({ userId });
   vectorIndex.invalidate(userId);
 }
+// Covers every way an account can be deleted, including directly in the database.
+export async function purgeOrphanedEmbeddings() {
+  const orphans = await EmbeddingModel.aggregate<{ _id: mongoose.Types.ObjectId }>([
+    { $group: { _id: "$userId" } },
+    { $lookup: { from: UserModel.collection.name, localField: "_id", foreignField: "_id", pipeline: [{ $project: { _id: 1 } }], as: "owner" } },
+    { $match: { "owner.0": { $exists: false } } }, { $project: { _id: 1 } },
+  ]);
+  for (const { _id } of orphans) await purgeEmbeddings({ userId: _id.toString() });
+}
 const librarySpacingMs = 3000;
 export async function embedLibrary(payload: Payload) {
   const userId = ownerId(payload), start = Date.now();
