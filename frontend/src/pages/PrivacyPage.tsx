@@ -37,6 +37,7 @@ const PrivacyPage = () => {
       <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item.</p>
       <p className="mt-3">You can also delete your whole account in Settings. This can't be undone. You are signed out everywhere and your public board disappears straight away. We then delete your saves, uploaded images, stars, comments, search data, your board with every comment on it, and finally your username and password, usually within a few minutes. If something goes wrong, we keep retrying. If Cloudinary fails to delete an image, we retry for about a week, and after that it has to be removed by hand.</p>
       <p className="mt-3">A few things are not removed: tag names that other people's saves also use, which are not linked to you; and what other companies have already received, such as text sent to Google. A record holding only your old account number is deleted a week later.</p>
+      <p className="mt-3">Archive has no automatic database backups. We make backups by hand before some updates and keep them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire.</p>
 
       <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
     </main>

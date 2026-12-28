@@ -5,7 +5,7 @@ M3 migrations are release operations, not application startup actions. Productio
 ## Back up and rehearse first
 
 1. Schedule a maintenance window and stop application writes through your deployment controls. The migration lock coordinates migration runners only; it does not block API writes. Keep writes paused until migration verification completes.
-2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control. Never paste connection strings into reports, shell history or logs.
+2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control, and delete it within 30 days, as the [privacy page](PRIVACY.md#backups) promises. There are no automatic backups. Never paste connection strings into reports, shell history or logs.
 3. Restore into a separate disposable database and check collection counts, representative content, existing board URLs and indexes. Rehearse both migration and rollback against that restored copy before production. Do not change the development `.env` away from `archive_dev`.
 
 Example MongoDB Database Tools commands below are **operator instructions, not commands executed in this task**. Use a restricted-permission, gitignored YAML config file supported by the tools to provide credentials; these commands contain only database names and local paths:
