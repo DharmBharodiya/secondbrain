@@ -65,7 +65,7 @@ it("restores focus through nested detail/edit dialogs", async () => {
   expect(document.activeElement).toBe(edit);
   await user.keyboard("{Escape}"); expect(document.activeElement).toBe(open);
 });
-it.each([["settings", "Settings"], ["Chat with Archive", "Archive chat"]])("%s opens an accessible dialog and returns focus", async (name, title) => {
+it.each([["settings", "Settings"], ["Ask Archive", "Ask Archive"]])("%s opens an accessible dialog and returns focus", async (name, title) => {
   mount(h(Dashboard)); const user = userEvent.setup();
   const trigger = screen.getByRole("button", { name }); await user.click(trigger);
   expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
