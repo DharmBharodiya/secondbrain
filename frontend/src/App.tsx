@@ -15,6 +15,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ShareBoard = lazy(() => import("./pages/Shareboard"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const InfoPage = lazy(() => import("./pages/InfoPage"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 
 function App() {
   const { theme, logOut } = useContext(AuthContext);
@@ -51,6 +52,7 @@ function App() {
           }
         />
         <Route path="/info/:topic" element={<InfoPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/dashboard"
           element={

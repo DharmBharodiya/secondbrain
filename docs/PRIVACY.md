@@ -1,10 +1,32 @@
-# What Archive sends to Google Gemini
+# Where Archive sends user data
+
+The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/PrivacyPage.tsx), at `/privacy`. Change both together.
+
+| Provider | Receives |
+| --- | --- |
+| Google Gemini | Item text, search queries and chat questions of users who have AI features on. Details below. |
+| Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
+| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors and jobs. |
+| Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
+| Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
+
+The server also fetches saved links for their metadata, and the browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
+
+## The AI features setting
+
+Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. It is a checkbox at signup and a toggle in Settings (`PUT /user/ai-features`). While it is off:
+
+- nothing of theirs is sent to Gemini. The setting is checked when a job is queued and again just before sending, so jobs queued earlier send nothing. A request already under way when they opt out is not recalled, but its vector is removed;
+- a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
+- search matches words only, and AI chat returns `ai_unavailable`.
+
+Turning it back on queues their items again, three seconds apart. Opting out cannot take back what Google has already received.
 
 ## Search by meaning (embeddings)
 
 Archive turns item text and search queries into vectors with the Gemini API.
 
-**Sent for each saved item**, automatically in the background, when it is created or its text changes. This includes private items, and existing items once migration 011 is applied:
+**Sent for each saved item**, automatically in the background, when it is created or its text changes. This includes private items, and existing items once migration 011 is applied, for users with AI features on:
 
 - title, intent label, "why" and notes
 - fetched page title, description and site name
@@ -12,13 +34,13 @@ Archive turns item text and search queries into vectors with the Gemini API.
 
 These are joined into one text of at most 2,000 characters ([`documentText.ts`](../backend/src/modules/search/documentText.ts)).
 
-**Sent for each search:** the query text, lowercased, if it has at least three characters and the user has at least one embedding. The dashboard searches as you type, after a 300 ms pause, so partly typed queries can be sent too.
+**Sent for each search:** the query text, lowercased, if it has at least three characters and the user has AI features on and at least one embedding. The dashboard searches as you type, after a 300 ms pause, so partly typed queries can be sent too.
 
 **Not sent:** user IDs, usernames, passwords, links (except that an item with no title uses its link's hostname as one), images, comments, stars, or sharing settings. Requests are made by the server with Archive's API key, so Google does not see the user's IP address. Personal details a user writes in a note are part of the text and are sent.
 
 **Stored by Archive:** the vector, model name and a hash of the text, in the `embeddings` collection. Vectors can reveal something about the text they came from, so they are treated as private: never returned by the API, never compared across users, and deleted with the item. Query vectors are kept in memory for up to ten minutes and are not linked to a user.
 
-Unchanged text is not sent again. There is no per-user opt-out yet. To stop sending anything to Gemini, remove `GEMINI_API_KEY` and restart: search then uses words only and AI chat is unavailable. Embedding jobs stay queued and run if a key is added later.
+Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only and AI chat is unavailable. Embedding jobs stay queued and run if a key is added later.
 
 ## AI chat
 
@@ -26,7 +48,7 @@ Asking a question sends the question and up to five matching items (title, notes
 
 ## What Google does with it
 
-This depends on Google's terms and on whether the API key's project is billed. Under the [terms archived on 7 October 2025](https://ai.google.dev/gemini-api/terms-archive/terms_10_07_25), content sent through **unpaid** quota may be used to improve Google products and may be read by human reviewers, and apps offered to users in the EEA, Switzerland or the UK must use paid services. Check the [current terms](https://ai.google.dev/gemini-api/terms) before release, and use a billed project for real users' data.
+Archive uses the **free tier** (unpaid quota). Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) effective 23 March 2026, checked on 27 December 2026, Google uses content sent through unpaid quota, and the responses, to improve its products, and human reviewers may read it. The same terms say that apps offered to users in the EEA, Switzerland or the UK may use **only paid services**; the opt-out does not change that.
 
 ## Evaluation
 

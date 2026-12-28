@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
 import { AiFeaturesField } from "../components/ui/AiFeatures";
 import { BoardTaglineField } from "../components/ui/BoardTagline";
-import { NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
 import Navbar from "../components/Navbar";
 import { useSignup } from "../hooks/useContentQueries";
@@ -79,6 +79,7 @@ const SignupPage = () => {
             />
             <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
             <AiFeaturesField optional checked={aiFeaturesEnabled} onChange={setAiFeaturesEnabled} />
+            <Link to="/privacy" target="_blank" className="mb-4 text-sm text-center underline">How Archive handles your data (opens in a new tab)</Link>
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer`}
               type="submit" disabled={signupMutation.isPending}
