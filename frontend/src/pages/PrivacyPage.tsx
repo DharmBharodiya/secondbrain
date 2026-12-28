@@ -5,7 +5,7 @@ import { AuthContext } from "../Context/AuthContext";
 
 // Keep in step with docs/PRIVACY.md.
 const providers = [
-  ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your chat questions. Chat also sends the links of the items it uses."],
+  ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your questions to AI chat, with earlier messages in the same conversation. Chat may also send the links of the items it uses."],
   ["Cloudinary", "Images you upload. Anyone who has an image's direct link can open it."],
   ["MongoDB Atlas", "Our database: your username, a scrambled (hashed) password, everything you save, your comments and your settings."],
   ["Render", "Runs our server, so everything you send to or load from Archive passes through it, along with your IP address."],
@@ -34,7 +34,7 @@ const PrivacyPage = () => {
       <p className="mt-3">When you save a link, our server visits that page to fetch its title and description. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
 
       <h2 className="mt-8 mb-2 text-xl font-semibold">Your data</h2>
-      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Archive does not have a button to delete a whole account yet.</p>
+      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Conversations with AI that Archive stores are deleted 30 days after the last message. Archive does not have a button to delete a whole account yet.</p>
 
       <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
     </main>

@@ -4,7 +4,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 
 | Provider | Receives |
 | --- | --- |
-| Google Gemini | Item text, search queries and chat questions of users who have AI features on. Details below. |
+| Google Gemini | Item text, search queries, and chat and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
 | MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
@@ -18,9 +18,9 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 
 - nothing of theirs is sent to Gemini. The setting is checked when a job is queued and again just before sending, so jobs queued earlier send nothing. A request already under way when they opt out is not recalled, but its vector is removed;
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
-- search matches words only, and AI chat returns `ai_unavailable`.
+- search matches words only, and AI chat and Ask return `ai_unavailable`. Past Ask conversations are kept, and can still be read and deleted.
 
-The data export includes the setting. Archive has no account-deletion feature yet; when an account is removed from the database, a sweep that runs every ten minutes deletes its vectors, and its queued jobs send nothing.
+The data export includes the setting. Archive has no account-deletion feature yet; when an account is removed from the database, a sweep that runs every ten minutes deletes its vectors and Ask conversations, and its queued jobs send nothing.
 
 Turning it back on queues their items again, three seconds apart. Opting out cannot take back what Google has already received.
 
@@ -42,11 +42,19 @@ These are joined into one text of at most 2,000 characters ([`documentText.ts`](
 
 **Stored by Archive:** the vector, model name and a hash of the text, in the `embeddings` collection. Vectors can reveal something about the text they came from, so they are treated as private: never returned by the API, never compared across users, and deleted with the item. Query vectors are kept in memory for up to ten minutes and are not linked to a user.
 
-Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only and AI chat is unavailable. Embedding jobs stay queued and run if a key is added later.
+Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only, and AI chat and Ask are unavailable. Embedding jobs stay queued and run if a key is added later.
 
 ## AI chat
 
 Asking a question sends the question and up to five matching items (title, notes, link, type and tags).
+
+## Ask (`POST /ask`)
+
+**Sent for each question:** the question, and up to ten matching items: title, type, intent label, "why", notes, tag names, and fetched page title, description and site name, at most 800 characters per item ([`answer.v1.ts`](../backend/src/modules/ask/prompts/answer.v1.ts)). The question is also sent for embedding, like a search. In a continued conversation, the last three questions and answers and the titles of the items they cited are sent too.
+
+**Not sent:** user IDs, database IDs or links (except a link's hostname as the title of an untitled item).
+
+**Stored by Archive:** questions, answers, short quotes and the IDs of cited items, in the `conversations` collection. They are deleted 30 days after the conversation's last message, or when the user deletes the conversation. Deleting an item does not remove what an earlier answer said about it. The data export includes conversations.
 
 ## What Google does with it
 

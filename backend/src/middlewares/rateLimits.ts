@@ -20,6 +20,11 @@ const userKey = (req: CustomRequest) => req.userId!;
 export const chatLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey,
 });
+// Two allowances for Ask. A request blocked by the first does not use up the second.
+export const askLimiters = [
+  rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey }),
+  rateLimit({ ...common, windowMs: 24 * 60 * 60 * 1000, limit: 100, keyGenerator: userKey }),
+];
 export const contentLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 60, keyGenerator: userKey,
 });
