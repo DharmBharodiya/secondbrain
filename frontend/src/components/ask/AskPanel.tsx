@@ -11,7 +11,8 @@ import { QUESTION_MAX, type AskState } from "./useAsk";
 
 const headerButton = "flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-sm hover:bg-gray-500/20 disabled:cursor-default disabled:opacity-60 aria-expanded:bg-gray-500/20";
 const bubble = "ml-auto w-fit max-w-[85%] rounded-lg rounded-br-none bg-orange-700 px-3 py-2 text-sm text-white whitespace-pre-wrap wrap-break-word";
-const spoken = ({ content }: AskMessage) => content.replace(/\s?\[\d+\]/g, "").replace(/[*_`#>]/g, "");
+// The answer without its markers, link addresses and Markdown signs.
+const spoken = ({ content }: AskMessage) => content.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]*>/g, "").replace(/\s?\[\d+\]/g, "").replace(/[*_`#>]/g, "");
 
 interface Props { state: AskState; onOpenItem: (id: string) => Promise<void>; onSearch: (question: string) => void; onSettings: () => void }
 export default function AskPanel({ state, onOpenItem, onSearch, onSettings }: Props) {
