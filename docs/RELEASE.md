@@ -20,7 +20,7 @@ Store backend credentials in Render, never in Vercel or Git. Templates contain p
 | `PORT` | Supplied by Render; do not hardcode it in the Blueprint. Local schema default is 8000. |
 | `CLOUDINARY_FOLDER`, `BCRYPT_COST`, `JWT_TTL`, `UPLOAD_MAX_BYTES`, `INBOX_DAYS` | Optional backend overrides; defaults are `archive`, `12`, `7d`, `10485760`, and `14` (days a new item stays in the Inbox, 1–365). |
 | `ASK_MODEL` | Optional Gemini model for `POST /ask`; the default is `gemini-3.1-flash-lite-preview`. Run `npm run eval:ask` before changing it. |
-| `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP`, `ECHO_MIN_SIMILARITY` | Optional search and Echoes settings; defaults are `gemini-embedding-2`, `768`, `0.65`, `0.25`, `50` and `0.65`. Changing the model or dimensions requires [re-embedding](MIGRATIONS.md). Read [PRIVACY.md](PRIVACY.md) before enabling the worker for real users. |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMS`, `SEARCH_MIN_SIMILARITY`, `SEARCH_LEXICAL_WEIGHT`, `SEARCH_LEXICAL_TOP`, `ECHO_MIN_SIMILARITY` | Optional search and Echoes settings; defaults are `gemini-embedding-2`, `768`, `0.65`, `0.25`, `50` and `0.74`. Changing the model or dimensions requires [re-embedding](MIGRATIONS.md). Read [PRIVACY.md](PRIVACY.md) before enabling the worker for real users. |
 | `VITE_API_URL` | Vercel build setting: `https://<actual-render-host>/api/v1`. Public API URL only; rebuild/redeploy after changing it. |
 
 `NODE_VERSION` is a hosting setting rather than an application-schema field. The backend and frontend examples list all application settings; the backend comments show optional defaults.

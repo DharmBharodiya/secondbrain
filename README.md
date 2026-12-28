@@ -95,6 +95,8 @@ npm.cmd --prefix backend run eval:embed
 npm.cmd --prefix backend run eval:search
 ```
 
+`eval:echoes` is also offline. It checks the similarity threshold for related items on half of the same items and rewrites [docs/ECHOES_EVAL.md](docs/ECHOES_EVAL.md); CI runs it with `--check`. After an intended change, use `eval:echoes -- --update-baseline`. The other half was scored once, with `--half-b`.
+
 ## Project structure
 
 ```text

@@ -72,7 +72,7 @@ The existing in-memory rate-limit store is per process. Multiple server/serverle
 
 ## Echoes
 
-`GET /api/v1/content/:id/echoes` returns up to three of the caller's own items whose stored vectors are at least `ECHO_MIN_SIMILARITY` similar, closest first: `{ status, echoes: [{ item, similarity, reason }] }`. The contract is in [`shared/echoes.ts`](../backend/src/shared/echoes.ts). It never calls Gemini.
+`GET /api/v1/content/:id/echoes` returns up to three of the caller's own items whose stored vectors are at least `ECHO_MIN_SIMILARITY` similar ([how it was chosen](ECHOES_EVAL.md)), closest first: `{ status, echoes: [{ item, similarity, reason }] }`. The contract is in [`shared/echoes.ts`](../backend/src/shared/echoes.ts). It never calls Gemini.
 
 - **Status:** `ready`, `pending` (the item has no vector from the current model yet; without a worker or a `GEMINI_API_KEY` it stays that way) or `unavailable` (the user turned AI features off).
 - **Left out:** the item itself, other saves of the same link, and dismissed pairs.
