@@ -9,6 +9,8 @@ import { ANSWER_PROMPT_VERSION, answerSchema, buildAnswerPrompt, itemText } from
 import { buildRewritePrompt, REWRITE_PROMPT_VERSION, rewriteSchema, type HistoryMessage } from "./prompts/rewrite.v1.js";
 
 export const ASK_ITEMS = 10;
+// The free tier is sometimes slow. A timeout or busy reply is tried once more, so a caller normally waits a minute at most.
+export const ANSWER_TIMEOUT_MS = 30000;
 export const QUESTION_MAX = 500;
 export const NOT_FOUND_ANSWER = "I couldn't find this in your saved items.";
 export const FAILED_ANSWER = "I couldn't produce an answer this time. Please try asking again.";
@@ -50,7 +52,7 @@ export function createAskService({ search, model }: Dependencies) {
     if (!retrieved.length) return without("refused", NOT_FOUND_ANSWER);
 
     const { system, prompt, refs } = buildAnswerPrompt(question, retrieved, resolved);
-    const request: TextRequest = { system, prompt, ...logging, purpose: ANSWER_PROMPT_VERSION, schema: answerSchema, maxOutputTokens: 4096, timeoutMs: 20000, retries: 2 };
+    const request: TextRequest = { system, prompt, ...logging, purpose: ANSWER_PROMPT_VERSION, schema: answerSchema, maxOutputTokens: 4096, timeoutMs: ANSWER_TIMEOUT_MS, retries: 1 };
     for (let attempt = 0; attempt < 2; attempt++) {
       let output;
       try { output = parseAnswer(await model.generate(request)); } catch (error) {

@@ -86,12 +86,12 @@ it("requires login, valid input and AI features", async () => {
   expect(body.error.code).toBe("ai_unavailable"); expect(body.error.message).toContain("Settings");
   expect(generate).not.toHaveBeenCalled(); expect(embeddings.embed).not.toHaveBeenCalled(); expect(await models.ConversationModel.countDocuments()).toBe(0);
 });
-it.each([["provider_busy", 503, "provider_busy"], ["rate_limited", 503, "provider_busy"], ["circuit_open", 503, "provider_busy"], ["timeout", 504, "timeout"]] as const)(
-  "reports a provider failure (%s) without storing the question", async (reason, status, code) => {
+it.each([["provider_busy", 503, "provider_busy"], ["rate_limited", 503, "provider_busy"], ["circuit_open", 503, "provider_busy"], ["timeout", 504, "timeout", "The AI took too long, try again."]] as const)(
+  "reports a provider failure (%s) without storing the question", async (reason, status, code, message = "AI service is currently busy. Please try again in a moment.") => {
     const { ask, save } = await owner(); await save("Sourdough");
     generate.mockRejectedValueOnce(new TextModelError(reason));
     const { body } = await ask("sourdough").expect(status);
-    expect(body.error.code).toBe(code); expect(await models.ConversationModel.countDocuments()).toBe(0);
+    expect(body).toEqual({ error: { code, message }, message }); expect(await models.ConversationModel.countDocuments()).toBe(0);
   });
 it("allows 30 questions an hour and 100 a day for each user", async () => {
   const [hourly, daily] = askLimiters;

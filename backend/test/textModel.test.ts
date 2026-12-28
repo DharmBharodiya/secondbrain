@@ -52,15 +52,21 @@ it.each([[400, "rejected"], [404, "rejected"], [500, "provider_error"]])("does n
   await expect(client().generate(request())).rejects.toMatchObject({ reason, message: `Text generation failed: ${reason}` });
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
-it("times out without retrying", async () => {
+it("tries a timed-out request once more when one retry is allowed", async () => {
   vi.useFakeTimers();
   try {
     fetchMock.mockImplementation((_url, init) => new Promise((_done, reject) => {
       init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     }));
-    const pending = expect(client().generate(request())).rejects.toMatchObject({ reason: "timeout" });
-    await vi.advanceTimersByTimeAsync(2000); await pending;
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const pending = expect(client().generate({ ...request(), retries: 1 })).rejects.toMatchObject({ reason: "timeout" });
+    await vi.advanceTimersByTimeAsync(1999); expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2001); await pending;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_done, reject) => {
+      init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })).mockResolvedValueOnce(reply("{}"));
+    const recovered = client().generate({ ...request(), retries: 1 });
+    await vi.advanceTimersByTimeAsync(2000); expect(await recovered).toBe("{}");
   } finally { vi.useRealTimers(); }
 });
 it("opens the circuit after five outages and probes again after a minute", async () => {

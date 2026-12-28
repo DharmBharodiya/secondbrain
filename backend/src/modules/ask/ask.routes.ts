@@ -45,7 +45,7 @@ askRouter.post("/ask", AuthMiddleware, ...askLimiters, async (req: CustomRequest
   } catch (error) {
     if (!(error instanceof TextModelError)) throw error;
     // The provider's own rate limit is not the user's quota, so it is reported as a busy service.
-    if (error.reason === "timeout") return sendError(res, 504, "timeout", "The answer took too long. Please try again.");
+    if (error.reason === "timeout") return sendError(res, 504, "timeout", "The AI took too long, try again.");
     return sendError(res, 503, "provider_busy", "AI service is currently busy. Please try again in a moment.");
   }
 });

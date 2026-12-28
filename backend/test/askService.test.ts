@@ -30,6 +30,10 @@ it.each([["invalid JSON", "oops"], ["a blocked reply", new TextModelError("inval
     expect(await failed.ask("q")).toMatchObject({ outcome: "failed", answer: FAILED_ANSWER, citations: [], confidence: "none" });
     expect(failed.generate).toHaveBeenCalledTimes(2);
   });
+it("gives the model 30 seconds and one retry", async () => {
+  const { ask, generate } = service([saved("Loaf")], json({ answer_markdown: "Yes [i1]" }));
+  await ask("q"); expect(generate.mock.calls[0]![0]).toMatchObject({ timeoutMs: 30000, retries: 1 });
+});
 it("passes provider outages on without trying again", async () => {
   const { ask, generate } = service([saved("Loaf")], new TextModelError("timeout"));
   await expect(ask("q")).rejects.toMatchObject({ reason: "timeout" }); expect(generate).toHaveBeenCalledOnce();

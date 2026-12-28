@@ -62,6 +62,7 @@ The existing in-memory rate-limit store is per process. Multiple server/serverle
 `POST /api/v1/ask` with `{ question, conversationId? }` answers from the caller's own items and returns `{ answer, citations, confidence, conversationId }`. The contract is in [`shared/ask.ts`](../backend/src/shared/ask.ts). `GET /ask/conversations`, `GET` and `DELETE /ask/conversations/:id` are owner-only.
 
 - **Limits:** 30 requests per hour and 100 per day per user, held in memory per process like the other limits, so **a restart resets the daily count**.
+- **Timeouts:** each model call may take 30 seconds, and a timeout or busy reply is retried once, so a caller normally waits a minute at most. An unreadable reply is asked for again, which can add to that. Rewriting a follow-up question gets 5 seconds and no retry.
 - **Errors:** `validation` or `invalid_id` (400), `ai_unavailable` (403 when the user turned AI off, 503 without a key), `not_found` (404), `rate_limited` (429, the user's own quota), `provider_busy` (503, including Gemini's rate limit) and `timeout` (504).
 - **Logs:** each model call logs `purpose` (the prompt version), `model` and `usage` (`input`, `output`, `total` tokens). Questions, answers and items are never logged. `Ask reply needed correction` means the model cited items it was not given (`droppedRefs`) or gave no usable reply.
 - **Rendering:** treat `answer` as untrusted Markdown with raw HTML disabled, and `quote` as plain text.

@@ -49,8 +49,8 @@ function classify(error: unknown): EmbeddingError {
 }
 
 // Retries 429 and 503 with jitter, and stops calling a provider that keeps failing.
-interface GuardOptions<E> { classify: (error: unknown) => E; circuitOpen: () => E; isOutage?: (failure: E) => boolean }
-function createGuard<E extends { reason: string }>({ now = Date.now, random = Math.random, sleep = ms => new Promise(done => setTimeout(done, ms)) }: Timing, { classify, circuitOpen, isOutage = () => true }: GuardOptions<E>) {
+interface GuardOptions<E> { classify: (error: unknown) => E; circuitOpen: () => E; isOutage?: (failure: E) => boolean; retryTimeouts?: boolean }
+function createGuard<E extends { reason: string }>({ now = Date.now, random = Math.random, sleep = ms => new Promise(done => setTimeout(done, ms)) }: Timing, { classify, circuitOpen, isOutage = () => true, retryTimeouts = false }: GuardOptions<E>) {
   let failures = 0, openUntil = 0;
   return async function guarded<T>(retries: number, request: () => Promise<T>): Promise<T> {
     if (now() < openUntil) throw circuitOpen();
@@ -63,7 +63,7 @@ function createGuard<E extends { reason: string }>({ now = Date.now, random = Ma
         return result;
       } catch (error) {
         const failure = classify(error);
-        if (attempt < retries && (failure.reason === "rate_limited" || failure.reason === "provider_busy")) {
+        if (attempt < retries && (failure.reason === "rate_limited" || failure.reason === "provider_busy" || (retryTimeouts && failure.reason === "timeout"))) {
           const base = 500 * 2 ** attempt;
           await sleep(base / 2 + random() * base);
           continue;
@@ -127,7 +127,7 @@ function classifyText(error: unknown): TextModelError {
 export function createTextModel({ apiKey, model, ...timing }: Timing & { apiKey: string; model: string }): TextModel {
   const provider = new GoogleGenerativeAI(apiKey).getGenerativeModel({ model });
   const guarded = createGuard(timing, {
-    classify: classifyText, circuitOpen: () => new TextModelError("circuit_open"),
+    classify: classifyText, circuitOpen: () => new TextModelError("circuit_open"), retryTimeouts: true,
     // One person's blocked or malformed request says nothing about the provider, so it must not cut off everyone.
     isOutage: ({ reason }) => reason !== "rejected" && reason !== "invalid_response",
   });
