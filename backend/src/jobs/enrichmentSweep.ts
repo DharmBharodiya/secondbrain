@@ -1,6 +1,9 @@
 import { ContentModel } from "../db.js";
 import { enqueue, type Payload } from "./queue.js";
 import { purgeOrphanedEmbeddings } from "../modules/search/embeddings.js";
+import { resumeAccountDeletions } from "../modules/account/deletion.js";
+import { resumeAssetDeletions } from "../utils/assets.js";
+import { sweepOrphanTags } from "../utils/tags.js";
 import { scheduleEnrichment } from "../enrichment/handler.js";
 const interval = 10 * 60000;
 export async function ensureEnrichmentSweep(now = new Date()) {
@@ -25,4 +28,7 @@ export async function sweepEnrichment(_payload: Payload, now = new Date()) {
   ]);
   for (const item of items) await scheduleEnrichment(item._id.toString());
   await purgeOrphanedEmbeddings();
+  await resumeAccountDeletions();
+  await resumeAssetDeletions(now);
+  await sweepOrphanTags();
 }

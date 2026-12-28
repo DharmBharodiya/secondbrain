@@ -39,9 +39,13 @@ Use structured fields such as `category`, `event`, `requestId`, status and error
 
 ## Upload cleanup and migration 004
 
-New uploads retain `imageUrl`, `imagePublicId` and `imageResourceType`. If persistence fails after upload, the API attempts a compensating Cloudinary destroy. Deleting owned content removes its stars before attempting asset deletion. Deletion requests invalidate Cloudinary delivery caches. Provider failures are logged and do not prevent the content-delete success response or mask the original create failure. Legacy items without public IDs do not trigger guessed asset deletions.
+New uploads retain `imageUrl`, `imagePublicId` and `imageResourceType`. If persistence fails after upload, the API attempts a compensating Cloudinary destroy. Deleting owned content removes its stars before attempting asset deletion. Deletion requests invalidate Cloudinary delivery caches. Provider failures are logged, recorded for a retry and do not prevent the content-delete success response or mask the original create failure. Legacy items without public IDs do not trigger guessed asset deletions.
 
-An `asset_cleanup_failed` event includes the asset public ID, resource type and request ID. Keep these logs for operational reconciliation. Cleanup is best effort; there is no automatic retry queue in this change. Investigate the correlated request, verify that the asset is no longer referenced by content, and retry deletion through a trusted Cloudinary operator session. Do not delete an asset solely because its name resembles a failed upload. Provider payloads and credentials are omitted from cleanup logs.
+An `asset_cleanup_failed` event includes the asset public ID, resource type and request ID. The asset is also recorded in the `pending_asset_deletions` collection, whose `_id` is `<resource type>:<public ID>`, and a `delete-asset` job retries it. This covers deleted items, deleted accounts and uploads that could not be saved.
+
+Retries wait about 5, 10, 20 minutes and so on, up to a day, for about seven days from the first failure. A successful retry removes the record. After the last attempt the record is kept with `status: "failed"` and `asset_deletion_abandoned` is logged; it is not retried again. Retries need a running worker (`WORKER_ENABLED`); the ten-minute sweep queues any overdue record that has no job.
+
+For a failed record, or an `asset_cleanup_not_recorded` event (the database was unavailable too, so nothing will retry it unless it came from an account deletion), verify that the asset is no longer referenced by content, delete it through a trusted Cloudinary operator session, then remove the record. Do not delete an asset solely because its name resembles a failed upload. Provider payloads and credentials are omitted from cleanup logs.
 
 Migration 004 backfills metadata conservatively, reports unresolved URLs, and supports metadata rollback without contacting Cloudinary. See [MIGRATIONS.md](MIGRATIONS.md) for counts, backups, prerequisites and commands.
 

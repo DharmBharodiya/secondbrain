@@ -20,9 +20,40 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
 - search matches words only, and AI chat returns `ai_unavailable`.
 
-The data export includes the setting. Archive has no account-deletion feature yet; when an account is removed from the database, a sweep that runs every ten minutes deletes its vectors, and its queued jobs send nothing.
+The data export includes the setting. Deleting the account also stops all AI use at once; see [Deleting an account](#deleting-an-account).
 
 Turning it back on queues their items again, three seconds apart. Opting out cannot take back what Google has already received.
+
+## Deleting an account
+
+Settings → **Delete account** (`DELETE /user`) asks for the current password and the phrase `delete my account`, and is limited to five attempts per 15 minutes per user. It cannot be undone.
+
+**At once:** every session ends, sign-in stops working, the public board and its comments return 404, and nothing more is sent to Gemini.
+
+**In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes:
+
+- their items, with everyone's stars on them, and the items' vectors and jobs
+- their uploaded images on Cloudinary
+- tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
+- their own stars, their comments on any board, everyone's comments on their board, their board link, and jobs that name them
+- their entries in the backup collections of migrations 001 and 004
+- last, the user record. Until then the username stays taken.
+
+A failed job is retried up to five times, and a sweep every ten minutes queues it again for as long as the user record exists. The job needs a running worker (`WORKER_ENABLED`).
+
+**What stays:**
+
+- an image Cloudinary failed to delete. The failure does not stop the deletion: the image's ID, with nothing about the user, goes into `pending_asset_deletions` and is retried for about seven days. After that it is marked failed, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
+- images from before image IDs were stored, if migration 004 has not recorded an ID for them
+- tag names that other users' items also use. Tags are shared and have no owner
+- the finished job, holding only the user ID, for seven days
+- the user ID and deletion date in `account_deletions`, for 60 days, so that the account can be deleted again if an older backup is restored ([MIGRATIONS.md](MIGRATIONS.md#restoring-a-backup))
+- a copy in any manual database backup made before the deletion, until that backup expires
+- server logs, and anything Google has already received
+
+## Backups
+
+Archive has no automatic database backups. The operator makes manual backups before migrations and keeps them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire. If one is restored, accounts deleted since it was made are deleted again.
 
 ## Search by meaning (embeddings)
 

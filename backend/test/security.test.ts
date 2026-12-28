@@ -82,7 +82,7 @@ describe("S01 user serialization", () => {
     const { user, token, password } = await createUser();
     await api.put("/api/v1/password").set("Authorization", token).send({
       oldPassword: "wrong-password", newPassword: "changed-password",
-    }).expect(401);
+    }).expect(403);
     await api.post("/api/v1/signin").send({ username: user.username, password }).expect(200);
   });
 });

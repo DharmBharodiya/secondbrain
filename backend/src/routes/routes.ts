@@ -5,7 +5,6 @@ import {
   ContentModel,
   LinkModel,
   UserModel,
-  TagModel,
   StarModel,
   CommentModel,
 } from "../db.js";
@@ -22,6 +21,7 @@ import multer from "multer";
 import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
 import { deleteAsset } from "../utils/assets.js";
+import { useTags } from "../utils/tags.js";
 import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
@@ -29,9 +29,10 @@ import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
+import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
 import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -140,7 +141,8 @@ router.post("/signin", signinLimiter, async (req, res) => {
 
     const passwordMatch = await bcrypt.compare(password, verifiedUser.password);
 
-    if (!passwordMatch) {
+    // Checked after the password, so the response does not reveal that the account is being deleted.
+    if (!passwordMatch || verifiedUser.deletedAt) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
@@ -251,6 +253,24 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
   res.status(200).json({ message: "Shared quote updated successfully." });
 });
 
+// Not a 401: the session is still valid, and clients sign out on that status.
+function sendWrongPassword(res: Response) {
+  const message = "Password is incorrect.";
+  return res.status(403).json({ error: { code: "wrong_password", message }, message });
+}
+const accountDeletionSchema = z.object({ password: z.string().min(1), confirmation: z.string() });
+router.delete("/user", AuthMiddleware, accountDeletionLimiter, async (req: CustomRequest, res) => {
+  const { password, confirmation } = accountDeletionSchema.parse(req.body);
+  if (confirmation !== DELETE_CONFIRMATION) {
+    const message = `Type "${DELETE_CONFIRMATION}" to confirm.`;
+    return res.status(400).json({ error: { code: "confirmation_mismatch", message }, message });
+  }
+  const user = await UserModel.findById(req.userId).select("+password").lean();
+  if (!user || !await bcrypt.compare(password, user.password)) return sendWrongPassword(res);
+  await requestAccountDeletion(user._id);
+  return res.status(202).json({ message: "Your account is closed. Its data is being deleted." });
+});
+
 router.put("/user/ai-features", AuthMiddleware, aiSettingLimiter, async (req: CustomRequest, res) => {
   const { aiFeaturesEnabled } = z.object({ aiFeaturesEnabled: z.boolean() }).parse(req.body);
   await setAiFeatures(new mongoose.Types.ObjectId(req.userId), aiFeaturesEnabled);
@@ -284,23 +304,8 @@ router.post(
         fileUrl = uploaded.secure_url;
       }
 
-      let tagIds: mongoose.Types.ObjectId[] = [];
-
       const tagsArray = tags ?? [];
-
-      if (tagsArray && tagsArray.length > 0) {
-        for (let tagname of tagsArray) {
-          let tag = await TagModel.findOne({ title: tagname });
-
-          if (!tag) {
-            tag = await TagModel.create({
-              title: tagname,
-            });
-          }
-
-          tagIds.push(tag._id);
-        }
-      }
+      const tagIds = await useTags(tagsArray);
 
       const content = await ContentModel.create({
         title: title,
@@ -308,7 +313,7 @@ router.post(
         type: type,
         notes: notes || null,
         userId: new mongoose.Types.ObjectId(userId),
-        tags: tagIds || [],
+        tags: tagIds,
         tagNames: tagsArray,
         imageUrl: fileUrl || "",
         ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
@@ -450,24 +455,11 @@ router.put(
         req.body,
       );
 
-      let tagIds: mongoose.Types.ObjectId[] = [];
-      if (tags) {
-        for (let tagname of tags) {
-          let tag = await TagModel.findOne({ title: tagname });
-
-          if (!tag) {
-            tag = await TagModel.create({ title: tagname });
-          }
-
-          tagIds.push(tag._id);
-        }
-      }
-
       const updateData: any = {};
       if (title !== undefined) updateData.title = title;
       if (type !== undefined) updateData.type = type;
       if (link !== undefined) updateData.link = link;
-      if (tags !== undefined) Object.assign(updateData, { tags: tagIds, tagNames: tags ?? [] });
+      if (tags !== undefined) Object.assign(updateData, { tags: await useTags(tags ?? []), tagNames: tags ?? [] });
       if (notes !== undefined) updateData.notes = notes;
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
@@ -618,19 +610,19 @@ router.get("/brain/:shareId", async (req, res) => {
       return res.status(404).json({ message: "Sorry! No such brains." });
     }
 
+    const owner = await UserModel.findById(brain.userId)
+      .select("username sharedQuote deletedAt")
+      .lean();
+
+    if (!owner || owner.deletedAt) {
+      return res.status(404).json({ message: "Sorry! No such brains." });
+    }
+
     if (brain.share === true) {
       const content = await ContentModel.find({
         userId: brain.userId,
         sharing: "public",
       }).sort({ createdAt: -1 }).select(publicContentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-
-      const owner = await UserModel.findById(brain.userId)
-        .select("username sharedQuote")
-        .lean();
-
-      if (!owner) {
-        return res.status(404).json({ message: "Sorry! No such brains." });
-      }
 
       const shareQuote = {
         username: owner.username,
@@ -842,8 +834,10 @@ const commentSchema = z.object({
   comment: z.string().trim().min(1).max(1000),
 });
 
-function getEnabledBoardByShareId(shareId: string) {
-  return LinkModel.findOne({ hash: shareId, share: true });
+async function getEnabledBoardByShareId(shareId: string) {
+  const board = await LinkModel.findOne({ hash: shareId, share: true });
+  if (!board || await UserModel.exists({ _id: board.userId, deletedAt: { $ne: null } })) return null;
+  return board;
 }
 
 router.post(
@@ -904,6 +898,7 @@ const passUpdateSchema = z.object({
 router.put(
   "/password",
   AuthMiddleware,
+  passwordChangeLimiter,
   async (req: CustomRequest, res: Response) => {
     const userId = req.userId;
     const { oldPassword, newPassword } = passUpdateSchema.parse(req.body);
@@ -937,7 +932,7 @@ router.put(
         token: signToken(updatedUser._id.toString(), updatedUser.tokenVersion),
       });
     } else {
-      return res.status(401).json({ message: "Old password is incorrect." });
+      return sendWrongPassword(res);
     }
   },
 );

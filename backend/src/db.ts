@@ -28,6 +28,8 @@ const UserSchema = new Schema({
   },
   // Accounts from before this setting have no value, which means enabled. Read it with aiFeaturesOn().
   aiFeaturesEnabled: { type: Boolean, default: true },
+  // Set when the owner deletes the account. The delete-account job then removes the data and this document.
+  deletedAt: Date,
 });
 
 const TagSchema = new Schema({
@@ -36,6 +38,9 @@ const TagSchema = new Schema({
     required: true,
     unique: true,
   },
+  // Internal, for removing tags that no item uses any more. See utils/tags.ts.
+  usedAt: Date,
+  checkedAt: Date,
 });
 
 const LinkSchema = new Schema({
@@ -166,6 +171,25 @@ JobSchema.index({ status: 1, runAt: 1 }, { name: "jobs_due" });
 JobSchema.index({ lockedUntil: 1 }, { name: "jobs_lease" });
 JobSchema.index({ dedupeKey: 1 }, { name: "jobs_dedupe", unique: true, sparse: true });
 JobSchema.index({ updatedAt: 1 }, { name: "jobs_done_ttl", expireAfterSeconds: 604800, partialFilterExpression: { status: "done" } });
+// Images Cloudinary failed to delete. The ID is "<resource type>:<public ID>", so an asset is recorded once.
+const AssetDeletionSchema = new Schema({
+  _id: { type: String, required: true },
+  publicId: { type: String, required: true },
+  resourceType: { type: String, required: true },
+  status: { type: String, enum: ["pending", "failed"], required: true },
+  attempts: { type: Number, required: true },
+  firstFailedAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+});
+const AssetDeletionModel = model("AssetDeletion", AssetDeletionSchema, "pending_asset_deletions");
+// Which accounts were deleted, so that restoring a backup does not bring them back. Nothing else about the user.
+// Kept longer than backups are.
+const AccountDeletionSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  deletedAt: { type: Date, required: true },
+}, { versionKey: false });
+AccountDeletionSchema.index({ deletedAt: 1 }, { name: "account_deletions_ttl", expireAfterSeconds: 60 * 86400 });
+const AccountDeletionModel = model("AccountDeletion", AccountDeletionSchema, "account_deletions");
 const JobModel = model("Job", JobSchema, "jobs");
 const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
@@ -175,6 +199,8 @@ const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
 export {
+  AccountDeletionModel,
+  AssetDeletionModel,
   JobModel,
   UserModel,
   ContentModel,

@@ -51,6 +51,15 @@ describe("S04 token lifecycle", () => {
     await api.get(userUrl).set("Authorization", `Bearer ${response.body.token}`).expect(200);
   });
 
+  it("answers a wrong current password with 403, keeping the session and the password", async () => {
+    const { user, token, password } = await createUser();
+    const response = await api.put("/api/v1/password").set("Authorization", token)
+      .send({ oldPassword: "wrong-password", newPassword: "changed-password" }).expect(403);
+    expect(response.body.error.code).toBe("wrong_password");
+    await api.get(userUrl).set("Authorization", token).expect(200);
+    await api.post("/api/v1/signin").send({ username: user.username, password }).expect(200);
+  });
+
   it("rejects deleted users' tokens", async () => {
     const { user, token } = await createUser();
     await models.UserModel.deleteOne({ _id: user._id });

@@ -46,6 +46,20 @@ describe("S07 authentication and user rate limits", () => {
       .send({ question: "anything saved" }).expect(200);
   });
 
+  it("limits password changes to 5 per user per 15 minutes, counting wrong passwords", async () => {
+    const first = await createUser("first-user");
+    const second = await createUser("second-user");
+    const change = (token: string, oldPassword: string) => api.put("/api/v1/password").set("Authorization", token)
+      .send({ oldPassword, newPassword: "changed-password" });
+    for (let i = 0; i < 5; i++) await change(first.token, "wrong-password").expect(403);
+    const response = await change(first.token, first.password).expect(429);
+    expect(response.body).toEqual({ error: { code: "rate_limited", message: expect.any(String) } });
+    await api.post("/api/v1/signin").send({ username: "first-user", password: first.password }).expect(200);
+    await change(second.token, second.password).expect(200);
+    vi.setSystemTime(Date.now() + 15 * 60 * 1000 + 1);
+    await change(first.token, first.password).expect(200);
+  });
+
   it("limits content creation to 60 per user per hour before writing content", async () => {
     const first = await createUser("first-user");
     const second = await createUser("second-user");

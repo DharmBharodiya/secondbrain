@@ -36,9 +36,12 @@ export async function startServer() {
     const { enrichContent, reconcileEnrichment } = await import("./enrichment/handler.js");
     const { sweepEnrichment, ensureEnrichmentSweep } = await import("./jobs/enrichmentSweep.js");
     const { embedContent, embedLibrary, purgeEmbeddings } = await import("./modules/search/embeddings.js");
+    const { deleteAccount } = await import("./modules/account/deletion.js");
+    const { retryAssetDeletion } = await import("./utils/assets.js");
     await ensureEnrichmentSweep();
     worker = new Worker({ "enrich-content": enrichContent, "sweep-enrichment": sweepEnrichment, "embed-content": payload => embedContent(payload),
-      "embed-library": embedLibrary, "purge-embeddings": purgeEmbeddings }, { onSettled: reconcileEnrichment });
+      "embed-library": embedLibrary, "purge-embeddings": purgeEmbeddings, "delete-account": deleteAccount,
+      "delete-asset": payload => retryAssetDeletion(payload) }, { onSettled: reconcileEnrichment });
   }
   const server = buildApp().listen(env.PORT);
   worker?.start();
