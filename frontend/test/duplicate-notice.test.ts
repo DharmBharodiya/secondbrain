@@ -64,7 +64,7 @@ it("Open it closes the form and shows an item that is not in the loaded pages, f
   client.setQueryData(["userContent", "synthetic"], contentData([])); client.setQueryData(["starredContent", "synthetic"], contentData([]));
   client.setQueryData(["boardSharing", "synthetic"], { enabled: false, path: null });
   vi.mocked(request).mockImplementation(async path => path.startsWith("/content/lookup") ? lookup()
-    : path === "/brain/make-public" ? { message: "public" } : path.startsWith("/content") ? { contents: [], nextCursor: null } : path.startsWith("/star") ? { starredPosts: [], nextCursor: null } : { message: "ok" });
+    : path.endsWith("/visibility") ? { sharing: "public" } : path.startsWith("/content") ? { contents: [], nextCursor: null } : path.startsWith("/star") ? { starredPosts: [], nextCursor: null } : { message: "ok" });
   mount(h(Dashboard)); fireEvent.click(screen.getByRole("button", { name: "Add content" }));
   await screen.findByRole("dialog", { name: "Add content" }); type(saved.link);
   fireEvent.click(await screen.findByRole("button", { name: "Open it" }));

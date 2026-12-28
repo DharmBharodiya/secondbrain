@@ -30,7 +30,7 @@ import {
   UpdateContentService,
   UpdateUsername,
   UploadContentService,
-  MakeContentPublic,
+  SetVisibility,
   UpdateSharedQuote,
   UpdateAiFeatures,
   RefreshPreview,
@@ -254,15 +254,15 @@ export const useUpdateContent = () => {
   });
 };
 
-export const useToggleVisibility = () => {
+export const useSetVisibility = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: { token: string; contentId: string }) => MakeContentPublic(params.token, params.contentId),
-    onMutate: async ({ token, contentId }) => {
+    mutationFn: (params: { token: string; contentId: string; sharing: ContentItem["sharing"] }) => SetVisibility(params.token, params.contentId, params.sharing),
+    onMutate: async ({ token, contentId, sharing }) => {
       await Promise.all(contentKeys.map(key => client.cancelQueries({ queryKey: [key, token] })));
       const previous = contentKeys.flatMap(key => client.getQueriesData<ContentData>({ queryKey: [key, token] }));
       const item = previous.flatMap(([, data]) => contentItems(data)).find(item => item._id === contentId);
-      if (item) patchContent(client, token, contentId, { sharing: item.sharing === "public" ? "private" : "public" });
+      patchContent(client, token, contentId, { sharing });
       return { sharing: item?.sharing };
     },
     onError: (_error, { token, contentId }, previous) => {

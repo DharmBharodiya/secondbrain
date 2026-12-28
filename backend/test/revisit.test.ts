@@ -115,7 +115,7 @@ describe("actions", () => {
     expect((await act(hidden._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived." });
     const board = async () => (await api.get("/api/v1/brain/board").expect(200)).body.content.map((item: { title: string }) => item.title);
     expect((await stored(shared._id)).sharing).toBe("public"); expect(await board()).toEqual(["Shared"]);
-    expect((await call("post", "/brain/make-public").send({ contentId: shared._id }).expect(200)).body.message).toBe("private");
+    await call("put", `/content/${shared._id}/visibility`).send({ sharing: "private" }).expect(200);
     expect(await board()).toEqual([]); expect((await stored(shared._id)).archivedAt).not.toBeNull();
     // Undo is about the list only: what was made private stays private.
     expect((await act(shared._id, "undo").expect(200)).body).toEqual({ message: "Back on today's list." }); expect((await stored(shared._id)).sharing).toBe("private");

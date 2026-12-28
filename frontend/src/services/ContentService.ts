@@ -55,8 +55,8 @@ export async function GetStarredContent(token: string, options: PageOptions = {}
 export function UpdateUsername(newUsername: string, token: string) {
   return request<MessageResult>("/user", { token, method: "PUT", body: JSON.stringify({ username: newUsername }) });
 }
-export async function MakeContentPublic(token: string, contentId: string) {
-  return (await request<{ message: "public" | "private" }>("/brain/make-public", { token, method: "POST", body: JSON.stringify({ contentId }) })).message;
+export async function SetVisibility(token: string, contentId: string, sharing: ContentItem["sharing"]) {
+  return (await request<Pick<ContentItem, "sharing">>(`/content/${contentId}/visibility`, { token, method: "PUT", body: JSON.stringify({ sharing }) })).sharing;
 }
 export function postComment(token: string, shareId: string, comment: string) {
   return request<MessageResult>("/comments/" + shareId, { token, method: "POST", body: JSON.stringify({ comment }) });

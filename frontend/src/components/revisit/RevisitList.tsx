@@ -4,7 +4,8 @@ import { X } from "lucide-react";
 import type { RevisitAction, RevisitEntry } from "../../../../backend/src/shared/revisit";
 import { ApiError } from "../../api/client";
 import { AuthContext } from "../../Context/AuthContext";
-import { useDecideRevisit, useMakePrivate, useRevisitToday } from "../../hooks/useRevisit";
+import { useSetVisibility } from "../../hooks/useContentQueries";
+import { useDecideRevisit, useRevisitToday } from "../../hooks/useRevisit";
 import Thumbnail from "../ui/Thumbnail";
 
 const actions: { action: RevisitAction; label: string }[] = [{ action: "done", label: "Done" }, { action: "later", label: "Later" }, { action: "letgo", label: "Let go" }];
@@ -19,7 +20,7 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
   const { token, theme } = useContext(AuthContext);
   const { data, isPending, isError, refetch } = useRevisitToday(token ?? "");
   const decision = useDecideRevisit();
-  const visibility = useMakePrivate();
+  const visibility = useSetVisibility();
   const heading = useRef<HTMLHeadingElement>(null);
   const [toast, setToast] = useState<Toast>();
   const [error, setError] = useState("");
@@ -49,7 +50,7 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
     const setSharing = (sharing: Toast["sharing"]) => setToast(current => current?.id === id && current.sharing ? { ...current, sharing } : current);
     // The button disappears while it has the focus.
     setError(""); setSharing("private"); heading.current?.focus();
-    try { await visibility.mutateAsync({ token, contentId: id }); }
+    try { await visibility.mutateAsync({ token, contentId: id, sharing: "private" }); }
     catch (cause) { setSharing("public"); setError(`${title} is still public. ${cause instanceof Error ? cause.message : "Try again."}`); }
   };
   const open = async ({ item }: RevisitEntry) => {

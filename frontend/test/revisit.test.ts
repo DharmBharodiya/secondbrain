@@ -8,7 +8,7 @@ import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import AskAnswer from "../src/components/ask/AskAnswer";
 import Dashboard from "../src/pages/Dashboard";
-import { useMakePrivate } from "../src/hooks/useRevisit";
+import { useSetVisibility } from "../src/hooks/useContentQueries";
 import { ApiError, request } from "../src/api/client";
 import { contentData, contentItems, type ContentData } from "../src/api/contentCache";
 import { createQueryClient } from "../src/api/queryClient";
@@ -42,9 +42,9 @@ beforeEach(() => {
       items = items.map(item => item._id === id ? { ...item, archivedAt: action === "letgo" ? "2026-12-28T00:00:00Z" : null } : item);
       return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && items.find(item => item._id === id)?.sharing === "public" ? { isPublic: true } : {}) };
     }
-    if (path === "/brain/make-public") {
-      const { contentId } = JSON.parse(options!.body as string), message = items.find(item => item._id === contentId)!.sharing === "public" ? "private" : "public";
-      items = items.map(item => item._id === contentId ? { ...item, sharing: message } : item); return { message };
+    if (action === "visibility") {
+      const { sharing } = JSON.parse(options!.body as string);
+      items = items.map(item => item._id === id ? { ...item, sharing } : item); return { sharing };
     }
     if (path === "/user/revisit") { user = { ...user, ...JSON.parse(options!.body as string) }; return { message: "Revisit settings saved." }; }
     if (root === "user") return { user };
@@ -184,7 +184,7 @@ it("says when a let go item is still public, and makes it private at once on req
   expect(toast().getByText("It is now private.")).toBeTruthy(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
   expect(items[0].sharing).toBe("public"); expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Revisit" }));
   release(); await waitFor(() => { expect(items[0].sharing).toBe("private"); });
-  expect(calls("/brain/make-public")).toHaveLength(1); expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();
+  expect(calls("/content/Alpha/visibility")).toHaveLength(1); expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();
 });
 it("offers it again when making the item private fails", async () => {
   items[0].sharing = "public"; const pointer = await letGoAlpha();
@@ -199,15 +199,23 @@ it("rolls the cached item back when making it private fails", async () => {
   const key = ["userContent", "synthetic", "test"], sharing = () => contentItems(client.getQueryData<ContentData>(key))[0]?.sharing;
   client.setQueryData(key, contentData([{ ...items[0], sharing: "public" } as ContentItem]));
   let fail = () => {}; gate = () => new Promise<void>((_resolve, reject) => { fail = () => reject(new ApiError(500, "internal_error", "No.")); });
-  const { result } = renderHook(() => useMakePrivate(), { wrapper: ({ children }) => h(QueryClientProvider, { client }, children) });
-  act(() => { result.current.mutate({ token: "synthetic", contentId: "Alpha" }); });
-  await waitFor(() => { expect(sharing()).toBe("private"); expect(calls("/brain/make-public")).toHaveLength(1); });
+  const { result } = renderHook(() => useSetVisibility(), { wrapper: ({ children }) => h(QueryClientProvider, { client }, children) });
+  act(() => { result.current.mutate({ token: "synthetic", contentId: "Alpha", sharing: "private" }); });
+  await waitFor(() => { expect(sharing()).toBe("private"); expect(calls("/content/Alpha/visibility")).toHaveLength(1); });
   act(() => { fail(); }); await waitFor(() => { expect(sharing()).toBe("public"); });
 });
-it("never leaves an item public that was already made private elsewhere", async () => {
+it("keeps an item private that another tab has already made private", async () => {
   items[0].sharing = "public"; const pointer = await letGoAlpha(); items[0].sharing = "private";
   await pointer.click(toast().getByRole("button", { name: "Make private too" }));
-  await waitFor(() => { expect(calls("/brain/make-public")).toHaveLength(2); }); expect(items[0].sharing).toBe("private");
+  await waitFor(() => { expect(calls("/content/Alpha/visibility")).toHaveLength(1); });
+  expect(items[0].sharing).toBe("private"); expect(toast().getByText("It is now private.")).toBeTruthy();
+});
+it.each([["public", "private"], ["private", "public"]])("the visibility button turns a %s item %s, also when another tab was first", async (from, to) => {
+  items[0].sharing = from; const pointer = mount(); await pointer.click(await screen.findByRole("button", { name: "Open Alpha" }));
+  const toggle = () => within(screen.getByTestId("content-detail")).getByRole("button", { name: "Toggle visibility" });
+  expect(toggle().textContent).toBe(from); items[0].sharing = to; await pointer.click(toggle());
+  await waitFor(() => { expect(calls("/content/Alpha/visibility")).toHaveLength(1); expect(toggle().textContent).toBe(to); });
+  expect(items[0].sharing).toBe(to); expect(calls("/brain/make-public")).toHaveLength(0);
 });
 it("says nothing about the board for a private item", async () => {
   await letGoAlpha(); expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();

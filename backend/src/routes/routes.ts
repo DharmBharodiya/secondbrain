@@ -227,6 +227,14 @@ router.post("/content/:contentId/restore", AuthMiddleware, async (req: CustomReq
   if (!await restoreContent(ownedContent(req))) return res.status(404).json({ message: "Content not found." });
   return res.json({ message: "Back in your Library." });
 });
+const visibilitySchema = z.strictObject({ sharing: z.enum(["public", "private"]) });
+router.put("/content/:contentId/visibility", AuthMiddleware, async (req: CustomRequest, res) => {
+  const { sharing } = visibilitySchema.parse(req.body), owned = ownedContent(req);
+  // Setting the value it already has is not an edit, so it leaves updatedAt alone.
+  const { matchedCount } = await ContentModel.updateOne({ ...owned, sharing: { $ne: sharing } }, { $set: { sharing } });
+  if (!matchedCount && !await ContentModel.exists(owned)) return res.status(404).json({ message: "Content not found." });
+  return res.json({ sharing });
+});
 router.get("/content/inbox/count", AuthMiddleware, async (req: CustomRequest, res) => {
   res.json({ count: await ContentModel.countDocuments({ userId: new mongoose.Types.ObjectId(req.userId), ...inboxFilter() }) });
 });
@@ -657,6 +665,7 @@ router.get("/brain/:shareId", async (req, res) => {
   }
 });
 
+// Kept for older clients. The app uses PUT /content/:contentId/visibility, which cannot do the opposite of what was meant.
 router.post(
   "/brain/make-public/",
   AuthMiddleware,

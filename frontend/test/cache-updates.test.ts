@@ -49,7 +49,7 @@ beforeEach(() => {
       content.link ??= ""; content.notes ??= "";
       return { message: "Updated." };
     }
-    if (path === "/brain/make-public") return new Promise((_resolve, reject) => { failVisibility = reject; });
+    if (path === "/content/item/visibility") return new Promise((_resolve, reject) => { failVisibility = reject; });
     if (path === "/star/item") return new Promise((_resolve, reject) => { failStar = reject; });
     if (path === "/content/item" && options?.method === "DELETE") return new Promise((resolve, reject) => {
       failDelete = reject;

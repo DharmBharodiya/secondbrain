@@ -8,7 +8,7 @@ import EditContent from "../EditContent";
 import IntentEditor from "./IntentEditor";
 import ArchivedBadge from "../ui/ArchivedBadge";
 import RelatedItems from "../echoes/RelatedItems";
-import { useDeleteContent, useToggleVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
+import { useDeleteContent, useSetVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { useRestoreContent } from "../../hooks/useRevisit";
 import { displayTitle } from "../../lib/content";
 
@@ -23,7 +23,7 @@ const ContentCard = ({
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const pubOrPriv = content.sharing;
-  const visibility = useToggleVisibility();
+  const visibility = useSetVisibility();
   const refresh = useRefreshPreview();
   const restore = useRestoreContent();
   const [error, setError] = useState("");
@@ -59,7 +59,8 @@ const ContentCard = ({
   const handlePublic = async (contentId: string) => {
     if (!token) return;
     setError("");
-    try { await visibility.mutateAsync({ token, contentId }); }
+    // The opposite of what is on screen, even if the item was changed elsewhere in the meantime.
+    try { await visibility.mutateAsync({ token, contentId, sharing: pubOrPriv === "public" ? "private" : "public" }); }
     catch (error) { setError(error instanceof Error ? error.message : "Unable to update visibility."); }
   };
 
