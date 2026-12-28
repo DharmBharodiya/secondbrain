@@ -182,6 +182,14 @@ const AssetDeletionSchema = new Schema({
   nextAttemptAt: { type: Date, required: true },
 });
 const AssetDeletionModel = model("AssetDeletion", AssetDeletionSchema, "pending_asset_deletions");
+// Which accounts were deleted, so that restoring a backup does not bring them back. Nothing else about the user.
+// Kept longer than backups are.
+const AccountDeletionSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  deletedAt: { type: Date, required: true },
+}, { versionKey: false });
+AccountDeletionSchema.index({ deletedAt: 1 }, { name: "account_deletions_ttl", expireAfterSeconds: 60 * 86400 });
+const AccountDeletionModel = model("AccountDeletion", AccountDeletionSchema, "account_deletions");
 const JobModel = model("Job", JobSchema, "jobs");
 const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
@@ -191,6 +199,7 @@ const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
 export {
+  AccountDeletionModel,
   AssetDeletionModel,
   JobModel,
   UserModel,

@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CommentModel, ContentModel, EmbeddingModel, JobModel, LinkModel, StarModel, UserModel } from "../../db.js";
+import { AccountDeletionModel, CommentModel, ContentModel, EmbeddingModel, JobModel, LinkModel, StarModel, UserModel } from "../../db.js";
 import { enqueue, type Payload } from "../../jobs/queue.js";
 import { getLogger } from "../../logger.js";
 import { deleteAsset } from "../../utils/assets.js";
@@ -17,9 +17,18 @@ async function scheduleAccountDeletion(userId: string) {
   await enqueue(jobType, { userId }, { dedupeKey: `${jobType}:${userId}`, runAt: new Date(Date.now() + graceMs) });
 }
 
+async function logDeletion(userId: mongoose.Types.ObjectId, deletedAt: Date) {
+  await AccountDeletionModel.updateOne({ userId }, { $setOnInsert: { deletedAt } }, { upsert: true });
+}
+
 // The mark alone closes the account: sign-in, tokens, the public board and AI use all check it.
 export async function requestAccountDeletion(userId: mongoose.Types.ObjectId) {
-  await UserModel.updateOne({ _id: userId, deletedAt: null }, { $set: { deletedAt: new Date() }, $inc: { tokenVersion: 1 } });
+  const deletedAt = new Date();
+  await UserModel.updateOne({ _id: userId, deletedAt: null }, { $set: { deletedAt }, $inc: { tokenVersion: 1 } });
+  // Logged only after the mark, so the log never names an account that is still open. The job logs it if this fails.
+  await logDeletion(userId, deletedAt).catch(() => {
+    getLogger().error({ event: "account_deletion_not_logged" }, "Unable to log account deletion; the job will retry.");
+  });
   // The account is already closed, so a scheduling failure is left to the sweep.
   await scheduleAccountDeletion(userId.toString()).catch(() => {
     getLogger().error({ event: "account_deletion_not_scheduled" }, "Unable to schedule account deletion; the sweep will retry.");
@@ -62,6 +71,7 @@ export async function deleteAccount(payload: Payload) {
   const user = await UserModel.findById(userId).select("deletedAt").lean();
   // Never touch an account whose owner did not ask for this.
   if (user && !user.deletedAt) throw new Error("Account is not marked for deletion");
+  if (user?.deletedAt) await logDeletion(userId, user.deletedAt);
 
   while (await deleteContentBatch(userId)) { /* next batch */ }
   await StarModel.deleteMany({ userId });

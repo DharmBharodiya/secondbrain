@@ -47,12 +47,13 @@ A failed job is retried up to five times, and a sweep every ten minutes queues i
 - images from before image IDs were stored, if migration 004 has not recorded an ID for them
 - tag names that other users' items also use. Tags are shared and have no owner
 - the finished job, holding only the user ID, for seven days
+- the user ID and deletion date in `account_deletions`, for 60 days, so that the account can be deleted again if an older backup is restored ([MIGRATIONS.md](MIGRATIONS.md#restoring-a-backup))
 - a copy in any manual database backup made before the deletion, until that backup expires
 - server logs, and anything Google has already received
 
 ## Backups
 
-Archive has no automatic database backups. The operator makes manual backups before migrations and keeps them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire.
+Archive has no automatic database backups. The operator makes manual backups before migrations and keeps them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire. If one is restored, accounts deleted since it was made are deleted again.
 
 ## Search by meaning (embeddings)
 

@@ -20,6 +20,29 @@ mongorestore --config .cache/mongotools.yml --archive=.cache/backups/before-m3.a
 
 Validate the restored copy using an operator tool with an explicit target. The migration CLI accepts an environment-provided `MONGODB_URI`, which takes precedence over dotenv; it does not need JWT or provider API credentials. Migration 004 also requires `CLOUD_NAME` to verify ownership of legacy image URLs. For production, use the release environment's secret injection. Never print secret variables. MongoDB Database Tools must be installed separately. A backup is not considered verified until a restore has succeeded.
 
+## Restoring a backup
+
+A backup brings back every account deleted after it was made. The `account_deletions` collection lists the user ID and date of each deletion from the last 60 days, so that they can be deleted again. Restoring overwrites that collection too, so export it **first**:
+
+1. Stop the API, so that no one can sign in to or view a restored account.
+2. Export the current log. If the database can no longer be read, use the most recent export you have; later deletions are then unknown.
+3. Restore the backup.
+4. Import the log. `--mode upsert` keeps entries that are already there.
+5. Run `migrate:status`, and apply any pending migrations.
+6. Run `reapply-deletions`. It is a dry run that lists the accounts it would close, by ID. Then run it with `--confirm-db`.
+7. Start the API with `WORKER_ENABLED=true`. The accounts are already closed; the ten-minute sweep queues the normal deletion of their data.
+
+```powershell
+# Run from backend/, with the intended database name in place of archive_dev.
+mongoexport --config .cache/mongotools.yml --db archive_dev --collection account_deletions --out .cache/account_deletions.json
+# ... restore ...
+mongoimport --config .cache/mongotools.yml --db archive_dev --collection account_deletions --mode upsert --file .cache/account_deletions.json
+npm.cmd run reapply-deletions
+npm.cmd run reapply-deletions -- --confirm-db archive_dev
+```
+
+The output counts log `entries`, accounts `found` again, those still `open`, and those `closed` by this run. It is safe to repeat. Delete the exported file afterwards. These are operator instructions; tests use an in-memory database.
+
 ## Inspect, dry-run and apply
 
 Use Node 22 and `npm ci` from `backend/`, including development dependencies (`tsx` runs the TypeScript CLI). The commands load startup settings from `backend/.env` when not supplied by the environment. **Status and dry-run still connect to the selected database**; they perform reads only. Do not use them as offline checks.
@@ -66,6 +89,8 @@ Migration **010-hybrid-search** prepares search and is **safe to run while the p
 
 Migration **011-embedding-jobs** must run **after the new version is deployed**. It enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job and items of users who turned AI features off. It first repairs `tagNames` for items that the previous version saved or edited after 010 ran. Dry-run reports `tagNamesToSet` and `jobsToEnqueue`. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. `down` changes no data: queued jobs are left to finish.
 
+Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 012 first; `up` applies both again.
+
 ### Order for releasing 010 and 011
 
 `migrate:up` applies **every** pending migration, so stop at 010 with `--to`. Run both steps from a checkout of the new version, and replace `archive_dev` with the intended database name:
@@ -80,7 +105,7 @@ npm.cmd run migrate:dry
 npm.cmd run migrate:up -- --confirm-db archive_dev
 ```
 
-If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011) and then `migrate:up` to enqueue the jobs again.
+If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011, unless 012 has been applied: then run it twice) and then `migrate:up` to enqueue the jobs again.
 
 To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 down and up again: unchanged items under the same model are skipped without a provider call.
 
@@ -92,7 +117,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 012, then 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 
