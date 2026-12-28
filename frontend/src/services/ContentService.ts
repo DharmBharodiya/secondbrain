@@ -73,6 +73,10 @@ export function UpdateSharedQuote(token: string, sharedQuote: string) {
   return request<MessageResult>("/user/quote", { token, method: "PUT", body: JSON.stringify({ sharedQuote }) });
 }
 
+export function UpdateAiFeatures(token: string, aiFeaturesEnabled: boolean) {
+  return request<MessageResult>("/user/ai-features", { token, method: "PUT", body: JSON.stringify({ aiFeaturesEnabled }) });
+}
+
 export function GetSharingState(token: string) { return request<BoardState>("/brain/share", { token }); }
 export function ExportData(token: string) { return request<ArchiveExport>("/export", { token }); }
 export function RefreshPreview(token: string, contentId: string) {

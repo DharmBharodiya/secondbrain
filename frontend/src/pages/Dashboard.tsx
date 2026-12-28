@@ -176,7 +176,7 @@ const Dashboard = () => {
     <div ref={dashboardRoot} className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
 
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
-      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} /></Suspense></Modal>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} aiFeaturesEnabled={UserDetails?.user?.aiFeaturesEnabled} /></Suspense></Modal>
       <div className="h-screen w-full min-w-0 flex flex-col flex-1">
         <main ref={contentScrollRef} className="p-4 md:p-6 md:pt-10 flex items-center flex-col h-screen w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto">
           <div className="dashboard-title mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>

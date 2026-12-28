@@ -2,7 +2,7 @@ import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tansta
 import { useEffect, useMemo, useState } from "react";
 import { createEnrichmentInterval } from "../api/enrichmentPolling";
 import { isRateLimited } from "../api/queryClient";
-import type { PublicBoard } from "../api/types";
+import type { PublicBoard, UserResult } from "../api/types";
 import type { Intent } from "../lib/intents";
 import type { LoginInput, SignupInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
@@ -31,6 +31,7 @@ import {
   UploadContentService,
   MakeContentPublic,
   UpdateSharedQuote,
+  UpdateAiFeatures,
   RefreshPreview,
 } from "../services/ContentService";
 
@@ -337,6 +338,19 @@ export const useUpdateSharedQuote = () => {
   return useMutation({
     mutationFn: (params: { token: string; sharedQuote: string }) => UpdateSharedQuote(params.token, params.sharedQuote),
     onSuccess: (_result, params) => updateProfile(client, params.token, { sharedQuote: params.sharedQuote }),
+  });
+};
+
+export const useUpdateAiFeatures = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { token: string; aiFeaturesEnabled: boolean }) => UpdateAiFeatures(params.token, params.aiFeaturesEnabled),
+    onSuccess: (_result, { token, aiFeaturesEnabled }) => {
+      client.setQueryData<UserResult>(["user", token], current => current?.user ? { ...current, user: { ...current.user, aiFeaturesEnabled } } : current);
+      void client.invalidateQueries({ queryKey: ["contentSearch", token] });
+    },
+    // The setting may have been saved even if the request failed, so show what the server has.
+    onError: (_error, { token }) => client.invalidateQueries({ queryKey: ["user", token] }),
   });
 };
 
