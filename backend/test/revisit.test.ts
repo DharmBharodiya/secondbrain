@@ -110,8 +110,8 @@ describe("actions", () => {
   it("let go keeps a public item public, on the board too, and says so", async () => {
     const [shared, hidden] = [await add("Shared", { intent: "try", sharing: "public" }), await add("Hidden", { intent: "try", sharing: "private" })]; await today();
     await models.LinkModel.create({ userId: owner.user._id, hash: "board", share: true });
-    expect((await act(shared._id, "done").expect(200)).body).not.toHaveProperty("isPublic");
-    expect((await act(shared._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived.", isPublic: true });
+    expect((await act(shared._id, "done").expect(200)).body).not.toHaveProperty("onPublicBoard");
+    expect((await act(shared._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived.", onPublicBoard: true });
     expect((await act(hidden._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived." });
     const board = async () => (await api.get("/api/v1/brain/board").expect(200)).body.content.map((item: { title: string }) => item.title);
     expect((await stored(shared._id)).sharing).toBe("public"); expect(await board()).toEqual(["Shared"]);
@@ -119,6 +119,14 @@ describe("actions", () => {
     expect(await board()).toEqual([]); expect((await stored(shared._id)).archivedAt).not.toBeNull();
     // Undo is about the list only: what was made private stays private.
     expect((await act(shared._id, "undo").expect(200)).body).toEqual({ message: "Back on today's list." }); expect((await stored(shared._id)).sharing).toBe("private");
+  });
+  it.each([["never set up", null], ["turned off", false], ["turned on", true]] as const)("mentions the public board only when it is shared: %s", async (_name, share) => {
+    const item = await add("Shared", { intent: "try", sharing: "public" }); await today();
+    if (share !== null) await models.LinkModel.create({ userId: owner.user._id, hash: "board", share });
+    // Someone else's board does not count.
+    const other = await createUser("other"); await models.LinkModel.create({ userId: other.user._id, hash: "theirs", share: true });
+    expect((await act(item._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived.", ...(share ? { onPublicBoard: true } : {}) });
+    expect((await stored(item._id)).sharing).toBe("public");
   });
   it("later waits 3, 7, 14 and then always 30 days, and brings the item back when the wait ends", async () => {
     const item = await add("Item", { intent: "try" });

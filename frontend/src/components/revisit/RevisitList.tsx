@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import type { RevisitAction, RevisitEntry } from "../../../../backend/src/shared/revisit";
 import { ApiError } from "../../api/client";
 import { AuthContext } from "../../Context/AuthContext";
-import { useSetVisibility } from "../../hooks/useContentQueries";
+import { useBoardSharing, useSetVisibility } from "../../hooks/useContentQueries";
 import { useDecideRevisit, useRevisitToday } from "../../hooks/useRevisit";
 import Thumbnail from "../ui/Thumbnail";
 
@@ -21,9 +21,12 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
   const { data, isPending, isError, refetch } = useRevisitToday(token ?? "");
   const decision = useDecideRevisit();
   const visibility = useSetVisibility();
+  const { data: board } = useBoardSharing(token ?? "");
   const heading = useRef<HTMLHeadingElement>(null);
   const [toast, setToast] = useState<Toast>();
   const [error, setError] = useState("");
+  // The server says whether the item is on the board. The notice also goes away if sharing is turned off while it shows.
+  const sharing = toast?.sharing === "public" && board?.enabled === false ? undefined : toast?.sharing;
   const reducedMotion = useReducedMotion();
   const waiting = data?.entries.filter(entry => !entry.action) ?? [];
 
@@ -33,8 +36,8 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
     // The card is about to disappear along with the focused button. Undo comes right after the heading.
     heading.current?.focus();
     try {
-      const { message, isPublic } = await decision.mutateAsync({ token, contentId: item.id, action });
-      setToast({ id: item.id, title: item.displayTitle, message, ...(isPublic ? { sharing: "public" } : {}) });
+      const { message, onPublicBoard } = await decision.mutateAsync({ token, contentId: item.id, action });
+      setToast({ id: item.id, title: item.displayTitle, message, ...(onPublicBoard ? { sharing: "public" } : {}) });
     } catch (cause) { setError(`Unable to update ${item.displayTitle}. ${cause instanceof Error ? cause.message : "Try again."}`); }
   };
   const undo = async () => {
@@ -66,8 +69,8 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
       {toast && <div data-testid="revisit-toast" className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-orange-600 p-3 text-sm shadow-xl ${theme === "dark" ? "bg-neutral-900 text-white" : "bg-white text-black"}`}>
         <div className="min-w-0 flex-1">
           <p><span className="block truncate font-semibold">{toast.title}</span> {toast.message}</p>
-          {toast.sharing && <p>{sharingNotice[toast.sharing]}</p>}
-          {toast.sharing === "public" && <button type="button" className="min-h-11 cursor-pointer font-semibold underline" onClick={() => { void makePrivate(); }}>Make private too</button>}
+          {sharing && <p>{sharingNotice[sharing]}</p>}
+          {sharing === "public" && <button type="button" className="min-h-11 cursor-pointer font-semibold underline" onClick={() => { void makePrivate(); }}>Make private too</button>}
         </div>
         <button type="button" aria-label={`Undo: ${toast.title}`} className="min-h-11 shrink-0 cursor-pointer px-2 font-semibold underline" onClick={() => { void undo(); }}>Undo</button>
         <button type="button" aria-label="Close message" className="flex size-11 shrink-0 cursor-pointer items-center justify-center" onClick={() => { heading.current?.focus(); setToast(undefined); }}><X size={18} aria-hidden="true" /></button>
@@ -75,7 +78,7 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
       <button type="button" className="min-h-11 underline" onClick={onBack}>Back to library</button>
     </div>
     {/* Present before the text arrives, or screen readers would not announce it. */}
-    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}${toast.sharing ? ` ${sharingNotice[toast.sharing]}` : ""}` : ""}</p>
+    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}${sharing ? ` ${sharingNotice[sharing]}` : ""}` : ""}</p>
     {error && <p role="alert" className="mb-3">{error}</p>}
     {isError && !data ? <div role="alert">Unable to load today's list. <button type="button" className="underline" onClick={() => { void refetch(); }}>Retry</button></div>
       : isPending ? <p role="status">Loading today's list...</p>

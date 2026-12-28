@@ -20,6 +20,7 @@ for (const name of ["IntersectionObserver", "ResizeObserver"]) vi.stubGlobal(nam
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const make = (id: string) => ({ _id: id, title: id, type: "note", link: "", notes: `Notes of ${id}`, tags: [], imageUrl: "", sharing: "private", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", archivedAt: null as string | null });
 let client: QueryClient, items: ReturnType<typeof make>[], user: Record<string, unknown>;
+let board: { enabled: boolean; path: string | null };
 let decisions: Record<string, RevisitAction | null>, opened: Set<string>, gate: ((path: string) => Promise<void>) | undefined;
 // A small server: decisions and archiving mirror the API, so refetches agree with optimistic changes.
 const today = (): RevisitToday => {
@@ -29,7 +30,7 @@ const today = (): RevisitToday => {
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   Element.prototype.scrollIntoView = vi.fn(); // Missing in jsdom.
-  localStorage.setItem("token", "synthetic"); client = createQueryClient(); gate = undefined;
+  localStorage.setItem("token", "synthetic"); client = createQueryClient(); gate = undefined; board = { enabled: true, path: "/brain/board" };
   items = ["Alpha", "Beta", "Gamma"].map(make); decisions = { Alpha: null, Beta: null }; opened = new Set();
   user = { username: "Owner", revisitEnabled: true, revisitPerDay: 5, timeZone: zone };
   vi.mocked(request).mockReset().mockImplementation(async (path, options) => {
@@ -40,7 +41,11 @@ beforeEach(() => {
     if (root === "revisit") {
       decisions[id] = action === "undo" ? null : action as RevisitAction;
       items = items.map(item => item._id === id ? { ...item, archivedAt: action === "letgo" ? "2026-12-28T00:00:00Z" : null } : item);
-      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && items.find(item => item._id === id)?.sharing === "public" ? { isPublic: true } : {}) };
+      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && board.enabled && items.find(item => item._id === id)?.sharing === "public" ? { onPublicBoard: true } : {}) };
+    }
+    if (path === "/brain/share") {
+      if (options?.method) board = { ...board, enabled: JSON.parse(options.body as string).share };
+      return board;
     }
     if (action === "visibility") {
       const { sharing } = JSON.parse(options!.body as string);
@@ -219,4 +224,20 @@ it.each([["public", "private"], ["private", "public"]])("the visibility button t
 });
 it("says nothing about the board for a private item", async () => {
   await letGoAlpha(); expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
+});
+it("says nothing about the board for a public item while board sharing is off", async () => {
+  items[0].sharing = "public"; board.enabled = false; await letGoAlpha();
+  expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
+  expect(screen.getAllByRole("status").some(status => status.textContent?.includes(notice))).toBe(false); expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();
+});
+it("drops the notice when board sharing is turned off while it shows", async () => {
+  items[0].sharing = "public"; const pointer = await letGoAlpha(); expect(toast().getByText(notice)).toBeTruthy();
+  await pointer.click(button("Toggle board sharing")); await waitFor(() => { expect(toast().queryByText(notice)).toBeNull(); });
+  expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();
+});
+it("shows the notice when sharing was turned on in another tab", async () => {
+  items[0].sharing = "public"; board.enabled = false; const pointer = mount(); await pointer.click(await screen.findByRole("button", { name: /^Revisit/ }));
+  await screen.findByRole("button", { name: "Let go: Alpha" }); await waitFor(() => { expect(client.getQueryData(["boardSharing", "synthetic"])).toMatchObject({ enabled: false }); });
+  board = { ...board, enabled: true }; await pointer.click(button("Let go: Alpha")); await screen.findByTestId("revisit-toast");
+  expect(toast().getByText(notice)).toBeTruthy();
 });

@@ -60,7 +60,7 @@ Choosing a second action for the same item replaces the first. Yesterday's list 
 
 **Archived** items are hidden from the Library, Starred, the Inbox and Echoes. They still turn up in search, Ask and the command palette, marked "Archived". To see them all, use the Archived filter in the Library; to bring one back, open it and choose Restore. Archiving deletes nothing.
 
-**Public items stay public** when you let them go. The message then says "This is still on your public board" and offers **Make private too**. Undo puts the item back on the list but does not make it public again.
+**Public items stay public** when you let them go. If your board is shared, the message then says "This is still on your public board" and offers **Make private too**. With board sharing off nobody can see the item there, so it says nothing. Undo puts the item back on the list but does not make it public again.
 
 ## A simulated month
 
@@ -94,7 +94,7 @@ The library has many unopened items to try and to learn, so those reasons fill m
 
 `PUT /api/v1/user/revisit` changes any of `revisitEnabled`, `revisitPerDay` (3, 5 or 7) and `timeZone` (an IANA name such as `Asia/Kolkata`).
 
-`POST /api/v1/revisit/:contentId/{done|later|letgo|undo}` acts on an item of today's or yesterday's list, and returns 404 for anything else. Repeating a request changes nothing. The reply to `letgo` has `isPublic: true` if the item is still public.
+`POST /api/v1/revisit/:contentId/{done|later|letgo|undo}` acts on an item of today's or yesterday's list, and returns 404 for anything else. Repeating a request changes nothing. The reply to `letgo` has `onPublicBoard: true` if the item is public and board sharing is on. `PUT /api/v1/content/:id/visibility` with `{ "sharing": "private" }` makes it private.
 
 `POST /api/v1/content/:id/restore` takes an item out of the archive, and `GET /api/v1/content?view=archived` lists archived items.
 

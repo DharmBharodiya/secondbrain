@@ -1,5 +1,5 @@
 import type { Types } from "mongoose";
-import { ContentModel, RevisitDayModel, UserModel } from "../../db.js";
+import { ContentModel, LinkModel, RevisitDayModel, UserModel } from "../../db.js";
 import type { RevisitAction } from "../../shared/revisit.js";
 import { addDays, DAY_MS, localCalendar } from "./calendar.js";
 
@@ -30,12 +30,13 @@ export async function decide(userId: Types.ObjectId, contentId: Types.ObjectId, 
   const entry = day?.entries.find(entry => entry.contentId.equals(contentId));
   if (!day || !entry) return null;
   const snoozedDays = snoozeDays(entry.before?.revisitSnoozeCount ?? 0);
-  if (!action && !entry.action) return { snoozedDays, isPublic: false }; // Nothing to take back.
+  if (!action && !entry.action) return { snoozedDays, onPublicBoard: false }; // Nothing to take back.
   const at = action && entry.action === action && entry.actedAt ? entry.actedAt : now;
   const content = await ContentModel.findOneAndUpdate({ _id: contentId, userId }, { $set: fieldsAfter(action, entry.before ?? {}, at) }, { timestamps: false }).select("sharing").lean();
   if (!content) return null;
   await RevisitDayModel.updateOne({ _id: day._id, "entries.contentId": contentId }, { $set: { "entries.$.action": action, "entries.$.actedAt": action && at } });
-  return { snoozedDays, isPublic: content.sharing === "public" };
+  const onPublicBoard = action === "letgo" && content.sharing === "public" && !!await LinkModel.exists({ userId, share: true });
+  return { snoozedDays, onPublicBoard };
 }
 
 /** False if the user has no such item. */

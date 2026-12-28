@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { RevisitAction, RevisitSettings, RevisitToday } from "../../../backend/src/shared/revisit";
 import { invalidateContent, patchContent } from "../api/contentCache";
-import type { UserResult } from "../api/types";
+import type { BoardState, UserResult } from "../api/types";
 import { UserFetchService } from "../services/AuthService";
 import { DecideRevisit, GetRevisitToday, RestoreContent, UpdateRevisitSettings } from "../services/RevisitService";
 
@@ -50,6 +50,13 @@ export const useDecideRevisit = () => {
       const before = client.getQueryData<RevisitToday>(revisitKey(token))?.entries.find(entry => entry.item.id === contentId)?.action ?? null;
       setAction(client, token, contentId, action === "undo" ? null : action);
       return { before };
+    },
+    onSuccess: ({ onPublicBoard }, { token }) => {
+      const key = ["boardSharing", token];
+      if (!onPublicBoard || client.getQueryData<BoardState>(key)?.enabled !== false) return;
+      // Sharing was turned on elsewhere since this page loaded.
+      client.setQueryData<BoardState>(key, board => board && { ...board, enabled: true });
+      void client.invalidateQueries({ queryKey: key });
     },
     // Restore only this item, keeping decisions made at the same time.
     onError: (_error, { token, contentId }, context) => setAction(client, token, contentId, context?.before ?? null),
