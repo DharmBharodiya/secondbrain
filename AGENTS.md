@@ -19,6 +19,7 @@
 - Small commits, one logical change each, message format: `area: what changed (finding ID)`.
 - Preserve the pre-existing user edits in frontend/src/components/Dashboard/TwitterEmbed.tsx, frontend/src/pages/SignupPage.tsx, frontend/src/services/AuthService.tsx.
 - This is a single Git repository. Commit frontend, backend and documentation changes in the outer repo; do not initialize a nested repo in frontend/.
+- Ask before making calls to external paid or quota-limited APIs (Gemini, Cloudinary) beyond what the task explicitly allows.
 
 ## Environment notes (Windows)
 
