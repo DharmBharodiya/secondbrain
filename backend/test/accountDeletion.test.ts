@@ -103,7 +103,7 @@ it("makes the public board and its comments unavailable at once", async () => {
   await api.get("/api/v1/brain/owner-board").expect(404);
   await api.get("/api/v1/brain/other-board").expect(200);
 });
-it("deletes everything of that user in every collection, and nothing of anyone else's", async () => {
+it("deletes everything of that user in every collection, and nothing of anyone else's except comments on the deleted board", async () => {
   const owner = await seed("owner", 205); const other = await seed("other"); const destroy = destroys();
   // Each has starred the other's item and commented on both boards.
   await models.StarModel.create([{ userId: other.user._id, contentId: owner.contents[150]!._id }, { userId: owner.user._id, contentId: other.contents[1]!._id }]);
@@ -112,7 +112,8 @@ it("deletes everything of that user in every collection, and nothing of anyone e
   await remove(owner.token).expect(202);
   expect(await work()).toBe(true);
   expect(await stored(owner)).toEqual(nothing);
-  expect(await stored(other)).toEqual({ users: 1, contents: 2, stars: 1, comments: 2, boards: 1, embeddings: 2, jobs: 3, starBackups: 1, assetBackups: 1 });
+  expect(await stored(other)).toEqual({ users: 1, contents: 2, stars: 1, comments: 1, boards: 1, embeddings: 2, jobs: 3, starBackups: 1, assetBackups: 1 });
+  expect((await models.CommentModel.find().lean()).map(comment => comment.shareId)).toEqual(["other-board"]);
   expect(destroy.mock.calls.map(([id]) => id).sort()).toEqual(["archive/owner-0", "archive/owner-1"]);
   expect(await jobs()).toEqual([expect.objectContaining({ status: "done", payload: { userId: String(owner.user._id) } })]);
   await api.get("/api/v1/user").set("Authorization", other.token).expect(200);

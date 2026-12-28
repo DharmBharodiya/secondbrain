@@ -61,6 +61,9 @@ export async function deleteAccount(payload: Payload) {
   while (await deleteContentBatch(userId)) { /* next batch */ }
   await StarModel.deleteMany({ userId });
   await CommentModel.deleteMany({ userId });
+  // Everyone's comments on the board, before the link that identifies it.
+  const boards = await LinkModel.find({ userId }).select("hash").lean();
+  await CommentModel.deleteMany({ shareId: { $in: boards.flatMap(board => board.hash ? [board.hash] : []) } });
   await LinkModel.deleteMany({ userId });
   await EmbeddingModel.deleteMany({ userId });
   vectorIndex.invalidate(userId);

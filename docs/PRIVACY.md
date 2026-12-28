@@ -30,11 +30,11 @@ Settings → **Delete account** (`DELETE /user`) asks for the current password a
 
 **At once:** every session ends, sign-in stops working, the public board and its comments return 404, and nothing more is sent to Gemini.
 
-**In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes, for that user only:
+**In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes:
 
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
-- their own stars, their comments on any board, their board link, and jobs that name them
+- their own stars, their comments on any board, everyone's comments on their board, their board link, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
 
@@ -45,7 +45,6 @@ A failed job is retried up to five times, and a sweep every ten minutes queues i
 - an image Cloudinary failed to delete. The failure does not stop the deletion; it is logged as `asset_cleanup_failed` with the image's ID, and an operator has to remove the image ([OPERATIONS.md](OPERATIONS.md))
 - images from before image IDs were stored, if migration 004 has not recorded an ID for them
 - tag names, which are shared by all users and have no owner
-- comments other people wrote on the deleted board, which can no longer be opened
 - the finished job, holding only the user ID, for seven days
 - server logs, database backups, and anything Google has already received
 

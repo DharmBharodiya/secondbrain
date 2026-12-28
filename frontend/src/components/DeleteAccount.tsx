@@ -59,7 +59,7 @@ export default function DeleteAccount({ onGoToExport }: { onGoToExport: () => vo
   const [open, setOpen] = useState(false);
   return <section className="ml-10 mb-12 max-w-md rounded-xl border border-red-600 p-4">
     <h2 className="mb-3 text-lg font-semibold text-red-600">Delete account</h2>
-    <p>This permanently deletes your account: everything you saved, your uploaded images, stars, comments, public board and settings. It can't be undone.</p>
+    <p>This permanently deletes your account: everything you saved, your uploaded images, stars, comments, public board with all its comments, and settings. It can't be undone.</p>
     <p className="my-3">Want a copy? <a href="#export-data" className="underline" onClick={event => { event.preventDefault(); onGoToExport(); }}>Export my data</a> first.</p>
     <Modal open={open} onOpenChange={setOpen} title="Delete account"
       className="fixed left-1/2 top-1/2 z-[50001] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl bg-white p-6 text-black"
