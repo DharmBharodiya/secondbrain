@@ -33,6 +33,7 @@ import { searchContent } from "../modules/search/service.js";
 import { exportConversations } from "../modules/ask/conversations.js";
 import { deleteDismissalsOf, dismissEcho, exportDismissals } from "../modules/echoes/dismissals.js";
 import { readEchoes } from "../modules/echoes/service.js";
+import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
@@ -430,6 +431,7 @@ router.delete(
         await StarModel.deleteMany({ contentId: deleted._id });
         await deleteEmbedding(deleted._id);
         await deleteDismissalsOf(new mongoose.Types.ObjectId(userId), deleted._id);
+        await forgetInRevisit(new mongoose.Types.ObjectId(userId), deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {

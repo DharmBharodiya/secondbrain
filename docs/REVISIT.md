@@ -1,0 +1,53 @@
+# Revisit
+
+Revisit is a short daily list of things you saved, each with a plain reason for being there. It exists because saving something is not the same as seeing it again.
+
+The list comes from fixed rules over your own data. No AI model writes or picks anything, so the same library on the same day always gives the same list. The rules are in [`selection.ts`](../backend/src/modules/revisit/selection.ts).
+
+## Which items can appear
+
+An item can be on today's list if all of these hold:
+
+- it is not archived
+- you have not marked it as done
+- you have not put it off to a later time that has yet to come
+- it has not been on a list in the last 3 days (72 hours)
+- at least one reason below applies to it.
+
+## Reasons
+
+An item that fits several reasons gets the first one in this table.
+
+| Reason | When it applies | What you read | Weight |
+| --- | --- | --- | --- |
+| To try | Saved "to try" at least 7 days ago and never opened | You saved this to try 9 days ago and haven't opened it | 1.0 |
+| To learn | Saved "to learn" at least 7 days ago and never opened | You saved this to learn 9 days ago and haven't opened it | 0.9 |
+| Starred | Starred, saved at least 7 days ago and never opened | You starred this but haven't opened it since you saved it 12 days ago | 0.8 |
+| Related | Similar to something you saved or opened in the last 3 days | Related to "Overnight sourdough loaf", which you saved yesterday | 0.7 |
+| One year ago | Saved exactly one year ago today | You saved this one year ago today | 0.6 |
+| Six months ago | Saved exactly six months ago today | You saved this six months ago today | 0.55 |
+| Not opened lately | Saved as a reference or for inspiration, and not opened for at least 60 days (or never, and saved that long ago) | You saved this as a reference and last opened it 3 months ago | 0.5 |
+
+Details:
+
+- Days are calendar days in your time zone, so "yesterday" means what you expect. Without a known time zone, UTC is used.
+- "Related" uses the same stored vectors and the same threshold as [Echoes](ECHOES_EVAL.md), and respects pairs you marked as not related. It looks at your 20 most recently saved or opened items, and up to three similar items for each. An item you saved or opened in the last 3 days is not brought back this way, because you have just seen it. With AI features off there are no vectors, so this reason never applies.
+- If a month is too short for an anniversary, its last day counts: something saved on 31 August comes up on 28 (or 29) February.
+
+## Order and size
+
+**Score = weight × age factor.** The age factor grows evenly from 1.00 for something saved today to 1.10 for something saved a year ago or earlier. That is less than the gap between any two weights, so the reason always decides first and age only orders items with the same reason, oldest first. Remaining ties are settled by item ID.
+
+The list takes items from the highest score down until it has as many as you chose in Settings (3, 5 or 7; 5 by default), and skips an item if the list already has two of the same type (such as article or note) or two from the same site. The limit is never relaxed, so a library with only one type of item gets at most two a day.
+
+## One list per day
+
+Your list is made the first time you ask for it on a given day, and then stays the same until midnight in your time zone. Changing the number of items or saving new things affects the next list. Lists are stored in `revisit_days` and deleted after seven days.
+
+## API
+
+`GET /api/v1/revisit/today` returns `{ enabled, date, entries, remaining, nextListAt }`. The contract is in [`shared/revisit.ts`](../backend/src/shared/revisit.ts). `entries` holds the whole list, including items already dealt with, and `remaining` counts the ones still waiting for a decision. With Revisit turned off it returns `enabled: false` and stores nothing.
+
+`PUT /api/v1/user/revisit` changes any of `revisitEnabled`, `revisitPerDay` (3, 5 or 7) and `timeZone` (an IANA name such as `Asia/Kolkata`).
+
+All Revisit routes share a limit of 120 requests per minute per user.
