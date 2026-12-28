@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { SignOptions } from "jsonwebtoken";
+import { DEFAULT_ASK_MODEL } from "./askDefaults.js";
 import { DEFAULT_EMBEDDING_DIMS, DEFAULT_EMBEDDING_MODEL, DEFAULT_LEXICAL_TOP, DEFAULT_LEXICAL_WEIGHT, DEFAULT_MIN_SIMILARITY } from "./embeddingDefaults.js";
 
 const envSchema = z.object({
@@ -15,6 +16,7 @@ const envSchema = z.object({
   API_SECRET: z.string().min(1),
   // Optional: without it chat is unavailable and search uses words only. A blank value counts as unset.
   GEMINI_API_KEY: z.string().trim().optional().transform(value => value || undefined),
+  ASK_MODEL: z.string().trim().regex(/^[\w.-]+$/).default(DEFAULT_ASK_MODEL),
   EMBEDDING_MODEL: z.string().trim().regex(/^[\w.-]+$/).default(DEFAULT_EMBEDDING_MODEL),
   EMBEDDING_DIMS: z.coerce.number().int().min(128).max(3072).default(DEFAULT_EMBEDDING_DIMS),
   SEARCH_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(DEFAULT_MIN_SIMILARITY),

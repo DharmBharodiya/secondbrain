@@ -1,4 +1,6 @@
-import { GoogleGenerativeAI, GoogleGenerativeAIAbortError, TaskType, type EmbedContentRequest } from "@google/generative-ai";
+import { GoogleGenerativeAI, GoogleGenerativeAIAbortError, TaskType, type EmbedContentRequest, type ResponseSchema } from "@google/generative-ai";
+import type { Logger } from "pino";
+import { getLogger } from "../logger.js";
 
 export type EmbeddingTask = "document" | "query";
 export type EmbeddingFailure = "missing_key" | "circuit_open" | "rate_limited" | "provider_busy" | "timeout" | "network" | "rejected" | "invalid_response";
@@ -11,10 +13,8 @@ export interface EmbeddingClient {
   readonly dims: number;
   embed(texts: string[], options: { taskType: EmbeddingTask }): Promise<Float32Array[]>;
 }
-interface Config {
-  apiKey: string | undefined; model: string; dims: number;
-  now?: () => number; random?: () => number; sleep?: (ms: number) => Promise<void>;
-}
+interface Timing { now?: () => number; random?: () => number; sleep?: (ms: number) => Promise<void> }
+interface Config extends Timing { apiKey: string | undefined; model: string; dims: number }
 
 // A person is waiting for a query, so it gives up early. Document jobs can wait.
 const limits = { query: { timeoutMs: 3000, retries: 1 }, document: { timeoutMs: 15000, retries: 3 } };
@@ -48,23 +48,19 @@ function classify(error: unknown): EmbeddingError {
   return new EmbeddingError(error instanceof GoogleGenerativeAIAbortError ? "timeout" : "network");
 }
 
-export function createEmbeddingClient({ apiKey, model, dims, now = Date.now, random = Math.random, sleep = ms => new Promise(done => setTimeout(done, ms)) }: Config): EmbeddingClient {
-  const provider = apiKey ? new GoogleGenerativeAI(apiKey).getGenerativeModel({ model }) : undefined;
+// Retries 429 and 503 with jitter, and stops calling a provider that keeps failing.
+interface GuardOptions<E> { classify: (error: unknown) => E; circuitOpen: () => E; isOutage?: (failure: E) => boolean }
+function createGuard<E extends { reason: string }>({ now = Date.now, random = Math.random, sleep = ms => new Promise(done => setTimeout(done, ms)) }: Timing, { classify, circuitOpen, isOutage = () => true }: GuardOptions<E>) {
   let failures = 0, openUntil = 0;
-  async function send(texts: string[], taskType: EmbeddingTask) {
-    if (!provider) throw new EmbeddingError("missing_key");
-    if (now() < openUntil) throw new EmbeddingError("circuit_open");
+  return async function guarded<T>(retries: number, request: () => Promise<T>): Promise<T> {
+    if (now() < openUntil) throw circuitOpen();
     // After the pause one request probes the provider; others keep failing fast until it succeeds.
     if (failures >= failuresToOpen) openUntil = now() + openMs;
-    const { timeoutMs, retries } = limits[taskType];
-    const requests = texts.map(text => toRequest(model, dims, text, taskType));
     for (let attempt = 0; ; attempt++) {
       try {
-        const { embeddings } = await provider.batchEmbedContents({ requests }, { timeout: timeoutMs });
-        if (embeddings?.length !== texts.length) throw new EmbeddingError("invalid_response");
-        const vectors = embeddings.map(item => normalize(item.values, dims));
+        const result = await request();
         failures = 0; openUntil = 0;
-        return vectors;
+        return result;
       } catch (error) {
         const failure = classify(error);
         if (attempt < retries && (failure.reason === "rate_limited" || failure.reason === "provider_busy")) {
@@ -72,10 +68,26 @@ export function createEmbeddingClient({ apiKey, model, dims, now = Date.now, ran
           await sleep(base / 2 + random() * base);
           continue;
         }
-        if (++failures >= failuresToOpen) openUntil = now() + openMs;
+        if (!isOutage(failure)) { failures = 0; openUntil = 0; }
+        else if (++failures >= failuresToOpen) openUntil = now() + openMs;
         throw failure;
       }
     }
+  };
+}
+
+export function createEmbeddingClient({ apiKey, model, dims, ...timing }: Config): EmbeddingClient {
+  const provider = apiKey ? new GoogleGenerativeAI(apiKey).getGenerativeModel({ model }) : undefined;
+  const guarded = createGuard(timing, { classify, circuitOpen: () => new EmbeddingError("circuit_open") });
+  async function send(texts: string[], taskType: EmbeddingTask) {
+    if (!provider) throw new EmbeddingError("missing_key");
+    const { timeoutMs, retries } = limits[taskType];
+    const requests = texts.map(text => toRequest(model, dims, text, taskType));
+    return guarded(retries, async () => {
+      const { embeddings } = await provider.batchEmbedContents({ requests }, { timeout: timeoutMs });
+      if (embeddings?.length !== texts.length) throw new EmbeddingError("invalid_response");
+      return embeddings.map(item => normalize(item.values, dims));
+    });
   }
   return {
     model, dims,
@@ -83,6 +95,64 @@ export function createEmbeddingClient({ apiKey, model, dims, now = Date.now, ran
       const vectors: Float32Array[] = [];
       for (let start = 0; start < texts.length; start += batchSize) vectors.push(...await send(texts.slice(start, start + batchSize), taskType));
       return vectors;
+    },
+  };
+}
+
+export type TextFailure = "circuit_open" | "rate_limited" | "provider_busy" | "timeout" | "network" | "provider_error" | "rejected" | "invalid_response";
+// Carries only a category, like EmbeddingError.
+export class TextModelError extends Error {
+  constructor(public readonly reason: TextFailure) { super(`Text generation failed: ${reason}`); this.name = "TextModelError"; }
+}
+export interface TextRequest {
+  /** Names the call in logs, for example a prompt version. Never user content. */
+  purpose: string;
+  system: string; prompt: string;
+  /** Gemini JSON mode: the reply is JSON in this shape. Callers must still validate it. */
+  schema: ResponseSchema;
+  maxOutputTokens: number; timeoutMs: number; retries: number;
+  log?: Pick<Logger, "info" | "warn">;
+}
+export interface TextModel { readonly model: string; generate(request: TextRequest): Promise<string> }
+
+function classifyText(error: unknown): TextModelError {
+  if (error instanceof TextModelError) return error;
+  const { status } = (error ?? {}) as { status?: unknown };
+  if (status === 429) return new TextModelError("rate_limited");
+  if (status === 503) return new TextModelError("provider_busy");
+  if (typeof status === "number") return new TextModelError(status >= 500 ? "provider_error" : "rejected");
+  return new TextModelError(error instanceof GoogleGenerativeAIAbortError ? "timeout" : "network");
+}
+
+export function createTextModel({ apiKey, model, ...timing }: Timing & { apiKey: string; model: string }): TextModel {
+  const provider = new GoogleGenerativeAI(apiKey).getGenerativeModel({ model });
+  const guarded = createGuard(timing, {
+    classify: classifyText, circuitOpen: () => new TextModelError("circuit_open"),
+    // One person's blocked or malformed request says nothing about the provider, so it must not cut off everyone.
+    isOutage: ({ reason }) => reason !== "rejected" && reason !== "invalid_response",
+  });
+  return {
+    model,
+    async generate({ purpose, system, prompt, schema, maxOutputTokens, timeoutMs, retries, log = getLogger() }) {
+      try {
+        return await guarded(retries, async () => {
+          const { response } = await provider.generateContent({
+            systemInstruction: system, contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens },
+          }, { timeout: timeoutMs });
+          const counts = response.usageMetadata;
+          // The logger redacts any key containing "token", so these names avoid it.
+          log.info({ purpose, model, usage: { input: counts?.promptTokenCount ?? null, output: counts?.candidatesTokenCount ?? null, total: counts?.totalTokenCount ?? null } }, "Text generation completed");
+          let text = "";
+          // The SDK throws when the reply was blocked, with a message that can repeat content.
+          try { text = response.text(); } catch { /* handled as an empty reply */ }
+          if (!text) throw new TextModelError("invalid_response");
+          return text;
+        });
+      } catch (error) {
+        if (error instanceof TextModelError) log.warn({ purpose, model, reason: error.reason }, "Text generation failed");
+        throw error;
+      }
     },
   };
 }
