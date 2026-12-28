@@ -30,6 +30,7 @@ import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { searchContent } from "../modules/search/service.js";
+import { exportConversations } from "../modules/ask/conversations.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
 import { aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -60,6 +61,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile) },
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
+    conversations: await exportConversations(userId),
   });
 });
 

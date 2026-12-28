@@ -123,6 +123,21 @@ const EmbeddingSchema = new Schema({
 EmbeddingSchema.index({ contentId: 1 }, { name: "embeddings_content", unique: true });
 EmbeddingSchema.index({ userId: 1 }, { name: "embeddings_owner" });
 
+// Answers from Ask. Citations keep only the item's ID, so its current details are looked up when read.
+const CONVERSATION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const ConversationSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  title: { type: String, required: true },
+  messages: [new Schema({
+    role: { type: String, enum: ["user", "assistant"], required: true },
+    content: { type: String, required: true },
+    citations: [new Schema({ n: { type: Number, required: true }, itemId: { type: Schema.Types.ObjectId, ref: "Content", required: true }, quote: String }, { _id: false })],
+  }, { _id: false })],
+}, { timestamps: true });
+ConversationSchema.index({ userId: 1, updatedAt: -1 }, { name: "conversations_owner_recent" });
+// Counted from the last message, so a conversation in use does not disappear.
+ConversationSchema.index({ updatedAt: 1 }, { name: "conversations_ttl", expireAfterSeconds: CONVERSATION_TTL_SECONDS });
+
 const StarredSchema = new mongoose.Schema({
   contentId: {
     type: mongoose.Types.ObjectId,
@@ -171,6 +186,7 @@ const TagModel = model("Tags", TagSchema);
 const LinkModel = model("Links", LinkSchema);
 const ContentModel = model("Content", ContentSchema);
 const EmbeddingModel = model("Embedding", EmbeddingSchema, "embeddings");
+const ConversationModel = model("Conversation", ConversationSchema, "conversations");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -179,6 +195,7 @@ export {
   UserModel,
   ContentModel,
   EmbeddingModel,
+  ConversationModel,
   LinkModel,
   TagModel,
   StarModel,

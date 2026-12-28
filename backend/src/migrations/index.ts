@@ -10,5 +10,6 @@ import { enrichmentBackfillMigration } from "./008-enrichment-backfill.js";
 import { saveIntentInboxMigration } from "./009-save-intent-inbox.js";
 import { hybridSearchMigration } from "./010-hybrid-search.js";
 import { embeddingJobsMigration } from "./011-embedding-jobs.js";
+import { conversationsMigration } from "./012-conversations.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, conversationsMigration];

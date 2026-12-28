@@ -49,7 +49,7 @@ Migration 004 backfills metadata conservatively, reports unresolved URLs, and su
 
 `GET /api/v1/export` requires authentication and is limited to five requests per hour per user. Settings → **Export my data** downloads `archive-export-YYYY-MM-DD.json` (UTC date). The response is an attachment with `Cache-Control: no-store`.
 
-The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, and board settings (`enabled`, `path`). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
+The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, board settings (`enabled`, `path`), and Ask `conversations` (title, dates and messages, with the IDs of cited items). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
 
 The existing in-memory rate-limit store is per process. Multiple server/serverless instances each have their own allowance; enforcing one global quota requires a shared store. This limitation also applies to the existing signin/signup/chat/content limits.
 
