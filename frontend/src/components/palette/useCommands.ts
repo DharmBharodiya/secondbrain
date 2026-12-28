@@ -11,6 +11,7 @@ export type DashboardView = "library" | "inbox" | "starred";
 export interface PaletteHandlers {
   onOpenItem: (item: ContentItem) => void;
   onCapture: (text: string) => void;
+  onAsk: (question: string) => void;
   onNavigate: (view: DashboardView) => void;
   onSettings: () => void;
 }

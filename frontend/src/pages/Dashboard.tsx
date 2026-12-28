@@ -31,7 +31,7 @@ import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
 import PaletteLauncher, { type PaletteControl } from "../components/palette/PaletteLauncher";
-import AskLauncher from "../components/ask/AskLauncher";
+import AskLauncher, { type AskControl } from "../components/ask/AskLauncher";
 import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
@@ -62,6 +62,7 @@ const Dashboard = () => {
   const [settingsStart, setSettingsStart] = useState<"tagline" | "ai">();
   const [askOpen, setAskOpen] = useState(false);
   const palette = useRef<PaletteControl>(null);
+  const askControl = useRef<AskControl>(null);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const { folders, setFolders } = useContext(FolderContent);
 
@@ -203,13 +204,13 @@ const Dashboard = () => {
               <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} onOpenExisting={item => openDetail(item, true)} />
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
-              <AskLauncher open={askOpen} onOpenChange={setAskOpen} onSearch={question => palette.current?.search(question)} onSettings={() => openSettings("ai")}
+              <AskLauncher ref={askControl} open={askOpen} onOpenChange={setAskOpen} onSearch={question => palette.current?.search(question)} onSettings={() => openSettings("ai")}
                 onOpenItem={async id => openDetail(await GetContentItem(token, id), true)} />
             </div>
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
-              <PaletteLauncher ref={palette} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
+              <PaletteLauncher ref={palette} onAsk={question => askControl.current?.ask(question)} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
                 onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => openSettings()} />
             </div>
           </header>
