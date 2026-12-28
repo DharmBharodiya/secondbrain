@@ -29,13 +29,13 @@ export async function decide(userId: Types.ObjectId, contentId: Types.ObjectId, 
   const day = await RevisitDayModel.findOne({ userId, "entries.contentId": contentId, date: { $gte: yesterday } }).sort({ date: -1 }).lean();
   const entry = day?.entries.find(entry => entry.contentId.equals(contentId));
   if (!day || !entry) return null;
-  const decision = { snoozedDays: snoozeDays(entry.before?.revisitSnoozeCount ?? 0) };
-  if (!action && !entry.action) return decision; // Nothing to take back.
+  const snoozedDays = snoozeDays(entry.before?.revisitSnoozeCount ?? 0);
+  if (!action && !entry.action) return { snoozedDays, isPublic: false }; // Nothing to take back.
   const at = action && entry.action === action && entry.actedAt ? entry.actedAt : now;
-  const updated = await ContentModel.updateOne({ _id: contentId, userId }, { $set: fieldsAfter(action, entry.before ?? {}, at) }, { timestamps: false });
-  if (!updated.matchedCount) return null;
+  const content = await ContentModel.findOneAndUpdate({ _id: contentId, userId }, { $set: fieldsAfter(action, entry.before ?? {}, at) }, { timestamps: false }).select("sharing").lean();
+  if (!content) return null;
   await RevisitDayModel.updateOne({ _id: day._id, "entries.contentId": contentId }, { $set: { "entries.$.action": action, "entries.$.actedAt": action && at } });
-  return decision;
+  return { snoozedDays, isPublic: content.sharing === "public" };
 }
 
 /** False if the user has no such item. */

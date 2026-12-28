@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -8,8 +8,11 @@ import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import AskAnswer from "../src/components/ask/AskAnswer";
 import Dashboard from "../src/pages/Dashboard";
+import { useMakePrivate } from "../src/hooks/useRevisit";
 import { ApiError, request } from "../src/api/client";
+import { contentData, contentItems, type ContentData } from "../src/api/contentCache";
 import { createQueryClient } from "../src/api/queryClient";
+import type { ContentItem } from "../src/api/types";
 import type { RevisitAction, RevisitToday } from "../../backend/src/shared/revisit";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 for (const name of ["IntersectionObserver", "ResizeObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
@@ -37,7 +40,11 @@ beforeEach(() => {
     if (root === "revisit") {
       decisions[id] = action === "undo" ? null : action as RevisitAction;
       items = items.map(item => item._id === id ? { ...item, archivedAt: action === "letgo" ? "2026-12-28T00:00:00Z" : null } : item);
-      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action] };
+      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && items.find(item => item._id === id)?.sharing === "public" ? { isPublic: true } : {}) };
+    }
+    if (path === "/brain/make-public") {
+      const { contentId } = JSON.parse(options!.body as string), message = items.find(item => item._id === contentId)!.sharing === "public" ? "private" : "public";
+      items = items.map(item => item._id === contentId ? { ...item, sharing: message } : item); return { message };
     }
     if (path === "/user/revisit") { user = { ...user, ...JSON.parse(options!.body as string) }; return { message: "Revisit settings saved." }; }
     if (root === "user") return { user };
@@ -159,4 +166,49 @@ it("marks archived items in the palette and in Ask's sources", async () => {
   render(h(AskAnswer, { message: { role: "assistant", content: "Yes [1] [2]", citations: [source(1), source(2, true)] }, question: "?", onOpenItem: vi.fn(), onSearch: vi.fn() }));
   const [first, second] = within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem");
   expect(first.textContent).not.toContain("Archived"); expect(second.textContent).toContain("Archived");
+});
+
+const notice = "This is still on your public board.";
+const letGoAlpha = async () => {
+  const pointer = mount(); await pointer.click(await screen.findByRole("button", { name: /^Revisit/ }));
+  await pointer.click(await screen.findByRole("button", { name: "Let go: Alpha" })); await screen.findByTestId("revisit-toast"); return pointer;
+};
+const toast = () => within(screen.getByTestId("revisit-toast"));
+it("says when a let go item is still public, and makes it private at once on request", async () => {
+  items[0].sharing = "public"; const pointer = await letGoAlpha();
+  expect(toast().getByText(notice)).toBeTruthy(); expect(screen.getAllByRole("status").some(status => status.textContent?.includes(notice))).toBe(true);
+  expect((await axe.run(screen.getByTestId("revisit-toast"), { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  let release = () => {}; gate = () => new Promise<void>(resolve => { release = resolve; });
+  await pointer.click(toast().getByRole("button", { name: "Make private too" }));
+  // Before the server answers.
+  expect(toast().getByText("It is now private.")).toBeTruthy(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
+  expect(items[0].sharing).toBe("public"); expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Revisit" }));
+  release(); await waitFor(() => { expect(items[0].sharing).toBe("private"); });
+  expect(calls("/brain/make-public")).toHaveLength(1); expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();
+});
+it("offers it again when making the item private fails", async () => {
+  items[0].sharing = "public"; const pointer = await letGoAlpha();
+  gate = async () => { throw new ApiError(500, "internal_error", "Server unavailable."); };
+  await pointer.click(toast().getByRole("button", { name: "Make private too" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Alpha is still public. Server unavailable.");
+  expect(toast().getByText(notice)).toBeTruthy(); expect(items[0].sharing).toBe("public");
+  gate = undefined; await pointer.click(toast().getByRole("button", { name: "Make private too" }));
+  await waitFor(() => { expect(items[0].sharing).toBe("private"); }); expect(screen.queryByRole("alert")).toBeNull();
+});
+it("rolls the cached item back when making it private fails", async () => {
+  const key = ["userContent", "synthetic", "test"], sharing = () => contentItems(client.getQueryData<ContentData>(key))[0]?.sharing;
+  client.setQueryData(key, contentData([{ ...items[0], sharing: "public" } as ContentItem]));
+  let fail = () => {}; gate = () => new Promise<void>((_resolve, reject) => { fail = () => reject(new ApiError(500, "internal_error", "No.")); });
+  const { result } = renderHook(() => useMakePrivate(), { wrapper: ({ children }) => h(QueryClientProvider, { client }, children) });
+  act(() => { result.current.mutate({ token: "synthetic", contentId: "Alpha" }); });
+  await waitFor(() => { expect(sharing()).toBe("private"); expect(calls("/brain/make-public")).toHaveLength(1); });
+  act(() => { fail(); }); await waitFor(() => { expect(sharing()).toBe("public"); });
+});
+it("never leaves an item public that was already made private elsewhere", async () => {
+  items[0].sharing = "public"; const pointer = await letGoAlpha(); items[0].sharing = "private";
+  await pointer.click(toast().getByRole("button", { name: "Make private too" }));
+  await waitFor(() => { expect(calls("/brain/make-public")).toHaveLength(2); }); expect(items[0].sharing).toBe("private");
+});
+it("says nothing about the board for a private item", async () => {
+  await letGoAlpha(); expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
 });

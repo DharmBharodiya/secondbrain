@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { RevisitAction, RevisitSettings, RevisitToday } from "../../../backend/src/shared/revisit";
-import { invalidateContent, patchContent } from "../api/contentCache";
+import { contentItems, contentKeys, invalidateContent, patchContent, type ContentData } from "../api/contentCache";
 import type { UserResult } from "../api/types";
 import { UserFetchService } from "../services/AuthService";
+import { MakeContentPublic } from "../services/ContentService";
 import { DecideRevisit, GetRevisitToday, RestoreContent, UpdateRevisitSettings } from "../services/RevisitService";
 
 const revisitKey = (token: string) => ["revisit", token];
@@ -60,6 +61,28 @@ export const useDecideRevisit = () => {
       void invalidateContent(client, token);
       void client.invalidateQueries({ queryKey: ["echoes", token] });
     },
+  });
+};
+
+// The endpoint switches between public and private. If the item was already private, for example because it was changed
+// in another tab, the first call would publish it, so that is put right at once.
+async function makePrivate(token: string, contentId: string) {
+  if (await MakeContentPublic(token, contentId) === "private") return;
+  if (await MakeContentPublic(token, contentId) !== "private") throw new Error("Unable to make this item private.");
+}
+export const useMakePrivate = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ token, contentId }: { token: string; contentId: string }) => makePrivate(token, contentId),
+    onMutate: async ({ token, contentId }) => {
+      await Promise.all(contentKeys.map(key => client.cancelQueries({ queryKey: [key, token] })));
+      const before = contentKeys.flatMap(key => client.getQueriesData<ContentData>({ queryKey: [key, token] }))
+        .flatMap(([, data]) => contentItems(data)).find(item => item._id === contentId)?.sharing;
+      patchContent(client, token, contentId, { sharing: "private" });
+      return { before };
+    },
+    onError: (_error, { token, contentId }, context) => { if (context?.before) patchContent(client, token, contentId, { sharing: context.before }); },
+    onSettled: (_data, _error, { token }) => { void invalidateContent(client, token); },
   });
 };
 

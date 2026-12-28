@@ -37,5 +37,9 @@ revisitRouter.post("/revisit/:contentId/undo", AuthMiddleware, revisitLimiter, a
 for (const action of revisitActions) revisitRouter.post(`/revisit/:contentId/${action}`, AuthMiddleware, revisitLimiter, async (req: CustomRequest, res) => {
   const decision = await decide(ownerOf(req), new mongoose.Types.ObjectId(req.params.contentId as string), action);
   if (!decision) return notListed(res);
-  return res.json({ message: action === "later" ? `Coming back in ${decision.snoozedDays} days.` : messages[action] } satisfies RevisitActionResult);
+  return res.json({
+    message: action === "later" ? `Coming back in ${decision.snoozedDays} days.` : messages[action],
+    // Letting go does not change what others can see, so the app offers to do that as well.
+    ...(action === "letgo" && decision.isPublic ? { isPublic: true } : {}),
+  } satisfies RevisitActionResult);
 });

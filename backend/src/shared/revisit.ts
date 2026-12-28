@@ -13,4 +13,5 @@ export interface RevisitSettings { revisitEnabled: boolean; revisitPerDay: Revis
 export interface RevisitEntry { item: CitedItem; reasonCode: RevisitReason; reason: string; action: RevisitAction | null; opened: boolean }
 /** `date` is the user's local day, and `nextListAt` the moment their next one starts. */
 export interface RevisitToday { enabled: boolean; date: string; entries: RevisitEntry[]; remaining: number; nextListAt: string }
-export interface RevisitActionResult { message: string }
+/** `isPublic` is present only when an item that was let go is still public. */
+export interface RevisitActionResult { message: string; isPublic?: true }

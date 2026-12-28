@@ -4,20 +4,24 @@ import { X } from "lucide-react";
 import type { RevisitAction, RevisitEntry } from "../../../../backend/src/shared/revisit";
 import { ApiError } from "../../api/client";
 import { AuthContext } from "../../Context/AuthContext";
-import { useDecideRevisit, useRevisitToday } from "../../hooks/useRevisit";
+import { useDecideRevisit, useMakePrivate, useRevisitToday } from "../../hooks/useRevisit";
 import Thumbnail from "../ui/Thumbnail";
 
 const actions: { action: RevisitAction; label: string }[] = [{ action: "done", label: "Done" }, { action: "later", label: "Later" }, { action: "letgo", label: "Let go" }];
 const button = "min-h-11 cursor-pointer rounded-md border border-gray-400 px-3 text-sm hover:border-orange-700";
 const formatNextList = (value: string) => new Date(value).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+interface Toast { id: string; title: string; message: string; sharing?: "public" | "private" }
+const sharingNotice = { public: "This is still on your public board.", private: "It is now private." };
+
 interface Props { onOpenItem: (id: string) => Promise<void>; onSettings: () => void; onBack: () => void }
 export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
   const { token, theme } = useContext(AuthContext);
   const { data, isPending, isError, refetch } = useRevisitToday(token ?? "");
   const decision = useDecideRevisit();
+  const visibility = useMakePrivate();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [toast, setToast] = useState<{ id: string; title: string; message: string }>();
+  const [toast, setToast] = useState<Toast>();
   const [error, setError] = useState("");
   const reducedMotion = useReducedMotion();
   const waiting = data?.entries.filter(entry => !entry.action) ?? [];
@@ -28,8 +32,8 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
     // The card is about to disappear along with the focused button. Undo comes right after the heading.
     heading.current?.focus();
     try {
-      const { message } = await decision.mutateAsync({ token, contentId: item.id, action });
-      setToast({ id: item.id, title: item.displayTitle, message });
+      const { message, isPublic } = await decision.mutateAsync({ token, contentId: item.id, action });
+      setToast({ id: item.id, title: item.displayTitle, message, ...(isPublic ? { sharing: "public" } : {}) });
     } catch (cause) { setError(`Unable to update ${item.displayTitle}. ${cause instanceof Error ? cause.message : "Try again."}`); }
   };
   const undo = async () => {
@@ -37,6 +41,16 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
     setError(""); setToast(undefined); heading.current?.focus();
     try { await decision.mutateAsync({ token, contentId: toast.id, action: "undo" }); }
     catch (cause) { setError(`Unable to undo that for ${toast.title}. ${cause instanceof Error ? cause.message : "Try again."}`); }
+  };
+  const makePrivate = async () => {
+    if (!token || !toast || visibility.isPending) return;
+    const { id, title } = toast;
+    // By then the message may be about another item, or closed.
+    const setSharing = (sharing: Toast["sharing"]) => setToast(current => current?.id === id && current.sharing ? { ...current, sharing } : current);
+    // The button disappears while it has the focus.
+    setError(""); setSharing("private"); heading.current?.focus();
+    try { await visibility.mutateAsync({ token, contentId: id }); }
+    catch (cause) { setSharing("public"); setError(`${title} is still public. ${cause instanceof Error ? cause.message : "Try again."}`); }
   };
   const open = async ({ item }: RevisitEntry) => {
     setError("");
@@ -49,14 +63,18 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
       <h2 id="revisit-heading" ref={heading} tabIndex={-1} data-focus-fallback className="font-advercase text-xl">Revisit</h2>
       {/* Fixed to the bottom of the screen, but next after the heading for the keyboard. */}
       {toast && <div data-testid="revisit-toast" className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-orange-600 p-3 text-sm shadow-xl ${theme === "dark" ? "bg-neutral-900 text-white" : "bg-white text-black"}`}>
-        <p className="min-w-0 flex-1"><span className="block truncate font-semibold">{toast.title}</span> {toast.message}</p>
+        <div className="min-w-0 flex-1">
+          <p><span className="block truncate font-semibold">{toast.title}</span> {toast.message}</p>
+          {toast.sharing && <p>{sharingNotice[toast.sharing]}</p>}
+          {toast.sharing === "public" && <button type="button" className="min-h-11 cursor-pointer font-semibold underline" onClick={() => { void makePrivate(); }}>Make private too</button>}
+        </div>
         <button type="button" aria-label={`Undo: ${toast.title}`} className="min-h-11 shrink-0 cursor-pointer px-2 font-semibold underline" onClick={() => { void undo(); }}>Undo</button>
         <button type="button" aria-label="Close message" className="flex size-11 shrink-0 cursor-pointer items-center justify-center" onClick={() => { heading.current?.focus(); setToast(undefined); }}><X size={18} aria-hidden="true" /></button>
       </div>}
       <button type="button" className="min-h-11 underline" onClick={onBack}>Back to library</button>
     </div>
     {/* Present before the text arrives, or screen readers would not announce it. */}
-    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}` : ""}</p>
+    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}${toast.sharing ? ` ${sharingNotice[toast.sharing]}` : ""}` : ""}</p>
     {error && <p role="alert" className="mb-3">{error}</p>}
     {isError && !data ? <div role="alert">Unable to load today's list. <button type="button" className="underline" onClick={() => { void refetch(); }}>Retry</button></div>
       : isPending ? <p role="status">Loading today's list...</p>
