@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, type ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fill } from "./fill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -43,12 +43,57 @@ it("keeps the signup tagline separate from credentials and permits omission", as
   await user.click(screen.getByRole("button", { name: "Sign Up" }));
   expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string).sharedQuote).toBe("");
 });
-it("explains the public tagline in the existing dashboard sharing controls", async () => {
+it("keeps the tagline field and its explanation off the dashboard", () => {
   mount(h(Dashboard));
-  expect(screen.getByText("Board tagline (optional)")).toBeTruthy();
-  expect(screen.getByText("Shown publicly on your shared board.")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "What is this?" }));
-  expect(screen.getByRole("dialog").textContent).toContain("Anyone with your board link can see it.");
+  expect(screen.queryByText("Board tagline (optional)")).toBeNull();
+  expect(document.querySelector('[name="sharedQuote"]')).toBeNull();
+  expect(screen.queryByText("Shown publicly on your shared board.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "What is this?" })).toBeNull();
+});
+it.each([["Photography", "“Photography”"], ["", "No tagline"], ["   ", "No tagline"], [undefined, "No tagline"]])("sums up the tagline %j on one truncating line", (sharedQuote, text) => {
+  client.setQueryData(["user", "synthetic"], { user: { username: "Owner", sharedQuote } });
+  mount(h(Dashboard));
+  const links = screen.getAllByRole("button", { name: "Edit in Settings" });
+  expect(links).toHaveLength(1);
+  const summary = links[0].previousElementSibling!;
+  expect(summary.textContent).toBe(`Board tagline: ${text}`);
+  expect(summary.classList.contains("truncate")).toBe(true);
+  expect(links[0].closest(".dashboard-share-feedback")).toBeTruthy();
+});
+it("does not claim there is no tagline before the profile has loaded", () => {
+  client.removeQueries({ queryKey: ["user"] });
+  mount(h(Dashboard));
+  expect(screen.queryByText("No tagline")).toBeNull();
+});
+it("opens Settings at the tagline field, returns focus on close, and saves the new tagline", async () => {
+  const scrolled: Element[] = [];
+  Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+  try {
+    mount(h(Dashboard)); const user = userEvent.setup();
+    // The second opening finds the Settings code already loaded, which changes the order focus moves in.
+    for (const opening of [1, 2]) {
+      await user.click(screen.getByRole("button", { name: "Edit in Settings" }));
+      const input = await screen.findByLabelText("Board tagline (optional)");
+      await waitFor(() => expect(document.activeElement).toBe(input));
+      expect(scrolled).toHaveLength(opening);
+      expect(scrolled.at(-1)!.contains(input)).toBe(true);
+      if (opening === 2) break;
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit in Settings" })));
+    }
+    vi.mocked(request).mockImplementation(async path => path === "/user" ? { user: { username: "Owner", sharedQuote: "Film cameras" } } : { message: "Saved." });
+    await fill(user, screen.getByLabelText("Board tagline (optional)"), "Film cameras");
+    await user.click(screen.getByRole("button", { name: "Update Quote" }));
+    expect(request).toHaveBeenCalledWith("/user/quote", expect.objectContaining({ method: "PUT", body: JSON.stringify({ sharedQuote: "Film cameras" }) }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit in Settings" })));
+    expect(await screen.findByText("“Film cameras”")).toBeTruthy();
+    // Opening Settings the usual way afterwards starts at the top.
+    await user.click(screen.getAllByRole("button", { name: /settings/i }).find(button => button.textContent !== "Edit in Settings")!);
+    await screen.findByLabelText("Board tagline (optional)");
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(scrolled).toHaveLength(2);
+  } finally { Reflect.deleteProperty(Element.prototype, "scrollIntoView"); }
 });
 it.each([["Signup", () => h(SignupPage), "Sign Up"], ["Settings", () => h(Settings, { username: "Owner" }), "Update Quote"]] as const)("%s shows the safe password-match error", async (_name, element, button) => {
   const message = "Your tagline can't be the same as your password.";
