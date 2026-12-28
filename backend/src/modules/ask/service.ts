@@ -60,7 +60,7 @@ export function createAskService({ search, model }: Dependencies) {
         if (!(error instanceof TextModelError) || error.reason !== "invalid_response") throw error;
       }
       if (!output) continue;
-      const grounded = groundAnswer(output, refs, itemText);
+      const grounded = groundAnswer(output, refs, itemText, question);
       droppedRefs += grounded.droppedRefs;
       if (grounded.result === "refused") return without("refused", NOT_FOUND_ANSWER);
       if (grounded.result !== "empty") return { outcome: "answered", ...grounded.result, retrieved, droppedRefs };

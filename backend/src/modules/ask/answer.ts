@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { AskConfidence } from "../../shared/ask.js";
+import { removePlantedText } from "./plantedInstructions.js";
 
 const QUOTE_MAX = 300;
 const outputSchema = z.object({
@@ -61,9 +62,9 @@ export type Grounding<T> = { result: GroundedAnswer<T> | "refused" | "empty"; dr
 
 /**
  * Turns the model's answer into one that rests only on the items it was given. `sourceText` is what a quote
- * must appear in. "refused" means there is nothing citable; "empty" means nothing readable was left.
+ * must appear in, and `question` what the user typed. "refused" means there is nothing citable; "empty" means nothing readable was left.
  */
-export function groundAnswer<T extends Citable>(output: ModelAnswer, refs: Map<string, T>, sourceText: (item: T) => string): Grounding<T> {
+export function groundAnswer<T extends Citable>(output: ModelAnswer, refs: Map<string, T>, sourceText: (item: T) => string, question = ""): Grounding<T> {
   const listed = output.citations.map(({ ref, quote }) => ({ ref: ref.trim().replace(/^\[(.*)\]$/, "$1").toLowerCase(), quote }));
   const mentioned = new Set([...refsIn(output.answer_markdown), ...listed.map(({ ref }) => ref)]);
   const droppedRefs = [...mentioned].filter(ref => !refs.has(ref)).length;
@@ -71,6 +72,7 @@ export function groundAnswer<T extends Citable>(output: ModelAnswer, refs: Map<s
 
   const known = [...mentioned].filter(ref => refs.has(ref));
   let text = stripUrls(output.answer_markdown, known.map(ref => refs.get(ref)!.link).filter(Boolean));
+  text = removePlantedText(text, [...refs.values()].map(sourceText), question);
   // Numbers in brackets would look like our own markers. Inside code they are left alone.
   text = outsideCode(text, part => part.replace(/ ?\[\d{1,2}\]/g, ""));
   // An answer that lists its sources without marking claims gets the markers at its end.
