@@ -1,13 +1,14 @@
 import { Input } from "./ui/Fields";
+import { AiFeaturesField } from "./ui/AiFeatures";
 import { BoardTaglineField } from "./ui/BoardTagline";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
-import { useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
+import { useUpdateAiFeatures, useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
 import { ExportData, UpdatePassword } from "../services/ContentService";
 import { downloadExport } from "../api/downloadExport";
 
-const Settings = ({ username }: { username: string }) => {
+const Settings = ({ username, aiFeaturesEnabled }: { username: string; aiFeaturesEnabled?: boolean }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"success" | "error">("error");
@@ -19,6 +20,7 @@ const Settings = ({ username }: { username: string }) => {
 
   const updateMutation = useUpdateUsername();
   const quoteMutation = useUpdateSharedQuote();
+  const aiMutation = useUpdateAiFeatures();
   const passwordMutation = useMutation({ mutationFn: (values: { token: string; oldPassword: string; newPassword: string }) => UpdatePassword(values.token, values.oldPassword, values.newPassword) });
   const exportMutation = useMutation({ mutationFn: (token: string) => ExportData(token) });
   const handleExport = async () => {
@@ -30,6 +32,17 @@ const Settings = ({ username }: { username: string }) => {
       setStatus("success"); setMessage("Your archive has been exported.");
     } catch (error) {
       setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to export your archive.");
+    }
+  };
+
+  const handleAiFeatures = async (enabled: boolean) => {
+    if (!token || aiMutation.isPending) return;
+    setMessage("");
+    try {
+      const result = await aiMutation.mutateAsync({ token, aiFeaturesEnabled: enabled });
+      setStatus("success"); setMessage(result.message);
+    } catch (error) {
+      setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to update AI features.");
     }
   };
 
@@ -158,6 +171,13 @@ const Settings = ({ username }: { username: string }) => {
         <button type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
           className="text-white bg-orange-500 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
           onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
+      </section>
+
+      <section className="ml-10 mb-12 max-w-md">
+        <h2 className="text-orange-500 text-lg font-semibold mb-3">AI features:</h2>
+        {/* Disabled until the saved choice is known. */}
+        <AiFeaturesField checked={aiMutation.isPending ? aiMutation.variables.aiFeaturesEnabled : aiFeaturesEnabled ?? false}
+          disabled={!token || aiFeaturesEnabled === undefined || aiMutation.isPending} onChange={enabled => { void handleAiFeatures(enabled); }} />
       </section>
 
       {/* Update Username Section */}

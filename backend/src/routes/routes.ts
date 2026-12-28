@@ -27,10 +27,11 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
-import { deleteEmbedding, scheduleEmbedding } from "../modules/search/embeddings.js";
+import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
+import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -41,7 +42,7 @@ const router = express.Router();
 
 router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, res) => {
   const userId = new mongoose.Types.ObjectId(req.userId);
-  const profile = await UserModel.findById(userId).select("username sharedQuote -_id").lean();
+  const profile = await UserModel.findById(userId).select("username sharedQuote aiFeaturesEnabled -_id").lean();
   if (!profile) return res.status(401).json({ message: "User no longer exists." });
   const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
     .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
@@ -56,7 +57,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
   const exportedAt = new Date().toISOString();
   res.attachment(`archive-export-${exportedAt.slice(0, 10)}.json`).set("Cache-Control", "no-store").json({
     schemaVersion: 1, exportedAt,
-    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "" },
+    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile) },
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
   });
@@ -77,6 +78,7 @@ const authSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   sharedQuote: taglineSchema.default(""),
+  aiFeaturesEnabled: z.boolean().default(true),
 });
 
 const loginSchema = z.object({
@@ -86,7 +88,7 @@ const loginSchema = z.object({
 
 router.post("/signup", signupLimiter, async (req, res, next) => {
   try {
-    const { username, password, sharedQuote } = authSchema.parse(req.body);
+    const { username, password, sharedQuote, aiFeaturesEnabled } = authSchema.parse(req.body);
     if (sharedQuote && sharedQuote === password) return res.status(400).json(taglinePasswordError);
 
     const userAlreadyExists = await UserModel.findOne({ username });
@@ -101,6 +103,7 @@ router.post("/signup", signupLimiter, async (req, res, next) => {
       username: username,
       password: hashedPassword,
       sharedQuote,
+      aiFeaturesEnabled,
     });
 
     res.status(201).json({ message: "Signed Up successfully." });
@@ -248,6 +251,12 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
   res.status(200).json({ message: "Shared quote updated successfully." });
 });
 
+router.put("/user/ai-features", AuthMiddleware, aiSettingLimiter, async (req: CustomRequest, res) => {
+  const { aiFeaturesEnabled } = z.object({ aiFeaturesEnabled: z.boolean() }).parse(req.body);
+  await setAiFeatures(new mongoose.Types.ObjectId(req.userId), aiFeaturesEnabled);
+  res.json({ aiFeaturesEnabled, message: aiFeaturesEnabled ? "AI features are on. Search by meaning will cover your saves shortly." : "AI features are off." });
+});
+
 router.post(
   "/content",
   AuthMiddleware,
@@ -374,9 +383,9 @@ router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
-  }).select("_id username sharedQuote").lean();
+  }).select("_id username sharedQuote aiFeaturesEnabled").lean();
 
-  return res.status(200).json({ user: userInfo });
+  return res.status(200).json({ user: userInfo && { ...userInfo, aiFeaturesEnabled: aiFeaturesOn(userInfo) } });
 });
 
 router.get(
@@ -705,6 +714,10 @@ router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, 
   const userId = req.userId;
   try {
     const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
+    if (!await aiEnabledFor(new mongoose.Types.ObjectId(userId))) {
+      const message = "AI features are turned off for your account. You can turn them on in Settings.";
+      return res.status(403).json({ error: { code: "ai_unavailable", message }, message });
+    }
     if (!model) {
       const message = "AI features are unavailable.";
       return res.status(503).json({ error: { code: "ai_unavailable", message }, message });

@@ -24,7 +24,22 @@ it("keeps username, password and public tagline in their distinct signup request
   const [path, options] = vi.mocked(request).mock.calls[0];
   expect(path).toBe("/signup");
   const body = JSON.parse(options!.body as string);
-  expect(body).toEqual({ username: "synthetic-owner", password: "synthetic-distinct-password", sharedQuote: "Photography notes, not a credential" });
+  expect(body).toEqual({ username: "synthetic-owner", password: "synthetic-distinct-password", sharedQuote: "Photography notes, not a credential", aiFeaturesEnabled: true });
   expect(body.sharedQuote).not.toBe(body.password);
+  client.clear();
+});
+it("offers AI features as a checked, optional choice and submits a refusal", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  vi.mocked(request).mockImplementation(() => new Promise(() => {}));
+  render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(SignupPage)))));
+  const user = userEvent.setup();
+  const checkbox = screen.getByRole("checkbox", { name: "Use AI features (optional)" }) as HTMLInputElement;
+  expect(checkbox.checked).toBe(true); expect(checkbox.required).toBe(false);
+  expect(document.getElementById(checkbox.getAttribute("aria-describedby")!)!.textContent).toContain("Google Gemini");
+  await user.click(checkbox);
+  await fill(user, screen.getByLabelText("Username"), "synthetic-owner"); await fill(user, screen.getByLabelText("Password"), "synthetic-password");
+  await user.click(screen.getByRole("button", { name: "Sign Up" }));
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string).aiFeaturesEnabled).toBe(false);
   client.clear();
 });

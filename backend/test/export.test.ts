@@ -14,7 +14,9 @@ it("downloads all caller data with no foreign records or secret fields", async (
   const response = await api.get("/api/v1/export").set("Authorization", token).expect(200);
   expect(response.headers["content-disposition"]).toMatch(/attachment; filename="archive-export-\d{4}-\d{2}-\d{2}\.json"/);
   expect(response.headers["cache-control"]).toBe("no-store");
-  expect(response.body.profile).toEqual({ username: user.username, sharedQuote: user.sharedQuote });
+  expect(response.body.profile).toEqual({ username: user.username, sharedQuote: user.sharedQuote, aiFeaturesEnabled: true });
+  await models.UserModel.updateOne({ _id: user._id }, { aiFeaturesEnabled: false });
+  expect((await api.get("/api/v1/export").set("Authorization", token).expect(200)).body.profile.aiFeaturesEnabled).toBe(false);
   expect(response.body.contents).toHaveLength(52);
   expect(response.body.starredItemIds).toEqual([contents[0]!._id.toString()]);
   expect(response.body.board).toEqual({ enabled: false, path: "/brain/my-board" });

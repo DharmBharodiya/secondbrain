@@ -1,0 +1,44 @@
+import { useContext } from "react";
+import { Link } from "react-router";
+import Navbar from "../components/Navbar";
+import { AuthContext } from "../Context/AuthContext";
+
+// Keep in step with docs/PRIVACY.md.
+const providers = [
+  ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your chat questions. Chat also sends the links of the items it uses."],
+  ["Cloudinary", "Images you upload. Anyone who has an image's direct link can open it."],
+  ["MongoDB Atlas", "Our database: your username, a scrambled (hashed) password, everything you save, your comments and your settings."],
+  ["Render", "Runs our server, so everything you send to or load from Archive passes through it, along with your IP address."],
+  ["Vercel", "Delivers the website to your browser, so it sees your IP address and the pages you open. Your saves do not go through it."],
+] as const;
+
+const PrivacyPage = () => {
+  const { theme } = useContext(AuthContext);
+  return <>
+    <Navbar />
+    <main className="w-full max-w-2xl px-6 pt-36 pb-20 leading-relaxed">
+      <h1 className="font-advercase text-4xl mb-4">Privacy</h1>
+      <p>What Archive does with what you save, and which companies receive it.</p>
+
+      <h2 className="mt-8 mb-2 text-xl font-semibold">AI features are your choice</h2>
+      <p>Search by meaning and AI chat send your saved text and your questions to Google's Gemini API. This includes private items, and happens in the background when you save or edit something.</p>
+      <p className="mt-3">We use Gemini's free tier. Under <a className="underline" href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Google's terms</a>, Google may use this content to improve its products, and people at Google may read it. Please don't save passwords or other sensitive information.</p>
+      <p className="mt-3">You can turn AI features off when you sign up, or at any time in Settings. We then stop sending your content to Gemini and delete the search data we made from it. Normal search still works. Turning them off can't take back what Google has already received.</p>
+
+      <h2 className="mt-8 mb-2 text-xl font-semibold">Who receives what</h2>
+      <dl>
+        {providers.map(([name, receives]) => <div key={name} className={`border-t py-3 ${theme === "dark" ? "border-white/20" : "border-gray-300"}`}>
+          <dt className="font-semibold">{name}</dt><dd>{receives}</dd>
+        </div>)}
+      </dl>
+      <p className="mt-3">When you save a link, our server visits that page to fetch its title and description. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
+
+      <h2 className="mt-8 mb-2 text-xl font-semibold">Your data</h2>
+      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Archive does not have a button to delete a whole account yet.</p>
+
+      <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
+    </main>
+  </>;
+};
+
+export default PrivacyPage;
