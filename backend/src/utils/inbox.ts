@@ -5,9 +5,9 @@ import { ContentModel } from "../db.js";
 const inboxStart = () => new Date(Date.now() - env.INBOX_DAYS * 24 * 3600000);
 
 // Older untriaged items simply age out of the Inbox and stay in the Library.
-export const inboxFilter = () => ({ triagedAt: null, createdAt: { $gte: inboxStart() } });
-export function isInInbox(item: { triagedAt?: Date | null; createdAt?: Date }) {
-  return !item.triagedAt && !!item.createdAt && item.createdAt >= inboxStart();
+export const inboxFilter = () => ({ triagedAt: null, archivedAt: null, createdAt: { $gte: inboxStart() } });
+export function isInInbox(item: { triagedAt?: Date | null; archivedAt?: Date | null; createdAt?: Date }) {
+  return !item.triagedAt && !item.archivedAt && !!item.createdAt && item.createdAt >= inboxStart();
 }
 
 export interface OwnedContent { _id: Types.ObjectId; userId: Types.ObjectId }

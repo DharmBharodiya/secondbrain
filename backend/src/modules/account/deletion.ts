@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { AccountDeletionModel, CommentModel, ContentModel, ConversationModel, EchoDismissalModel, EmbeddingModel, JobModel, LinkModel, StarModel, UserModel } from "../../db.js";
+import { AccountDeletionModel, CommentModel, ContentModel, ConversationModel, EchoDismissalModel, EmbeddingModel, JobModel, LinkModel, RevisitDayModel, StarModel, UserModel } from "../../db.js";
 import { enqueue, type Payload } from "../../jobs/queue.js";
 import { getLogger } from "../../logger.js";
 import { deleteAsset } from "../../utils/assets.js";
@@ -83,6 +83,7 @@ export async function deleteAccount(payload: Payload) {
   // An answer that outlasts the grace period can still save one; the sweep removes it.
   await ConversationModel.deleteMany({ userId });
   await EchoDismissalModel.deleteMany({ userId });
+  await RevisitDayModel.deleteMany({ userId });
   await EmbeddingModel.deleteMany({ userId });
   vectorIndex.invalidate(userId);
   await ContentModel.db.collection("migration_001_stars_backup").deleteMany({ userId });

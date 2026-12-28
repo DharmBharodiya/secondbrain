@@ -44,10 +44,28 @@ The list takes items from the highest score down until it has as many as you cho
 
 Your list is made the first time you ask for it on a given day, and then stays the same until midnight in your time zone. Changing the number of items or saving new things affects the next list. Lists are stored in `revisit_days` and deleted after seven days.
 
+## What you can do with an item
+
+| Action | Effect |
+| --- | --- |
+| **Open** | Shows the item and records that you opened it, like anywhere else in Archive. It stays on today's list until you decide what to do with it. |
+| **Done** | It served its purpose. It never comes back in Revisit, and otherwise stays where it is. |
+| **Later** | Puts it off for 3 days the first time, then 7, then 14, then 30 days each time after that. When the wait is over it can be chosen again; it does not jump the queue. |
+| **Let go** | Moves it to Archived. |
+| **Undo** | Takes back what you last chose for an item on today's list, including the longer wait after "Later". |
+
+Choosing a second action for the same item replaces the first. Yesterday's list still accepts actions, so a page left open past midnight keeps working.
+
+**Archived** items are hidden from the Library, Starred, the Inbox and Echoes. They still turn up in search, Ask and the command palette, marked "Archived". To see them all, use the Archived filter in the Library; to bring one back, open it and choose Restore. Archiving deletes nothing and does not change what is on your public board.
+
 ## API
 
 `GET /api/v1/revisit/today` returns `{ enabled, date, entries, remaining, nextListAt }`. The contract is in [`shared/revisit.ts`](../backend/src/shared/revisit.ts). `entries` holds the whole list, including items already dealt with, and `remaining` counts the ones still waiting for a decision. With Revisit turned off it returns `enabled: false` and stores nothing.
 
 `PUT /api/v1/user/revisit` changes any of `revisitEnabled`, `revisitPerDay` (3, 5 or 7) and `timeZone` (an IANA name such as `Asia/Kolkata`).
+
+`POST /api/v1/revisit/:contentId/{done|later|letgo|undo}` acts on an item of today's or yesterday's list, and returns 404 for anything else. Repeating a request changes nothing.
+
+`POST /api/v1/content/:id/restore` takes an item out of the archive, and `GET /api/v1/content?view=archived` lists archived items.
 
 All Revisit routes share a limit of 120 requests per minute per user.

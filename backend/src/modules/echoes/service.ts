@@ -30,15 +30,16 @@ export function createEchoService({ index, space: { model, dims }, minScore, may
     const embedding = await EmbeddingModel.findOne({ contentId, userId, model, dims }).select("vector").lean();
     if (!embedding) return { status: "pending", echoes: [] };
 
-    const [dismissed, sameLink] = await Promise.all([
+    const [dismissed, archived, sameLink] = await Promise.all([
       dismissedWith(userId, contentId),
+      ContentModel.find({ userId, archivedAt: { $ne: null } }).select("_id").lean(),
       content.canonicalUrl ? ContentModel.find({ userId, canonicalUrl: content.canonicalUrl }).select("_id").lean() : [],
     ]);
     const matches = await index.search(userId, decodeVector((embedding.vector as unknown as mongo.Binary).buffer), {
-      limit: candidates, minScore, exclude: new Set([contentId.toString(), ...dismissed, ...sameLink.map(item => item._id.toString())]),
+      limit: candidates, minScore, exclude: new Set([contentId.toString(), ...dismissed, ...[...archived, ...sameLink].map(item => item._id.toString())]),
     });
     // The owner filter applies again here, whatever the index returned.
-    const rows = await ContentModel.find({ userId, _id: { $in: matches.map(match => new mongoose.Types.ObjectId(match.contentId)) } })
+    const rows = await ContentModel.find({ userId, archivedAt: null, _id: { $in: matches.map(match => new mongoose.Types.ObjectId(match.contentId)) } })
       .select(fields).populate<{ tags: PopulatedTag[] }>("tags", "title").lean();
     const items = new Map(rows.map(row => [row._id.toString(), row]));
     const echoes = matches.flatMap(({ contentId: id, score }) => {

@@ -53,7 +53,7 @@ Migration 004 backfills metadata conservatively, reports unresolved URLs, and su
 
 `GET /api/v1/export` requires authentication and is limited to five requests per hour per user. Settings → **Export my data** downloads `archive-export-YYYY-MM-DD.json` (UTC date). The response is an attachment with `Cache-Control: no-store`.
 
-The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, board settings (`enabled`, `path`), Ask `conversations` (title, dates and messages, with the IDs of cited items), and `echoDismissals` (the two item IDs and the date). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
+The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`, and the AI and Revisit settings), every owned content item in the existing DTO shape with its triage and Revisit dates, owned/live `starredItemIds`, board settings (`enabled`, `path`), Ask `conversations` (title, dates and messages, with the IDs of cited items), and `echoDismissals` (the two item IDs and the date). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
 
 The existing in-memory rate-limit store is per process. Multiple server/serverless instances each have their own allowance; enforcing one global quota requires a shared store. This limitation also applies to the existing signin/signup/Ask/content limits.
 
@@ -75,9 +75,13 @@ The existing in-memory rate-limit store is per process. Multiple server/serverle
 `GET /api/v1/content/:id/echoes` returns up to three of the caller's own items whose stored vectors are at least `ECHO_MIN_SIMILARITY` similar ([how it was chosen](ECHOES_EVAL.md)), closest first: `{ status, echoes: [{ item, similarity, reason }] }`. The contract is in [`shared/echoes.ts`](../backend/src/shared/echoes.ts). It never calls Gemini.
 
 - **Status:** `ready`, `pending` (the item has no vector from the current model yet; without a worker or a `GEMINI_API_KEY` it stays that way) or `unavailable` (the user turned AI features off).
-- **Left out:** the item itself, other saves of the same link, and dismissed pairs.
+- **Left out:** the item itself, other saves of the same link, dismissed pairs, and archived items.
 - **Dismissing:** `POST /content/:id/echoes/:otherId/dismiss` hides the pair in both directions. There is no undo in the API.
 - **Limits:** 60 requests per minute per user, shared by both routes.
+
+## Revisit
+
+The daily list, its rules, actions and API are described in [REVISIT.md](REVISIT.md). It makes no external calls and needs no worker. Lists expire after seven days through the index from migration 015.
 
 ## Local validation — 2026-12-18
 
