@@ -137,6 +137,7 @@ const ConversationSchema = new Schema({
     role: { type: String, enum: ["user", "assistant"], required: true },
     content: { type: String, required: true },
     citations: [new Schema({ n: { type: Number, required: true }, itemId: { type: Schema.Types.ObjectId, ref: "Content", required: true }, quote: String }, { _id: false })],
+    confidence: { type: String, enum: ["high", "partial", "none"] }, // Answers only.
   }, { _id: false })],
 }, { timestamps: true });
 ConversationSchema.index({ userId: 1, updatedAt: -1 }, { name: "conversations_owner_recent" });

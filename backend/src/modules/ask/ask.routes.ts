@@ -40,7 +40,7 @@ askRouter.post("/ask", AuthMiddleware, ...askLimiters, async (req: CustomRequest
   try {
     const { answer, citations, confidence, outcome, droppedRefs } = await ask({ userId, question, history, log: req.log });
     if (droppedRefs || outcome === "failed") req.log.warn({ outcome, droppedRefs }, "Ask reply needed correction");
-    const id = await saveTurn(userId, conversationId, question, answer, citations.map(({ n, item, quote }) => ({ n, itemId: item._id, ...(quote ? { quote } : {}) })));
+    const id = await saveTurn(userId, conversationId, question, answer, citations.map(({ n, item, quote }) => ({ n, itemId: item._id, ...(quote ? { quote } : {}) })), confidence);
     return res.json({ answer, citations: citations.map(({ item, ...rest }) => ({ ...rest, item: toCitedItem(item) })), confidence, conversationId: id } satisfies AskResponse);
   } catch (error) {
     if (!(error instanceof TextModelError)) throw error;

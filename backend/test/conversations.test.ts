@@ -16,13 +16,13 @@ const save = (title: string, link = "") => (userId: mongoose.Types.ObjectId) => 
 it("reads a conversation with its cited items as they are now", async () => {
   const { user, call } = await owner();
   const kept = await save("Loaf", "https://crumb.example/")(user._id), gone = await save("Gone")(user._id);
-  const id = await saveTurn(user._id, undefined, "bread?", "A [1] b [2]", [{ n: 1, itemId: kept._id, quote: "75%" }, { n: 2, itemId: gone._id, quote: "secret" }]);
+  const id = await saveTurn(user._id, undefined, "bread?", "A [1] b [2]", [{ n: 1, itemId: kept._id, quote: "75%" }, { n: 2, itemId: gone._id, quote: "secret" }], "partial");
   await models.ContentModel.updateOne({ _id: kept._id }, { title: "Renamed loaf" }); await models.ContentModel.deleteOne({ _id: gone._id });
   const { conversation } = (await call("get", `/${id}`).expect(200)).body;
   expect(conversation).toEqual({
     id, title: "bread?", createdAt: expect.any(String), updatedAt: expect.any(String), messages: [
       { role: "user", content: "bread?", citations: [] },
-      { role: "assistant", content: "A [1] b [2]", citations: [
+      { role: "assistant", content: "A [1] b [2]", confidence: "partial", citations: [
         { n: 1, quote: "75%", item: { id: String(kept._id), displayTitle: "Renamed loaf", type: "article", thumbnail: "https://img.example/a.png", siteName: "Site", link: "https://crumb.example/" } },
         { n: 2, item: null },
       ] },

@@ -32,7 +32,7 @@ it("answers with numbered citations of the caller's items, and stores the turn",
   const stored = (await models.ConversationModel.findById(body.conversationId).lean())!;
   expect(stored).toMatchObject({ userId: user._id, title: "how wet is the sourdough?", messages: [
     { role: "user", content: "how wet is the sourdough?", citations: [] },
-    { role: "assistant", content: body.answer, citations: [{ n: 1, itemId: loaf._id, quote: "75% hydration" }] },
+    { role: "assistant", content: body.answer, confidence: "high", citations: [{ n: 1, itemId: loaf._id, quote: "75% hydration" }] },
   ] });
 });
 it("refuses when nothing is saved about it, or the model cites nothing", async () => {

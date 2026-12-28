@@ -2,17 +2,17 @@ import type { Types } from "mongoose";
 import type { Logger } from "pino";
 import * as z from "zod";
 import { TextModelError, type TextModel, type TextRequest } from "../../integrations/llm.js";
-import type { AskConfidence } from "../../shared/ask.js";
+import { NOT_FOUND_ANSWER, type AskConfidence } from "../../shared/ask.js";
 import type { SearchResult } from "../../shared/contentSchema.js";
 import { groundAnswer, parseAnswer, type GroundedCitation } from "./answer.js";
 import { ANSWER_PROMPT_VERSION, answerSchema, buildAnswerPrompt, itemText } from "./prompts/answer.v1.js";
 import { buildRewritePrompt, REWRITE_PROMPT_VERSION, rewriteSchema, type HistoryMessage } from "./prompts/rewrite.v1.js";
 
+export { NOT_FOUND_ANSWER };
 export const ASK_ITEMS = 10;
 // The free tier is sometimes slow. A timeout or busy reply is tried once more, so a caller normally waits a minute at most.
 export const ANSWER_TIMEOUT_MS = 30000;
 export const QUESTION_MAX = 500;
-export const NOT_FOUND_ANSWER = "I couldn't find this in your saved items.";
 export const FAILED_ANSWER = "I couldn't produce an answer this time. Please try asking again.";
 
 type Search = (userId: Types.ObjectId, query: string) => Promise<SearchResult[]>;

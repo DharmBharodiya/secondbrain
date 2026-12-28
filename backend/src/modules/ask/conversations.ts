@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 import { ContentModel, ConversationModel, UserModel } from "../../db.js";
-import type { AskConversation, AskConversationSummary, CitedItem } from "../../shared/ask.js";
+import type { AskConfidence, AskConversation, AskConversationSummary, CitedItem } from "../../shared/ask.js";
 import { displayTitle } from "../../shared/urls.js";
 import { clip } from "./prompts/untrusted.js";
 import type { HistoryMessage } from "./prompts/rewrite.v1.js";
@@ -41,7 +41,7 @@ export async function readConversation(userId: Types.ObjectId, id: string): Prom
   const row = await ConversationModel.findOne({ _id: id, userId }).lean();
   if (!row) return null;
   const items = await citedItems(userId, row.messages);
-  return { ...summary(row), messages: row.messages.map(({ role, content, citations }) => ({ role, content, citations: citations.map(({ n, itemId, quote }) => {
+  return { ...summary(row), messages: row.messages.map(({ role, content, citations, confidence }) => ({ role, content, ...(confidence ? { confidence } : {}), citations: citations.map(({ n, itemId, quote }) => {
     const item = items.get(itemId.toString()) ?? null;
     // The words of a deleted item are not shown again.
     return { n, item, ...(item && quote ? { quote } : {}) };
@@ -61,8 +61,8 @@ export async function readHistory(userId: Types.ObjectId, id: string, turns: num
     return item ? [{ n, title: item.displayTitle }] : [];
   }) }));
 }
-export async function saveTurn(userId: Types.ObjectId, id: string | undefined, question: string, answer: string, citations: StoredCitation[]) {
-  const messages = [{ role: "user", content: question, citations: [] }, { role: "assistant", content: answer, citations }];
+export async function saveTurn(userId: Types.ObjectId, id: string | undefined, question: string, answer: string, citations: StoredCitation[], confidence?: AskConfidence) {
+  const messages = [{ role: "user", content: question, citations: [] }, { role: "assistant", content: answer, citations, ...(confidence ? { confidence } : {}) }];
   if (!id) return (await ConversationModel.create({ userId, title: clip(question.replace(/\s+/g, " "), TITLE_MAX), messages }))._id.toString();
   // Matches nothing if the user deleted the conversation while waiting, so it stays deleted.
   await ConversationModel.updateOne({ _id: id, userId }, { $push: { messages: { $each: messages, $slice: -MESSAGES_MAX } } });

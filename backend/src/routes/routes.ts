@@ -705,6 +705,13 @@ router.get(
   },
 );
 
+// After the other GET /content/... routes, whose last part would otherwise be read as an ID.
+router.get("/content/:contentId", AuthMiddleware, async (req: CustomRequest, res) => {
+  const { contents: [content] } = await readContentPage(ownedContent(req), 1);
+  if (!content) return res.status(404).json({ message: "Content not found." });
+  return res.json({ content });
+});
+
 router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res, next) => {
   const userId = req.userId;
   try {
