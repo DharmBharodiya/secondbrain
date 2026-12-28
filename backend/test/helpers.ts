@@ -11,13 +11,11 @@ import type {} from "./global-setup.js";
 
 // Never load local secrets or call external providers from regression tests.
 vi.mock("dotenv", () => ({ default: { config: vi.fn() } }));
-vi.mock("../src/config/gemini.js", () => ({
-  model: {
-    generateContent: vi.fn(async () => ({
-      response: { text: () => "Synthetic test response" },
-    })),
-  },
-}));
+// Ask fails unless a test supplies replies.
+vi.mock("../src/config/askModel.js", async () => {
+  const { TextModelError } = await import("../src/integrations/llm.js");
+  return { askModel: { model: "test-model", generate: vi.fn(async () => { throw new TextModelError("provider_busy"); }) } };
+});
 // The provider is unavailable unless a test supplies vectors.
 vi.mock("../src/config/embeddings.js", async () => {
   const { EmbeddingError } = await import("../src/integrations/llm.js");

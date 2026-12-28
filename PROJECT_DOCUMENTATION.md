@@ -750,59 +750,13 @@ SecondBrain/backend/
 
 ### 6.7 AI/CHAT ENDPOINTS
 
-#### 6.7.1 Simple Chat (No Context)
+#### 6.7.1 Ask
 
-- **Endpoint:** `GET /chat`
-- **Authentication:** Not required
-- **Response:** `200 OK`
-  ```json
-  {
-    "answer": "string (AI-generated response)"
-  }
-  ```
-- **Features:**
-  - Test endpoint
-  - Uses Gemini AI
-  - Hardcoded question: "explain react in simple terms"
-
----
-
-#### 6.7.2 Chat with User Content (AI-Powered Search)
-
-- **Endpoint:** `POST /chat-ai`
+- **Endpoint:** `POST /ask`
 - **Authentication:** Required (JWT token)
-- **Request Body:**
-  ```json
-  {
-    "question": "string"
-  }
-  ```
-- **Response:** `200 OK` or `503 Service Unavailable`
-  ```json
-  {
-    "answer": "string (conversational AI response based on user's content)"
-  }
-  ```
-- **Features:**
-  - Semantic search through user's saved content
-  - Filters stop words (common English words)
-  - Ranks results by keyword match count
-  - Returns top 5 relevant content items
-  - Uses Gemini AI for conversational response
-  - Supports markdown formatting
-  - Handles service unavailability gracefully
-
-**Algorithm:**
-
-1. Extracts meaningful words from user question
-2. Searches through user's content (title, notes, link, type, tags)
-3. Scores content based on keyword matches
-4. Passes top 5 results to Gemini AI
-5. Returns conversational response with proper formatting
-
-**Stop Words Filtered:**
-
-- Common words: "what", "is", "the", "that", "i", "a", "an", "and", "or", "in", "on", "at", "to", "for", "of", "this", "you", "me", "my", "they"
+- **Request Body:** `{ "question": "string", "conversationId": "string (optional)" }`
+- **Response:** `200 OK` with `{ answer, citations, confidence, conversationId }`
+- Answers only from the user's own saved items, with a citation for each source. Errors, limits and the conversation routes are described in [docs/OPERATIONS.md](docs/OPERATIONS.md#ask).
 
 ---
 
@@ -1113,16 +1067,12 @@ export const UploadFile = (fileBuffer: Buffer) => {
 ### Example 2: AI-Powered Search
 
 ```
-1. User POST /chat-ai { question: "tell me about my saved articles" }
+1. User POST /ask { question: "tell me about my saved articles" }
    ↓ AuthMiddleware validates JWT
-   ↓ Fetches user's all content
-   ↓ Extracts meaningful words from question
-   ↓ Filters stop words
-   ↓ Scores each content item (keyword matching)
-   ↓ Sorts by score, takes top 5
-   ↓ Creates prompt with top 5 content
-   ↓ Calls Gemini AI
-   ↓ Returns conversational response
+   ↓ Hybrid search picks up to 10 of the user's items
+   ↓ Gemini answers from those items only
+   ↓ Server checks the citations and removes invented sources and links
+   ↓ Stores the turn and returns answer + citations
 ```
 
 ---
@@ -1138,7 +1088,7 @@ export const UploadFile = (fileBuffer: Buffer) => {
 | Comments            | Comment system on shared brains           |
 | Starring            | Bookmark favorite content                 |
 | Search              | Content title search with regex           |
-| AI Chat             | Semantic search + Gemini AI responses     |
+| Ask Archive         | Hybrid search + cited Gemini answers      |
 | Visibility Control  | Public/private content settings           |
 | Tag Organization    | Auto-create tags, tag-based filtering     |
 | User Profiles       | Username, shared quote, content           |
@@ -1190,7 +1140,7 @@ export const UploadFile = (fileBuffer: Buffer) => {
 │ • /content      │ • Upload   │ • Logic       │
 │ • /star         │ • CORS     │               │
 │ • /brain/share  │            │               │
-│ • /chat-ai      │            │               │
+│ • /ask          │            │               │
 └──────────┬──────────────────────────┬────────┘
            │                          │
     ┌──────↓──────┐        ┌─────────↓────────┐

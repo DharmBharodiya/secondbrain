@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, type KeyboardEvent } from "react";
 import { Command, defaultFilter } from "cmdk";
-import { NotebookPen } from "lucide-react";
+import { MessageCircleQuestion, NotebookPen } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
 import { useMarkOpened, usePaletteSearch, useRecentContent } from "../../hooks/useContentQueries";
 import { isRateLimited, rateLimitedMessage } from "../../api/queryClient";
@@ -13,15 +13,16 @@ import { useCommands, type PaletteCommand, type PaletteHandlers } from "./useCom
 const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold";
 // Scores run from 0 to 1. Above this the letters are a real part of the name, not scattered through it.
 const STRONG_MATCH = 0.5;
+const SEARCH_MAX = 100;
 
 type Row = { id: string; item: ContentItem } | (PaletteCommand & { item?: undefined });
 const itemRow = (item: ContentItem): Row => ({ id: `item:${item._id}`, item });
 
-export default function CommandPalette(props: PaletteHandlers & { close: (then?: () => void) => void }) {
-  const { close, onOpenItem, onCapture } = props;
+export default function CommandPalette(props: PaletteHandlers & { initialText: string; close: (then?: () => void) => void }) {
+  const { close, onOpenItem, onCapture, onAsk } = props;
   const { token } = useContext(AuthContext);
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
+  const [input, setInput] = useState(props.initialText.slice(0, SEARCH_MAX));
+  const [query, setQuery] = useState(input.trim());
   const typed = input.trim();
   const { commands, feedback } = useCommands(props);
   const { data: recent = [], isSuccess: recentLoaded } = useRecentContent(token ?? "");
@@ -51,9 +52,12 @@ export default function CommandPalette(props: PaletteHandlers & { close: (then?:
   // Loosely matching actions stay reachable without getting ahead of the items.
   const weak = matches.filter(match => match.score < STRONG_MATCH).map(match => match.command);
   const saveNote: PaletteCommand = { id: "action:save-note", name: `Save "${typed}" as a note`, icon: NotebookPen, run: () => close(() => onCapture(typed)) };
+  const ask: PaletteCommand = { id: "action:ask", name: `Ask Archive: ${typed}`, icon: MessageCircleQuestion, run: () => close(() => onAsk(typed)) };
   const groups: { heading: string; rows: Row[] }[] = (typed ? [
     { heading: "Actions", rows: strong }, { heading: "Items", rows: items.map(itemRow) },
-    { heading: "Other actions", rows: found && !items.length ? [saveNote, ...weak] : weak },
+    // Asking sends the text to an AI service, so a quick Enter while the first search is running must not choose it.
+    { heading: "Ask", rows: items.length || (settled && !found) ? [ask] : [] },
+    { heading: "Other actions", rows: found && !items.length ? [saveNote, ask, ...weak] : weak },
   ] : [{ heading: "Recent", rows: recent.map(itemRow) }, { heading: "Actions", rows: commands }]).filter(({ rows }) => rows.length);
 
   const ids = groups.flatMap(({ rows }) => rows.map(row => row.id));
@@ -78,7 +82,7 @@ export default function CommandPalette(props: PaletteHandlers & { close: (then?:
 
   return <Command label="Search your archive or run an action" shouldFilter={false} vimBindings={false} className="flex min-h-0 flex-1 flex-col"
     value={selected} onValueChange={id => setSelection({ list, id })} onKeyDown={openSource}>
-    <Command.Input autoFocus value={input} onValueChange={change} maxLength={100} placeholder="Search or run an action..."
+    <Command.Input autoFocus value={input} onValueChange={change} maxLength={SEARCH_MAX} placeholder="Search or run an action..."
       className="w-full border-b border-gray-400/40 bg-transparent py-4 pr-14 pl-4 text-base outline-none" />
     <div role="status" className="px-4 text-sm [&>p]:pt-3">
       {feedback && <p>{feedback.text}</p>}

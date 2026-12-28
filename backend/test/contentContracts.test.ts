@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import mongoose from "mongoose";
 import { api, createUser, models } from "./helpers.js";
 import { contentDTOSchema as dtoSchema, publicContentDTOSchema, searchResultSchema } from "../src/shared/contentSchema.js";
 
@@ -47,4 +48,14 @@ it("clears explicit null/empty fields while preserving omitted fields", async ()
   expect(await models.ContentModel.findById(content._id)).toMatchObject({ title: "Keep", notes: null, link: null, tags: [] });
   await update({ title: null }).expect(400);
   await update({ title: " " }).expect(400);
+});
+it("reads one of the caller's own items by ID, in the shape the list uses", async () => {
+  const { user, token } = await createUser(); const other = await createUser("other");
+  const [own, foreign] = await models.ContentModel.create([{ userId: user._id, title: "Mine", type: "note" }, { userId: other.user._id, title: "Theirs", sharing: "public" }]);
+  const read = (id: unknown) => api.get(`/api/v1/content/${id}`).set("Authorization", token);
+  const [listed] = (await api.get("/api/v1/content").set("Authorization", token).expect(200)).body.contents;
+  expect((await read(own!._id).expect(200)).body).toEqual({ content: listed });
+  await read(foreign!._id).expect(404); await read(new mongoose.Types.ObjectId()).expect(404);
+  expect((await read("nope").expect(400)).body.error.code).toBe("invalid_id");
+  await api.get(`/api/v1/content/${own!._id}`).expect(401);
 });

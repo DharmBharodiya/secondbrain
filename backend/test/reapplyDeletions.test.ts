@@ -7,6 +7,7 @@ import { Worker } from "../src/jobs/queue.js";
 import { getLogger } from "../src/logger.js";
 import { accountDeletionsMigration } from "../src/migrations/012-account-deletions.js";
 import { deleteAccount } from "../src/modules/account/deletion.js";
+import { saveTurn } from "../src/modules/ask/conversations.js";
 
 const originalArgs = process.argv, originalExit = process.exitCode;
 const databaseName = () => mongoose.connection.db!.databaseName;
@@ -34,16 +35,18 @@ async function account(name: string) {
   const created = await createUser(name);
   await models.ContentModel.create({ userId: created.user._id, title: name, sharing: "public" });
   await models.LinkModel.create({ userId: created.user._id, hash: `${name}-board`, share: true });
+  await saveTurn(created.user._id, undefined, `${name} question`, "Answer", []);
   return created;
 }
 // Deletes an account completely, then puts back what a backup would have held.
 async function deletedAndRestored(name: string) {
   const created = await account(name), userId = created.user._id;
   const db = mongoose.connection.db!;
-  const saved = await Promise.all([["users", { _id: userId }], ["contents", { userId }], ["links", { userId }]].map(async ([collection, filter]) =>
+  const saved = await Promise.all([["users", { _id: userId }], ["contents", { userId }], ["links", { userId }], ["conversations", { userId }]].map(async ([collection, filter]) =>
     ({ collection: collection as string, rows: await db.collection(collection as string).find(filter as object).toArray() })));
   await request(created.token); await work();
   expect(await models.UserModel.countDocuments({ _id: userId })).toBe(0);
+  expect(saved.map(({ rows }) => rows.length)).toEqual([1, 1, 1, 1]);
   for (const { collection, rows } of saved) await db.collection(collection).insertMany(rows);
   return created;
 }
@@ -80,7 +83,9 @@ it("closes restored accounts at once, and the API then deletes their data, leavi
   expect(code).toBe(0); expect(text).toContain('"closed":1');
   await api.get("/api/v1/user").set("Authorization", token).expect(401); await api.get("/api/v1/brain/owner-board").expect(404);
   expect((await run("--confirm-db", databaseName())).text).toContain('{"entries":1,"found":1,"open":0,"closed":0}');
-  await sweepEnrichment({}); await work();
+  // Checked before the worker runs, so this shows that the job, not the orphan sweep, removes them.
+  await sweepEnrichment({}); expect(await models.ConversationModel.countDocuments()).toBe(2); await work();
+  expect((await models.ConversationModel.find().lean()).map(row => row.title)).toEqual(["other question"]);
   for (const model of [models.UserModel, models.ContentModel, models.LinkModel]) expect(await (model as typeof models.UserModel).countDocuments()).toBe(1);
   expect(await models.UserModel.countDocuments({ _id: user._id })).toBe(0);
   await api.get("/api/v1/user").set("Authorization", other.token).expect(200);

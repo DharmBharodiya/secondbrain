@@ -109,6 +109,15 @@ it("filters actions as you type, with loose matches below the items", async () =
   await type("stngs"); expect(options().at(-1)).toBe("Settings"); expect(highlighted()).toContain("Bread");
   await type("export"); expect(options()[0]).toBe("Export my data"); expect(highlighted()).toContain("Export my data");
 });
+it("offers to ask about the text, but never as what a quick Enter does", async () => {
+  search = () => new Promise(() => {});
+  await open(); enterText("bread"); await wait(0); expect(options()).toEqual([]);
+  await press("Enter"); expect(palette()).toBeTruthy(); expect(calls("/ask")).toHaveLength(0);
+  search = async () => results([linked]); await type("bread?"); expect(options().at(-1)).toBe("Ask Archive: bread?"); expect(highlighted()).toContain("Bread");
+  await press("ArrowDown"); expect(highlighted()).toBe("Ask Archive: bread?");
+  await press("Enter"); expect(palette()).toBeNull();
+  const [[, sent]] = calls("/ask"); expect(JSON.parse(String(sent!.body))).toEqual({ question: "bread?" });
+});
 it("waits 250 ms, aborts the previous request and keeps its results on screen meanwhile", async () => {
   const signals: Record<string, AbortSignal> = {};
   const finish: Record<string, (value: unknown) => void> = {};
@@ -122,7 +131,7 @@ it("waits 250 ms, aborts the previous request and keeps its results on screen me
   await type("bre"); expect(options()[0]).toContain("First 0");
   await type("brea"); expect(signals.bre!.aborted).toBe(true); expect(signals.brea!.aborted).toBe(false);
   finish.bre!(results([item("Stale")])); finish.brea!(results([item("Fresh")])); await wait();
-  expect(options()).toEqual(["Fresh Note"]);
+  expect(options()).toEqual(["Fresh Note", "Ask Archive: brea"]);
 });
 it("shows each result's thumbnail, title, site or type, and match reasons", async () => {
   await open(); await type("bread");

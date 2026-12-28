@@ -10,7 +10,6 @@ import SignupPage from "../src/pages/SignupPage";
 import ContentForm from "../src/components/ContentForm";
 import EditContent from "../src/components/EditContent";
 import Settings from "../src/components/Settings";
-import ChatPage from "../src/pages/ChatPage";
 import CommentsPage from "../src/pages/CommentsPage";
 import { request } from "../src/api/client";
 
@@ -48,7 +47,6 @@ it.each([
   ["username", () => h(Settings, { username: "Old" }), "Update Username", ["Username"]],
   ["phrase", () => h(Settings, { username: "Old" }), "Update Quote", ["e.g. Things I'm learning about photography"]],
   ["password", () => h(Settings, { username: "Old" }), "Update Password", ["Old password", "New password", "Confirm new password"]],
-  ["chat", () => h(ChatPage), "Ask", ["Enter your question..."]],
   ["comment", () => h(CommentsPage, { shareId: "board" }), "Post", ["Add a comment..."]],
 ] as const)("%s uses a form and sends only one request on double-click", async (name, element, buttonName, placeholders) => {
   mount(element()); const user = userEvent.setup();

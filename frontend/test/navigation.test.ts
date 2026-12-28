@@ -38,9 +38,9 @@ it("an unknown info topic shows a not-found message", () => {
   mount(h(Routes, null, h(Route, { path: "/info/:topic", element: h(InfoPage) })), "/info/unknown");
   expect(screen.getByText("Topic not found")).toBeTruthy();
 });
-it("the chat panel fills narrow screens and keeps its desktop width", async () => {
+it("the Ask panel fills narrow screens and sits at the side of wide ones", async () => {
   localStorage.setItem("token", "synthetic"); mount(h(Dashboard));
-  await userEvent.click(screen.getByRole("button", { name: "Chat with Archive" }));
-  const panel = screen.getByText("Archive Bot").parentElement!.parentElement!;
-  expect(panel.className).toContain("inset-x-0"); expect(panel.className).toContain("w-full"); expect(panel.className).toContain("md:w-96");
+  await userEvent.click(screen.getByRole("button", { name: "Ask Archive" }));
+  const panel = screen.getByRole("dialog", { name: "Ask Archive" });
+  for (const name of ["inset-0", "h-dvh", "md:left-auto", "md:w-[28rem]"]) expect(panel.className.split(" ")).toContain(name);
 });

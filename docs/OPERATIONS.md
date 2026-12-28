@@ -53,9 +53,22 @@ Migration 004 backfills metadata conservatively, reports unresolved URLs, and su
 
 `GET /api/v1/export` requires authentication and is limited to five requests per hour per user. Settings → **Export my data** downloads `archive-export-YYYY-MM-DD.json` (UTC date). The response is an attachment with `Cache-Control: no-store`.
 
-The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, and board settings (`enabled`, `path`). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
+The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, board settings (`enabled`, `path`), and Ask `conversations` (title, dates and messages, with the IDs of cited items). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
 
-The existing in-memory rate-limit store is per process. Multiple server/serverless instances each have their own allowance; enforcing one global quota requires a shared store. This limitation also applies to the existing signin/signup/chat/content limits.
+The existing in-memory rate-limit store is per process. Multiple server/serverless instances each have their own allowance; enforcing one global quota requires a shared store. This limitation also applies to the existing signin/signup/Ask/content limits.
+
+## Ask
+
+`POST /api/v1/ask` with `{ question, conversationId? }` answers from the caller's own items and returns `{ answer, citations, confidence, conversationId }`. The contract is in [`shared/ask.ts`](../backend/src/shared/ask.ts). `GET /ask/conversations`, `GET` and `DELETE /ask/conversations/:id` are owner-only.
+
+`GET /content/:id` returns one of the caller's own items; the panel uses it to open a cited source.
+
+- **Cancelling:** if the caller disconnects before the answer is ready, nothing is stored. The question still counts towards the limits, and a model call already under way is not stopped.
+- **Limits:** 30 requests per hour and 100 per day per user, held in memory per process like the other limits, so **a restart resets the daily count**.
+- **Timeouts:** each model call may take 30 seconds, and a timeout or busy reply is retried once, so a caller normally waits a minute at most. An unreadable reply is asked for again, which can add to that. Rewriting a follow-up question gets 5 seconds and no retry.
+- **Errors:** `validation` or `invalid_id` (400), `ai_unavailable` (403 when the user turned AI off, 503 without a key), `not_found` (404), `rate_limited` (429, the user's own quota), `provider_busy` (503, including Gemini's rate limit) and `timeout` (504).
+- **Logs:** each model call logs `purpose` (the prompt version), `model` and `usage` (`input`, `output`, `total` tokens). Questions, answers and items are never logged. `Ask reply needed correction` means the model cited items it was not given (`droppedRefs`) or gave no usable reply.
+- **Rendering:** treat `answer` as untrusted Markdown with raw HTML disabled, and `quote` as plain text.
 
 ## Local validation — 2026-12-18
 

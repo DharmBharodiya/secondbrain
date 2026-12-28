@@ -25,13 +25,13 @@ import {
   ArrowUpRight,
   PlusIcon,
   Share2,
-  Pizza,
 } from "lucide-react";
 import ContentForm from "../components/ContentForm";
 import ContentCard from "../components/Dashboard/ContentCard";
 import Sidebar from "../components/Dashboard/Sidebar";
 import StarComponent from "../components/Dashboard/StarComponent";
-import PaletteLauncher from "../components/palette/PaletteLauncher";
+import PaletteLauncher, { type PaletteControl } from "../components/palette/PaletteLauncher";
+import AskLauncher, { type AskControl } from "../components/ask/AskLauncher";
 import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
@@ -42,10 +42,10 @@ import { isRateLimited, rateLimitedMessage } from "../api/queryClient";
 import Navbar2 from "@/components/Navbar2";
 import { FolderContent } from "@/Context/FolderContext";
 
+import { GetContentItem } from "../services/AskService";
 import type { ContentItem } from "../api/types";
 
 const Settings = lazy(() => import("../components/Settings"));
-const ChatPage = lazy(() => import("./ChatPage"));
 
 const Dashboard = () => {
   const [search, setSearch] = useState("");
@@ -59,8 +59,10 @@ const Dashboard = () => {
   const [openedItem, setOpenedItem] = useState<ContentItem>();
   const [shareMessage, setShareMessage] = useState("");
   const [settings, setSettings] = useState(false);
-  const [editingTagline, setEditingTagline] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const [settingsStart, setSettingsStart] = useState<"tagline" | "ai">();
+  const [askOpen, setAskOpen] = useState(false);
+  const palette = useRef<PaletteControl>(null);
+  const askControl = useRef<AskControl>(null);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const { folders, setFolders } = useContext(FolderContent);
 
@@ -112,7 +114,7 @@ const Dashboard = () => {
 
   // Going to a view shows all of it, so close what covers it and drop the search that would replace it.
   const goTo = (view: DashboardView) => {
-    setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setChatOpen(false);
+    setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setAskOpen(false);
     setSearch(""); setDebouncedSearch("");
     setInboxOpened(view === "inbox"); setStarredOpened(view === "starred");
     if (view === "library") { setFolders("all"); setIntentFilter(null); }
@@ -120,7 +122,8 @@ const Dashboard = () => {
 
   const username = UserDetails?.user?.username ?? "";
   const tagline = UserDetails?.user?.sharedQuote?.trim();
-  const editTagline = () => { setEditingTagline(true); setSettings(true); context.setSettingsOpened(true); };
+  const openSettings = (start?: "tagline" | "ai") => { setSettingsStart(start); setSettings(true); context.setSettingsOpened(true); };
+  const editTagline = () => openSettings("tagline");
 
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -188,7 +191,7 @@ const Dashboard = () => {
     <div ref={dashboardRoot} className={(theme === "dark" ? "bg-black text-white" : "bg-slate-200 text-black") + " w-full flex h-screen relative"}>
 
       <div className="md:block hidden"><Sidebar settings={settings} setSettings={setSettings} /></div>
-      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); if (!open) setEditingTagline(false); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} aiFeaturesEnabled={UserDetails?.user?.aiFeaturesEnabled} startAtTagline={editingTagline} /></Suspense></Modal>
+      <Modal open={settings} onOpenChange={open => { setSettings(open); context.setSettingsOpened(open); if (!open) setSettingsStart(undefined); }} title="Settings"><Suspense fallback={<Loading message="Loading panel..." />}><Settings username={username} aiFeaturesEnabled={UserDetails?.user?.aiFeaturesEnabled} startAt={settingsStart} /></Suspense></Modal>
       <div className="h-screen w-full min-w-0 flex flex-col flex-1">
         <main ref={contentScrollRef} className="p-4 md:p-6 md:pt-10 flex items-center flex-col h-screen w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto">
           <div className="dashboard-title mb-8"><h1 className="text-2xl font-advercase">{username || "User"}'s Dashboard</h1></div>
@@ -201,18 +204,14 @@ const Dashboard = () => {
               <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} onOpenExisting={item => openDetail(item, true)} />
             </Modal>
               <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
-              <Modal open={chatOpen} onOpenChange={setChatOpen} title="Archive chat"
-        className="fixed bottom-24 inset-x-0 w-full md:left-auto md:w-96 md:right-6 h-96 bg-white rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
-        trigger={<button type="button" aria-label="Chat with Archive" className="dashboard-chat bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><Pizza className="w-7 h-7 text-white" /></button>}>
-        <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Archive Bot</h2></div>
-        <div className="flex-1 min-h-0 overflow-auto"><Suspense fallback={<Loading message="Loading panel..." />}><ChatPage /></Suspense></div>
-      </Modal>
+              <AskLauncher ref={askControl} open={askOpen} onOpenChange={setAskOpen} onSearch={question => palette.current?.search(question)} onSettings={() => openSettings("ai")}
+                onOpenItem={async id => openDetail(await GetContentItem(token, id), true)} />
             </div>
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
-              <PaletteLauncher onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
-                onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => { setSettings(true); context.setSettingsOpened(true); }} />
+              <PaletteLauncher ref={palette} onAsk={question => askControl.current?.ask(question)} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
+                onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => openSettings()} />
             </div>
           </header>
           {searchLimited && <p role="alert" className="-mt-2 md:-mt-6 mb-4 w-full text-center text-sm">

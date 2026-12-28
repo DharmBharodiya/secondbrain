@@ -22,21 +22,21 @@ import { fileTypeFromBuffer } from "file-type";
 import { UploadFile } from "../utils/UploadFile.js";
 import { deleteAsset } from "../utils/assets.js";
 import { useTags } from "../utils/tags.js";
-import { model } from "../config/gemini.js";
 import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
-import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
+import { aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
 import { searchContent } from "../modules/search/service.js";
-import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
+import { exportConversations } from "../modules/ask/conversations.js";
+import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
-import { signinLimiter, signupLimiter, chatLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
+import { signinLimiter, signupLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
 
 const router = express.Router();
@@ -61,6 +61,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile) },
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
+    conversations: await exportConversations(userId),
   });
 });
 
@@ -703,131 +704,11 @@ router.get(
   },
 );
 
-router.post("/chat-ai", AuthMiddleware, chatLimiter, async (req: CustomRequest, res, next) => {
-  const userId = req.userId;
-  try {
-    const { question } = z.object({ question: z.string().trim().min(1).max(500) }).parse(req.body);
-    if (!await aiEnabledFor(new mongoose.Types.ObjectId(userId))) {
-      const message = "AI features are turned off for your account. You can turn them on in Settings.";
-      return res.status(403).json({ error: { code: "ai_unavailable", message }, message });
-    }
-    if (!model) {
-      const message = "AI features are unavailable.";
-      return res.status(503).json({ error: { code: "ai_unavailable", message }, message });
-    }
-
-    const userContent = await ContentModel.find({
-      userId: new mongoose.Types.ObjectId(userId),
-    }).populate("tags", "title");
-
-    const words = question.toLowerCase().split(" ");
-
-    // Filter out common stop words
-    const stopWords = new Set([
-      "what",
-      "is",
-      "the",
-      "that",
-      "i",
-      "a",
-      "an",
-      "and",
-      "or",
-      "in",
-      "on",
-      "at",
-      "to",
-      "for",
-      "of",
-      "this",
-      "you",
-      "me",
-      "my",
-      "they",
-    ]);
-    const meaningfulWords = words.filter(
-      (word: string) => !stopWords.has(word) && word.length > 2,
-    );
-
-    const relevantContent = userContent
-      .map((item) => {
-        const tagTitles = (item.tags as any[])
-          .map((tag: any) => tag.title)
-          .join(" ");
-        const text =
-          `${item.title} ${item.notes} ${item.link} ${item.type} ${tagTitles} ${item.meta?.title ?? ""} ${item.meta?.description ?? ""} ${item.meta?.siteName ?? ""}`.toLowerCase();
-
-        // Count how many meaningful words match
-        const matchCount = meaningfulWords.filter((word: string) =>
-          text.includes(word),
-        ).length;
-
-        return { item, matchCount };
-      })
-      .filter(({ matchCount }) => matchCount > 0) //keep only items with at least 1 match
-      .sort((a, b) => b.matchCount - a.matchCount) //rank them, arrange by highest score to lowest score
-      .map(({ item }) => item); //and extracct just the items, no matchcount
-
-    const topContent = relevantContent.slice(0, 5);
-
-    if (topContent.length === 0) {
-      return res.json({
-        answer: "I couldn't find anything relevant in your saved content.",
-      });
-    }
-
-    const prompt = `
-You are a friendly and intelligent assistant chatting with a user about their saved content.
-
-Your tone should be:
-- Conversational and natural (like ChatGPT)
-- Helpful and slightly engaging
-- Not robotic or overly formal
-
-User Question:
-${question}
-
-Here is the user's saved content:
-${topContent
-  .map(
-    (c, i) => `
-${i + 1}.
-Title: ${displayTitle({ title: c.title ?? null, link: c.link ?? null, meta: { title: c.meta?.title ?? null } })}
-Notes: ${c.notes}
-Link: ${c.link}
-Type: ${c.type}
-Tags: ${(c.tags as any[]).map((tag: any) => tag.title).join(", ") || "No tags"}
-`,
-  )
-  .join("\n")}
-
-Instructions:
-- Answer like you're having a conversation with the user
-- Use a friendly tone (e.g., "Looks like you saved...", "You have a few things about...")
-- ONLY use the provided content to answer
-- If multiple items match, naturally summarize them
-- If nothing is clearly relevant, say:
-  "Hmm, I couldn't find anything relevant in your saved content."
-- Keep the answer concise but human-like
-- Answer in a conversational tone
-- Use proper markdown formatting (bold, lists, paragraphs)
-- Do NOT use quotes inside bold text
-- Example: **The pink beach:** instead of **"The pink beach":**
-`;
-
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const answer = response.text();
-
-    // 7. Send response
-    res.json({ answer });
-  } catch (error: unknown) {
-    if (typeof error === "object" && error !== null && "status" in error && error.status === 503) {
-      const message = "AI service is currently busy. Please try again in a moment.";
-      return res.status(503).json({ error: { code: "provider_busy", message }, message });
-    }
-    next(error);
-  }
+// After the other GET /content/... routes, whose last part would otherwise be read as an ID.
+router.get("/content/:contentId", AuthMiddleware, async (req: CustomRequest, res) => {
+  const { contents: [content] } = await readContentPage(ownedContent(req), 1);
+  if (!content) return res.status(404).json({ message: "Content not found." });
+  return res.json({ content });
 });
 
 const commentSchema = z.object({

@@ -28,7 +28,7 @@ it("gives search its own row below labelled header actions and retains the mobil
   expect(search.contains(screen.getByRole("searchbox", { name: "Search your archive" }))).toBe(true);
   expect(top.contains(search)).toBe(false);
   expect(top.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  for (const name of ["Add content", "Toggle board sharing", "Chat with Archive", "Toggle theme", "Open menu"]) {
+  for (const name of ["Add content", "Toggle board sharing", "Ask Archive", "Toggle theme", "Open menu"]) {
     expect(within(top).getByRole("button", { name })).toBeTruthy();
   }
   expect(screen.getByRole("link", { name: "Access Sharable Link" }).closest(".dashboard-share-feedback")).toBeTruthy();

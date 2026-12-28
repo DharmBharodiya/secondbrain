@@ -13,7 +13,7 @@ it("boots the compiled production entry, serves health/readiness and safe JSON e
   expect(result.jsonLogRecords).toBeGreaterThanOrEqual(4);
 }, 90_000);
 
-it("starts without a Gemini key, warns once, searches by words and reports chat as unavailable", async () => {
+it("starts without a Gemini key, warns once, searches by words and reports Ask as unavailable", async () => {
   const result = await smokeStart({ geminiKey: false, probe: async base => {
     const send = async (path: string, token = "", body?: object) => {
       const response = await fetch(`${base}/api/v1${path}`, { method: body ? "POST" : "GET",
@@ -26,8 +26,8 @@ it("starts without a Gemini key, warns once, searches by words and reports chat 
     expect((await send("/content", token, { title: "Sourdough notes", type: "note" })).status).toBe(201);
     expect(await send("/content/search?q=sourdough", token)).toMatchObject({ status: 200, body: { mode: "lexical", searchResults: [{ title: "Sourdough notes" }] } });
     const message = "AI features are unavailable.";
-    expect(await send("/chat-ai", token, { question: "sourdough" })).toEqual({ status: 503, body: { error: { code: "ai_unavailable", message }, message } });
-    expect((await send("/chat-ai", token, { question: "" })).status).toBe(400);
+    expect(await send("/ask", token, { question: "sourdough" })).toEqual({ status: 503, body: { error: { code: "ai_unavailable", message }, message } });
+    expect((await send("/ask", token, { question: "" })).status).toBe(400);
   } });
   expect(result).toMatchObject({ health: 200, ready: 200, exitCode: 0 });
   expect(result.warnings).toEqual([expect.stringContaining("GEMINI_API_KEY is not set")]);
