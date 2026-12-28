@@ -93,9 +93,11 @@ Migration **010-hybrid-search** prepares search and is **safe to run while the p
 
 Migration **011-embedding-jobs** must run **after the new version is deployed**. It enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job and items of users who turned AI features off. It first repairs `tagNames` for items that the previous version saved or edited after 010 ran. Dry-run reports `tagNamesToSet` and `jobsToEnqueue`. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. `down` changes no data: queued jobs are left to finish.
 
-Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 013 (if applied) and then 012 first; `up` applies all of them again.
+Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 014 and 013 (if applied) and then 012 first; `up` applies all of them again.
 
 Migration **013-conversations** creates `conversations_owner_recent` on `{userId:1, updatedAt:-1}` and the TTL index `conversations_ttl` on `{updatedAt:1}`, which deletes Ask conversations 30 days after their last message. It is safe to run while the previous version is live, and must run before `POST /ask` is used in production: without it conversations are **never** deleted. `down` drops both indexes and keeps the conversations.
+
+Migration **014-echo-dismissals** creates the unique index `echo_dismissals_pair` on `{userId:1, a:1, b:1}` in `echo_dismissals`, which holds the pairs of items users marked as not related. Dry-run reports `indexesToCreate`. It is safe to run while the previous version is live; run it before the new version is used, because without it a repeated request could store a pair twice. `down` drops the index and keeps the pairs.
 
 ### Order for releasing 010 and 011
 
@@ -123,7 +125,7 @@ npm.cmd run migrate:down -- --confirm-db archive_dev
 npm.cmd run migrate:status
 ```
 
-Repeat to roll back 013, then 012, then 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
+Repeat to roll back 014, then 013, then 012, then 011, then 010, then 009, then 008, then 007, then 006 (workers disabled), then 005 (no credential restoration), then 004, then 003, then 002, then 001. Keep API writes paused for rollback too. Deploy the compatible previous application version before restoring traffic. After rolling back a unique index, the current API's concurrency guarantees no longer hold. Back up both migration backup collections before deleting them or restoring an older database snapshot. If recovering from a partial rollback, inspect the indexes and saved records before retrying; never resume writes until the intended state is verified.
 
 ### Migration 004 parsing and review
 

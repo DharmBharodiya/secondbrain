@@ -98,5 +98,5 @@ it("migration 013 creates the same indexes as the model, and only those", async 
   expect(await migration.plan(db, "up")).toEqual({ indexesToCreate: 2 });
   await migration.up(db); expect(await named()).toEqual(fromModel);
   await migration.up(db); expect(await migration.plan(db, "up")).toEqual({ indexesToCreate: 0 });
-  expect(migrations.at(-1)).toBe(migration);
+  expect(migrations[12]).toBe(migration);
 });

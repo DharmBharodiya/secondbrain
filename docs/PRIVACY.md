@@ -6,7 +6,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | --- | --- |
 | Google Gemini | Item text, search queries and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
-| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations and jobs. |
+| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
 
@@ -18,7 +18,7 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 
 - nothing of theirs is sent to Gemini. The setting is checked when a job is queued and again just before sending, so jobs queued earlier send nothing. A request already under way when they opt out is not recalled, but its vector is removed;
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
-- search matches words only, and Ask returns `ai_unavailable`. Past Ask conversations are kept, and can still be read and deleted.
+- search matches words only, Ask returns `ai_unavailable`, and no related items (Echoes) are shown. Past Ask conversations are kept, and can still be read and deleted.
 
 The data export includes the setting. Deleting the account also stops all AI use at once; see [Deleting an account](#deleting-an-account).
 
@@ -35,7 +35,7 @@ Settings → **Delete account** (`DELETE /user`) asks for the current password a
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
 - tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
-- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, and jobs that name them
+- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
 
@@ -72,6 +72,8 @@ These are joined into one text of at most 2,000 characters ([`documentText.ts`](
 **Not sent:** user IDs, usernames, passwords, links (except that an item with no title uses its link's hostname as one), images, comments, stars, or sharing settings. Requests are made by the server with Archive's API key, so Google does not see the user's IP address. Personal details a user writes in a note are part of the text and are sent.
 
 **Stored by Archive:** the vector, model name and a hash of the text, in the `embeddings` collection. Vectors can reveal something about the text they came from, so they are treated as private: never returned by the API, never compared across users, and deleted with the item. Query vectors are kept in memory for up to ten minutes and are not linked to a user.
+
+**Echoes** (related items) compares the vectors already stored for one user with each other and sends nothing to Gemini. When a user marks two items as not related, the two item IDs and the date are kept in `echo_dismissals` until either item or the account is deleted. The data export includes them.
 
 Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only, and Ask is unavailable. Embedding jobs stay queued and run if a key is added later.
 

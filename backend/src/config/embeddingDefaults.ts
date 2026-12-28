@@ -9,3 +9,5 @@ export const DEFAULT_MIN_SIMILARITY = 0.65;
 // matches count at all. Chosen on the dev queries; see docs/SEARCH_EVAL.md.
 export const DEFAULT_LEXICAL_WEIGHT = 0.25;
 export const DEFAULT_LEXICAL_TOP = 50;
+// Two items at least this similar are echoes of each other. Provisional: the search threshold, until it is evaluated.
+export const DEFAULT_ECHO_MIN_SIMILARITY = 0.65;

@@ -31,8 +31,10 @@ import { aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
 import { searchContent } from "../modules/search/service.js";
 import { exportConversations } from "../modules/ask/conversations.js";
+import { deleteDismissalsOf, dismissEcho, exportDismissals } from "../modules/echoes/dismissals.js";
+import { readEchoes } from "../modules/echoes/service.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
-import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -62,6 +64,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
     conversations: await exportConversations(userId),
+    echoDismissals: await exportDismissals(userId),
   });
 });
 
@@ -327,7 +330,7 @@ router.post(
       // Linked items are embedded once their metadata has arrived.
       if (!link) await scheduleEmbedding(content._id.toString());
 
-      res.status(201).json({ message: "Content added." });
+      res.status(201).json({ message: "Content added.", contentId: content._id.toString() });
     } catch (e) {
       if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type, req.log.bindings().requestId as string);
       next(e);
@@ -425,6 +428,7 @@ router.delete(
       if (deleted) {
         await StarModel.deleteMany({ contentId: deleted._id });
         await deleteEmbedding(deleted._id);
+        await deleteDismissalsOf(new mongoose.Types.ObjectId(userId), deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
@@ -709,6 +713,21 @@ router.get("/content/:contentId", AuthMiddleware, async (req: CustomRequest, res
   const { contents: [content] } = await readContentPage(ownedContent(req), 1);
   if (!content) return res.status(404).json({ message: "Content not found." });
   return res.json({ content });
+});
+
+router.get("/content/:contentId/echoes", AuthMiddleware, echoesLimiter, async (req: CustomRequest, res) => {
+  const { _id, userId } = ownedContent(req);
+  const result = await readEchoes(userId, _id);
+  if (!result) return res.status(404).json({ message: "Content not found." });
+  return res.json(result);
+});
+router.post("/content/:contentId/echoes/:otherId/dismiss", AuthMiddleware, echoesLimiter, async (req: CustomRequest, res) => {
+  const other = req.params.otherId as string;
+  if (!mongoose.isObjectIdOrHexString(other)) throw new mongoose.Error.CastError("ObjectId", other, "otherId");
+  const { _id, userId } = ownedContent(req), otherId = new mongoose.Types.ObjectId(other);
+  if (_id.equals(otherId)) return res.status(400).json({ message: "An item cannot be dismissed from itself." });
+  if (!await dismissEcho(userId, _id, otherId)) return res.status(404).json({ message: "Content not found." });
+  return res.json({ message: "Marked as not related." });
 });
 
 const commentSchema = z.object({

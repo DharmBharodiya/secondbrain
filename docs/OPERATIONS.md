@@ -53,7 +53,7 @@ Migration 004 backfills metadata conservatively, reports unresolved URLs, and su
 
 `GET /api/v1/export` requires authentication and is limited to five requests per hour per user. Settings → **Export my data** downloads `archive-export-YYYY-MM-DD.json` (UTC date). The response is an attachment with `Cache-Control: no-store`.
 
-The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, board settings (`enabled`, `path`), and Ask `conversations` (title, dates and messages, with the IDs of cited items). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
+The JSON includes `schemaVersion`, `exportedAt`, the profile (`username`, `sharedQuote`), every owned content item in the existing DTO shape, owned/live `starredItemIds`, board settings (`enabled`, `path`), Ask `conversations` (title, dates and messages, with the IDs of cited items), and `echoDismissals` (the two item IDs and the date). It includes all items rather than the first Library page. Foreign/orphan stars are excluded. Passwords, token versions, auth tokens, provider credentials and ownership internals are not included. The export is a data portability file, not a complete database/provider backup or a restorable import format.
 
 The existing in-memory rate-limit store is per process. Multiple server/serverless instances each have their own allowance; enforcing one global quota requires a shared store. This limitation also applies to the existing signin/signup/Ask/content limits.
 
@@ -69,6 +69,15 @@ The existing in-memory rate-limit store is per process. Multiple server/serverle
 - **Errors:** `validation` or `invalid_id` (400), `ai_unavailable` (403 when the user turned AI off, 503 without a key), `not_found` (404), `rate_limited` (429, the user's own quota), `provider_busy` (503, including Gemini's rate limit) and `timeout` (504).
 - **Logs:** each model call logs `purpose` (the prompt version), `model` and `usage` (`input`, `output`, `total` tokens). Questions, answers and items are never logged. `Ask reply needed correction` means the model cited items it was not given (`droppedRefs`) or gave no usable reply.
 - **Rendering:** treat `answer` as untrusted Markdown with raw HTML disabled, and `quote` as plain text.
+
+## Echoes
+
+`GET /api/v1/content/:id/echoes` returns up to three of the caller's own items whose stored vectors are at least `ECHO_MIN_SIMILARITY` similar, closest first: `{ status, echoes: [{ item, similarity, reason }] }`. The contract is in [`shared/echoes.ts`](../backend/src/shared/echoes.ts). It never calls Gemini.
+
+- **Status:** `ready`, `pending` (the item has no vector from the current model yet; without a worker or a `GEMINI_API_KEY` it stays that way) or `unavailable` (the user turned AI features off).
+- **Left out:** the item itself, other saves of the same link, and dismissed pairs.
+- **Dismissing:** `POST /content/:id/echoes/:otherId/dismiss` hides the pair in both directions. There is no undo in the API.
+- **Limits:** 60 requests per minute per user, shared by both routes.
 
 ## Local validation — 2026-12-18
 

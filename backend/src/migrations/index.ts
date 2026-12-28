@@ -12,5 +12,6 @@ import { hybridSearchMigration } from "./010-hybrid-search.js";
 import { embeddingJobsMigration } from "./011-embedding-jobs.js";
 import { accountDeletionsMigration } from "./012-account-deletions.js";
 import { conversationsMigration } from "./013-conversations.js";
+import { echoDismissalsMigration } from "./014-echo-dismissals.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration];
