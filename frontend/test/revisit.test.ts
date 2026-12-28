@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createElement as h } from "react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import { AuthProvider } from "../src/Context/AuthProvider";
+import AskAnswer from "../src/components/ask/AskAnswer";
+import Dashboard from "../src/pages/Dashboard";
+import { ApiError, request } from "../src/api/client";
+import { createQueryClient } from "../src/api/queryClient";
+import type { RevisitAction, RevisitToday } from "../../backend/src/shared/revisit";
+vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
+for (const name of ["IntersectionObserver", "ResizeObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
+
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const make = (id: string) => ({ _id: id, title: id, type: "note", link: "", notes: `Notes of ${id}`, tags: [], imageUrl: "", sharing: "private", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", archivedAt: null as string | null });
+let client: QueryClient, items: ReturnType<typeof make>[], user: Record<string, unknown>;
+let decisions: Record<string, RevisitAction | null>, opened: Set<string>, gate: ((path: string) => Promise<void>) | undefined;
+// A small server: decisions and archiving mirror the API, so refetches agree with optimistic changes.
+const today = (): RevisitToday => {
+  const entries = Object.entries(decisions).map(([id, action]) => ({ item: { id, displayTitle: id, type: "note", thumbnail: "", siteName: "", link: "" }, reasonCode: "try_unopened" as const, reason: `Reason for ${id}`, action, opened: opened.has(id) }));
+  return { enabled: user.revisitEnabled as boolean, date: "2026-12-28", entries: user.revisitEnabled ? entries : [], remaining: user.revisitEnabled ? entries.filter(entry => !entry.action).length : 0, nextListAt: new Date(2126, 11, 29).toISOString() };
+};
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  Element.prototype.scrollIntoView = vi.fn(); // Missing in jsdom.
+  localStorage.setItem("token", "synthetic"); client = createQueryClient(); gate = undefined;
+  items = ["Alpha", "Beta", "Gamma"].map(make); decisions = { Alpha: null, Beta: null }; opened = new Set();
+  user = { username: "Owner", revisitEnabled: true, revisitPerDay: 5, timeZone: zone };
+  vi.mocked(request).mockReset().mockImplementation(async (path, options) => {
+    const url = new URL(path, "https://api.example"), [, root, id, action] = url.pathname.split("/");
+    if (options?.method && gate) await gate(path);
+    const archive = (value: string | null) => { items = items.map(item => item._id === id || item._id === action ? { ...item, archivedAt: value } : item); };
+    if (path === "/revisit/today") return today();
+    if (root === "revisit") {
+      decisions[id] = action === "undo" ? null : action as RevisitAction;
+      items = items.map(item => item._id === id ? { ...item, archivedAt: action === "letgo" ? "2026-12-28T00:00:00Z" : null } : item);
+      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action] };
+    }
+    if (path === "/user/revisit") { user = { ...user, ...JSON.parse(options!.body as string) }; return { message: "Revisit settings saved." }; }
+    if (root === "user") return { user };
+    if (action === "restore") { archive(null); return { message: "Back in your Library." }; }
+    if (action === "opened") { opened.add(id); return { message: "ok", lastOpenedAt: "2026-12-28T00:00:00Z", openCount: 1 }; }
+    if (action === "echoes") return { status: "ready", echoes: [] };
+    if (path === "/content/inbox/count") return { count: 0 };
+    if (id === "search") { const found = items.filter(item => item.title.includes(url.searchParams.get("q")!)); return { searchResults: found, nextCursor: null, starredIds: [] }; }
+    if (root === "content" && id) { const content = items.find(item => item._id === id); if (!content) throw new ApiError(404, "not_found", "Content not found."); return { content }; }
+    if (root === "content") return { contents: items.filter(item => !!item.archivedAt === (url.searchParams.get("view") === "archived")), nextCursor: null, starredIds: [] };
+    if (root === "star") return { starredPosts: [], nextCursor: null };
+    return { enabled: false, path: null };
+  });
+});
+afterEach(() => { cleanup(); client.clear(); localStorage.clear(); vi.restoreAllMocks(); });
+const mount = () => { render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(Dashboard))))); return userEvent.setup(); };
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const badge = () => screen.queryByTestId("revisit-badge")?.textContent;
+const cards = () => within(screen.getByRole("region", { name: "Revisit" })).queryAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
+const calls = (path: string) => vi.mocked(request).mock.calls.filter(([called]) => called === path);
+async function openRevisit() { const pointer = mount(); await waitFor(() => expect(badge()).toBe(String(today().remaining))); await pointer.click(button(/^Revisit/)); await screen.findByRole("region", { name: "Revisit" }); return pointer; }
+const violations = async () => (await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id);
+
+it("shows today's cards with their reasons, and the number left in the sidebar", async () => {
+  await openRevisit(); expect(cards()).toEqual(["Alpha", "Beta"]);
+  expect(screen.getByText("Reason for Alpha")).toBeTruthy(); expect(button("Revisit (2 left today)").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("group", { name: "Filter by intent" })).toBeNull(); expect(await violations()).toEqual([]);
+});
+it.each([["Done", "done", "Marked as done."], ["Later", "later", "Coming back in 3 days."], ["Let go", "letgo", "Moved to Archived."]] as const)("%s removes the card at once, and Undo brings it back in its place", async (label, action, message) => {
+  const pointer = await openRevisit(); let release = () => {}; gate = () => new Promise(resolve => { release = resolve; });
+  await pointer.click(button(`${label}: Alpha`));
+  await waitFor(() => { expect(cards()).toEqual(["Beta"]); expect(badge()).toBe("1"); }); expect(decisions.Alpha).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Revisit" }));
+  await act(async () => release()); gate = undefined;
+  const undo = await screen.findByRole("button", { name: "Undo: Alpha" }); expect(decisions.Alpha).toBe(action);
+  expect(screen.getAllByRole("status").some(status => status.textContent === `Alpha: ${message}`)).toBe(true); expect(await violations()).toEqual([]);
+  // Undo is the next stop after the heading, which has the focus.
+  await pointer.tab(); expect(document.activeElement).toBe(undo); await pointer.keyboard("{Enter}");
+  await waitFor(() => { expect(cards()).toEqual(["Alpha", "Beta"]); expect(badge()).toBe("2"); });
+  expect(calls("/revisit/Alpha/undo")).toHaveLength(1); expect(screen.queryByTestId("revisit-toast")).toBeNull();
+});
+it("puts only the failed card back and says so", async () => {
+  const pointer = await openRevisit();
+  gate = async path => { if (path.includes("Alpha")) throw new ApiError(500, "internal", "Server error."); };
+  await pointer.click(button("Done: Beta")); await waitFor(() => expect(decisions.Beta).toBe("done"));
+  await pointer.click(button("Done: Alpha"));
+  expect((await screen.findByRole("alert")).textContent).toBe("Unable to update Alpha. Server error.");
+  await waitFor(() => { expect(cards()).toEqual(["Alpha"]); expect(badge()).toBe("1"); });
+});
+it("says all done, and when the next list arrives, after the last card", async () => {
+  decisions = { Alpha: null }; const pointer = await openRevisit(); await pointer.click(button("Done: Alpha"));
+  expect(await screen.findByText("All done for today")).toBeTruthy();
+  expect(screen.getByText("Your next list arrives on Sunday, December 29 at 12:00 AM.")).toBeTruthy(); await waitFor(() => expect(badge()).toBeUndefined());
+  await waitFor(() => expect(cards()).toEqual([])); expect(await violations()).toEqual([]);
+});
+it("tells an empty day apart from a finished one", async () => {
+  decisions = {}; const pointer = mount(); await pointer.click(button("Revisit"));
+  expect(await screen.findByText("Nothing to revisit today")).toBeTruthy(); expect(badge()).toBeUndefined();
+});
+it("opens an item, records it and keeps its card for a decision", async () => {
+  const pointer = await openRevisit(); await pointer.click(button("Open: Alpha"));
+  const detail = await screen.findByRole("dialog", { name: "Content details" }); expect(detail.textContent).toContain("Notes of Alpha");
+  expect(calls("/content/Alpha/opened")).toHaveLength(1); await pointer.click(within(detail).getByRole("button", { name: "Close Content details" }));
+  expect(await screen.findByText(/You opened this today/)).toBeTruthy(); expect(cards()).toEqual(["Alpha", "Beta"]);
+  items = []; await pointer.click(button("Open: Beta")); expect((await screen.findByRole("alert")).textContent).toBe("This item has been deleted.");
+});
+it("tells the server the browser's time zone before asking for the list, and only when it changed", async () => {
+  user.timeZone = null; mount(); await waitFor(() => expect(badge()).toBe("2"));
+  const order = vi.mocked(request).mock.calls.map(([path]) => path).filter(path => path.includes("revisit"));
+  expect(order).toEqual(["/user/revisit", "/revisit/today"]); expect(user.timeZone).toBe(zone);
+  await act(async () => { await client.refetchQueries({ queryKey: ["revisit"] }); }); expect(calls("/user/revisit")).toHaveLength(1);
+});
+it("still loads the list when the time zone cannot be saved", async () => {
+  user.timeZone = null; gate = async () => { throw new ApiError(500, "internal", "Server error."); };
+  mount(); await waitFor(() => expect(badge()).toBe("2"));
+});
+it("offers a retry when the list fails to load", async () => {
+  const respond = vi.mocked(request).getMockImplementation()!; let broken = true;
+  client.setDefaultOptions({ queries: { retry: false } });
+  vi.mocked(request).mockImplementation(async (path, options) => { if (broken && path === "/revisit/today") throw new Error("offline"); return respond(path, options); });
+  const pointer = mount(); await pointer.click(button("Revisit")); const alert = await screen.findByText(/Unable to load today's list/); broken = false;
+  await pointer.click(within(alert).getByRole("button", { name: "Retry" })); await waitFor(() => expect(cards()).toEqual(["Alpha", "Beta"]));
+});
+it("is in the mobile menu, which closes when it is chosen", async () => {
+  const pointer = mount(); await waitFor(() => expect(badge()).toBe("2")); await pointer.click(button("Open menu"));
+  await pointer.click(within(await screen.findByRole("dialog", { name: "Navigation" })).getByRole("button", { name: "Revisit (2 left today)" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); await waitFor(() => expect(cards()).toEqual(["Alpha", "Beta"]));
+  await pointer.click(button(/^Inbox/)); expect(screen.queryByRole("region", { name: "Revisit" })).toBeNull(); expect(button(/^Revisit/).getAttribute("aria-pressed")).toBe("false");
+});
+it("can be turned off and resized in Settings", async () => {
+  const pointer = mount(); await waitFor(() => expect(badge()).toBe("2")); await pointer.click(button("settings"));
+  const toggle = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Show a daily Revisit list" }); const size = (value: string) => screen.getByRole<HTMLInputElement>("radio", { name: value });
+  await waitFor(() => expect(toggle.disabled).toBe(false)); expect(toggle.checked).toBe(true); expect(size("5").checked).toBe(true);
+  await pointer.click(size("7")); await waitFor(() => expect(user.revisitPerDay).toBe(7)); await waitFor(() => expect(toggle.disabled).toBe(false)); expect(size("7").checked).toBe(true);
+  expect(await violations()).toEqual([]);
+  await pointer.click(toggle); await waitFor(() => expect(user.revisitEnabled).toBe(false)); await waitFor(() => expect(badge()).toBeUndefined());
+  await pointer.click(button("Close Settings")); await pointer.click(button("Revisit")); await pointer.click(await screen.findByRole("button", { name: "Turn it on in Settings" }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: "Show a daily Revisit list" })));
+});
+it("keeps archived items out of the Library, marks them in search, and restores them from the Archived filter", async () => {
+  items[2].archivedAt = "2026-12-27T00:00:00Z"; const pointer = mount(); const names = () => screen.queryAllByRole("article").map(article => within(article).getByRole("button", { name: /^Open / }).getAttribute("aria-label"));
+  await waitFor(() => expect(names()).toEqual(["Open Alpha", "Open Beta"]));
+  await pointer.click(screen.getByRole("searchbox")); await pointer.paste("Gam"); await waitFor(() => expect(names()).toEqual(["Open Gamma"]));
+  expect(within(screen.getByRole("article")).getByText("Archived")).toBeTruthy(); expect(screen.queryByRole("button", { name: "Archived" })).toBeNull();
+  await pointer.clear(screen.getByRole("searchbox")); await pointer.click(await screen.findByRole("button", { name: "Archived" }));
+  await waitFor(() => expect(names()).toEqual(["Open Gamma"])); expect(button("Archived").getAttribute("aria-pressed")).toBe("true");
+  await pointer.click(button("Open Gamma")); const detail = within(await screen.findByRole("dialog", { name: "Content details" }));
+  await pointer.click(detail.getByRole("button", { name: "Restore to Library" }));
+  await waitFor(() => expect(detail.queryByText("Archived")).toBeNull()); expect(calls("/content/Gamma/restore")).toHaveLength(1);
+  await pointer.click(detail.getByRole("button", { name: "Close Content details" })); expect(await screen.findByText("Nothing archived here")).toBeTruthy();
+  await pointer.click(button("Archived")); await waitFor(() => expect(names()).toEqual(["Open Alpha", "Open Beta", "Open Gamma"]));
+});
+it("marks archived items in the palette and in Ask's sources", async () => {
+  items[2].archivedAt = "2026-12-27T00:00:00Z"; const pointer = mount(); await screen.findByRole("button", { name: "Open Alpha" });
+  await pointer.keyboard("{Control>}k{/Control}"); await pointer.click(await screen.findByRole("combobox")); await pointer.paste("a");
+  const option = await screen.findByRole("option", { name: /Gamma/ }); expect(option.textContent).toContain("Archived");
+  expect((await screen.findByRole("option", { name: /^Alpha/ })).textContent).not.toContain("Archived"); cleanup();
+  const source = (n: number, archived?: true) => ({ n, item: { id: `s${n}`, displayTitle: `Source ${n}`, type: "note", thumbnail: "", siteName: "", link: "", ...(archived ? { archived } : {}) } });
+  render(h(AskAnswer, { message: { role: "assistant", content: "Yes [1] [2]", citations: [source(1), source(2, true)] }, question: "?", onOpenItem: vi.fn(), onSearch: vi.fn() }));
+  const [first, second] = within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem");
+  expect(first.textContent).not.toContain("Archived"); expect(second.textContent).toContain("Archived");
+});

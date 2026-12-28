@@ -58,6 +58,31 @@ Choosing a second action for the same item replaces the first. Yesterday's list 
 
 **Archived** items are hidden from the Library, Starred, the Inbox and Echoes. They still turn up in search, Ask and the command palette, marked "Archived". To see them all, use the Archived filter in the Library; to bring one back, open it and choose Restore. Archiving deletes nothing and does not change what is on your public board.
 
+## A simulated month
+
+[`revisitSimulation.test.ts`](../backend/test/revisitSimulation.test.ts) runs the real service for 30 days (2 to 31 December 2026, five items a day) over the 200 synthetic items used to evaluate search, with every seventh item starred. A script takes the shown cards in turn: done, later, open, let go, later, ignore, done.
+
+It checks every day that no item came back before its wait or the 3-day rest ended, that done and archived items never returned, that the size and variety limits held, and that the list was unchanged in the evening. All of these held, and every reason appeared at least once:
+
+| Measure | Result |
+| --- | --- |
+| Items shown | 150 (97 different) |
+| Items per day | 5 to 5 |
+| Reason `try_unopened` | 65 |
+| Reason `learn_unopened` | 41 |
+| Reason `starred_unopened` | 15 |
+| Reason `related_recent` | 8 |
+| Reason `saved_one_year_ago` | 1 |
+| Reason `saved_six_months_ago` | 1 |
+| Reason `not_opened_lately` | 19 |
+| Script: done | 43 |
+| Script: later | 43 |
+| Script: letgo | 21 |
+| Script: open | 22 |
+| Script: ignore | 21 |
+
+The library has many unopened items to try and to learn, so those reasons fill most places. The test fails if these numbers change without this table changing too.
+
 ## API
 
 `GET /api/v1/revisit/today` returns `{ enabled, date, entries, remaining, nextListAt }`. The contract is in [`shared/revisit.ts`](../backend/src/shared/revisit.ts). `entries` holds the whole list, including items already dealt with, and `remaining` counts the ones still waiting for a decision. With Revisit turned off it returns `enabled: false` and stores nothing.
