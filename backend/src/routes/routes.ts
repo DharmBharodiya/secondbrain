@@ -32,7 +32,7 @@ import { aiEnabledFor, aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
 import { searchContent } from "../modules/search/service.js";
 import { canonicalizeUrl, detectType, displayTitle } from "../shared/urls.js";
-import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { accountDeletionLimiter, aiSettingLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
@@ -898,6 +898,7 @@ const passUpdateSchema = z.object({
 router.put(
   "/password",
   AuthMiddleware,
+  passwordChangeLimiter,
   async (req: CustomRequest, res: Response) => {
     const userId = req.userId;
     const { oldPassword, newPassword } = passUpdateSchema.parse(req.body);

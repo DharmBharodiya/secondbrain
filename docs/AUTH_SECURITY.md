@@ -13,6 +13,7 @@ New tokens use HS256, expiry, a user subject, and a token version. Legacy tokens
 | `POST /chat-ai` | 30 per hour | Authenticated user ID |
 | `POST /content` | 60 per hour | Authenticated user ID |
 | `DELETE /user` | 5 per 15 minutes | Authenticated user ID |
+| `PUT /password` | 5 per 15 minutes | Authenticated user ID |
 
 Limits include failed requests. Per-user limits run after authentication, and the content limit runs before uploads. All rejections return HTTP 429 with `{ "error": { "code": "rate_limited", "message": "Too many requests. Please try again later." } }`.
 

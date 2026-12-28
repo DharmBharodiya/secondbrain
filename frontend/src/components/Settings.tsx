@@ -9,6 +9,7 @@ import { useUpdateAiFeatures, useUpdateUsername, useUpdateSharedQuote } from "..
 import { ExportData, UpdatePassword } from "../services/ContentService";
 import { downloadExport } from "../api/downloadExport";
 import { ApiError } from "../api/client";
+import { isRateLimited } from "../api/queryClient";
 
 const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { username: string; aiFeaturesEnabled?: boolean; startAtTagline?: boolean }) => {
   const [theUsername, setTheUsername] = useState(username);
@@ -161,6 +162,7 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
         setConfirmPassword("");
       } catch (error: unknown) {
         setMessage(error instanceof ApiError && error.code === "wrong_password" ? "Your old password is incorrect. Your password was not changed."
+          : isRateLimited(error) ? "Too many attempts to change your password. Wait 15 minutes and try again."
           : (error instanceof Error ? error.message : "") || "Failed to update password");
         console.error("Update error:", error);
       }
