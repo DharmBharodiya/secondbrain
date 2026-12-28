@@ -98,7 +98,8 @@ it.each([["circuit_open", 0, 60000], ["rate_limited", 0, 300000], ["rejected", 1
   expect(job).toMatchObject({ status: "queued", attempts }); expect(job!.runAt.getTime()).toBeGreaterThanOrEqual(start + delay);
 });
 it("leaves a gap between provider calls", async () => {
-  const first = await models.ContentModel.create({ title: "A", userId: "a".repeat(24) }), second = await models.ContentModel.create({ title: "B", userId: "a".repeat(24) });
+  const { user } = await createUser();
+  const first = await models.ContentModel.create({ title: "A", userId: user._id }), second = await models.ContentModel.create({ title: "B", userId: user._id });
   const times: number[] = [];
   embed.mockImplementation(async () => { times.push(Date.now()); return [new Float32Array([1, 0, 0])]; });
   for (const item of [first, second]) await embedContent({ contentId: String(item._id) }, { spacingMs: 100 });

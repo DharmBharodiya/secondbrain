@@ -1,26 +1,65 @@
 import mongoose from "mongoose";
 import { embeddings } from "../../config/embeddings.js";
-import { ContentModel, EmbeddingModel, JobModel } from "../../db.js";
+import { ContentModel, EmbeddingModel, JobModel, UserModel } from "../../db.js";
 import { EmbeddingError, type EmbeddingFailure } from "../../integrations/llm.js";
 import { enqueue, type Payload } from "../../jobs/queue.js";
 import { RetryLaterError } from "../../jobs/retryLater.js";
 import { getLogger } from "../../logger.js";
 import type { PopulatedTag } from "../../utils/contentDTO.js";
+import { aiEnabledFor } from "./aiSetting.js";
 import { documentText, inputHash } from "./documentText.js";
 import { vectorIndex } from "./vectorIndex.js";
 import { encodeVector } from "./vectors.js";
 
+// A running job may already have read the old state, so it gets a follow-up job.
+async function enqueueLatest(type: string, payload: Payload, key: string) {
+  for (const dedupeKey of [key, `${key}:next`]) {
+    const now = new Date();
+    if (await enqueue(type, payload, { dedupeKey })) return;
+    const waiting = await JobModel.findOneAndUpdate({ dedupeKey, status: "queued" }, { $min: { runAt: now } }).lean();
+    if (waiting) return;
+  }
+}
 // Best effort: search still works on words, so a scheduling problem never fails the caller.
 export async function scheduleEmbedding(contentId: string) {
   try {
-    // A running job may already have read the old text, so it gets a follow-up job.
-    for (const dedupeKey of [`embed:${contentId}`, `embed:${contentId}:next`]) {
-      const now = new Date();
-      if (await enqueue("embed-content", { contentId }, { dedupeKey })) return;
-      const waiting = await JobModel.findOneAndUpdate({ dedupeKey, status: "queued" }, { $min: { runAt: now } }).lean();
-      if (waiting) return;
-    }
+    const content = await ContentModel.findById(contentId).select("userId").lean();
+    if (content?.userId && !await aiEnabledFor(content.userId)) return;
+    await enqueueLatest("embed-content", { contentId }, `embed:${contentId}`);
   } catch { getLogger().error("Unable to schedule content embedding."); }
+}
+
+// The setting itself stops AI use at once; the job removes or rebuilds what is stored.
+export async function setAiFeatures(userId: mongoose.Types.ObjectId, enabled: boolean) {
+  await UserModel.updateOne({ _id: userId }, { $set: { aiFeaturesEnabled: enabled } });
+  const id = userId.toString();
+  // A scheduling failure reaches the user, so stored vectors are never silently kept after opting out.
+  await (enabled
+    ? enqueueLatest("embed-library", { userId: id }, `embed-library:${id}`)
+    : enqueueLatest("purge-embeddings", { userId: id }, `purge-embeddings:${id}`));
+}
+function ownerId(payload: Payload) {
+  if (typeof payload.userId !== "string" || !mongoose.isObjectIdOrHexString(payload.userId)) throw new Error("Invalid embedding job");
+  return new mongoose.Types.ObjectId(payload.userId);
+}
+export async function purgeEmbeddings(payload: Payload) {
+  const userId = ownerId(payload);
+  // AI features may have been turned back on while this job waited.
+  if (await aiEnabledFor(userId)) return;
+  await EmbeddingModel.deleteMany({ userId });
+  vectorIndex.invalidate(userId);
+}
+const librarySpacingMs = 3000;
+export async function embedLibrary(payload: Payload) {
+  const userId = ownerId(payload), start = Date.now();
+  let enqueued = 0;
+  for await (const { _id } of ContentModel.find({ userId }).select("_id").sort({ _id: 1 }).lean().cursor()) {
+    if (!await aiEnabledFor(userId)) return;
+    const contentId = _id.toString();
+    // Items still being enriched are embedded when that finishes.
+    if (await JobModel.exists({ dedupeKey: `enrich:${contentId}`, status: { $in: ["queued", "running"] } })) continue;
+    if (await enqueue("embed-content", { contentId }, { dedupeKey: `embed:${contentId}`, runAt: new Date(start + enqueued * librarySpacingMs) })) enqueued++;
+  }
 }
 export async function deleteEmbedding(contentId: mongoose.Types.ObjectId) {
   const deleted = await EmbeddingModel.findOneAndDelete({ contentId }).select("userId").lean();
@@ -58,7 +97,7 @@ export async function embedContent(payload: Payload, { spacingMs = 1000 } = {}) 
   for (let pass = 0; pass < 3; pass++) {
     const content = await ContentModel.findById(contentId).select("userId title link notes intent why meta tags")
       .populate<{ tags: PopulatedTag[] }>("tags", "title").lean();
-    if (!content?.userId) return deleteEmbedding(contentId);
+    if (!content?.userId || !await aiEnabledFor(content.userId)) return deleteEmbedding(contentId);
     const text = documentText({ ...content, tagTitles: content.tags?.map(tag => tag.title) ?? [] });
     const hash = inputHash(text, model, dims);
     if (await EmbeddingModel.exists({ contentId, inputHash: hash })) return;

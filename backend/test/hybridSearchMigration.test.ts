@@ -72,6 +72,11 @@ it("011 repairs tag names of items the previous version saved after 010 ran", as
   const names = Object.fromEntries((await all()).map(item => [item.title, item.tagNames]));
   expect(names).toMatchObject({ tagged: ["bread"], untagged: [], new: ["baking"] });
 });
+it("011 skips users who turned AI features off", async () => {
+  const { user } = await seed(); await models.UserModel.updateOne({ _id: user._id }, { aiFeaturesEnabled: false });
+  expect(await embeddingJobsMigration.plan(db(), "up")).toMatchObject({ jobsToEnqueue: 0 });
+  await embeddingJobsMigration.up(db()); expect(await jobs()).toEqual([]);
+});
 it("applies 010 alone with a target, leaving 011 pending", async () => {
   await seed(); const lines: string[] = [];
   const options = { action: "up" as const, confirmDb: db().databaseName, logDatabase: false, log: (line: string) => lines.push(line) };

@@ -2,10 +2,10 @@ import { request } from "../api/client";
 import type { MessageResult, UserResult } from "../api/types";
 
 export type LoginInput = { username: string; password: string };
-export type SignupInput = LoginInput & { sharedQuote: string };
+export type SignupInput = LoginInput & { sharedQuote: string; aiFeaturesEnabled: boolean };
 
-export function SignupService({ username, password, sharedQuote }: SignupInput) {
-  return request<MessageResult>("/signup", { method: "POST", body: JSON.stringify({ username, password, sharedQuote }) });
+export function SignupService({ username, password, sharedQuote, aiFeaturesEnabled }: SignupInput) {
+  return request<MessageResult>("/signup", { method: "POST", body: JSON.stringify({ username, password, sharedQuote, aiFeaturesEnabled }) });
 }
 export function LoginService({ username, password }: LoginInput) {
   return request<MessageResult & { token: string }>("/signin", { method: "POST", body: JSON.stringify({ username, password }) });

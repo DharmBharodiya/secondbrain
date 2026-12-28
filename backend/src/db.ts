@@ -26,6 +26,8 @@ const UserSchema = new Schema({
     type: Number,
     default: 0,
   },
+  // Accounts from before this setting have no value, which means enabled. Read it with aiFeaturesOn().
+  aiFeaturesEnabled: { type: Boolean, default: true },
 });
 
 const TagSchema = new Schema({

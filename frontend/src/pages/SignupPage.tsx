@@ -1,6 +1,7 @@
 import ResponsiveImage from "../components/ResponsiveImage";
 import { useContext, useState } from "react";
 import InputBox from "../components/auth/InputBox";
+import { AiFeaturesField } from "../components/ui/AiFeatures";
 import { BoardTaglineField } from "../components/ui/BoardTagline";
 import { NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Context/AuthContext";
@@ -11,6 +12,7 @@ const SignupPage = () => {
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [sharedQuote, setSharedQuote] = useState<string>("");
+  const [aiFeaturesEnabled, setAiFeaturesEnabled] = useState(true);
 
   const navigate = useNavigate();
 
@@ -24,7 +26,7 @@ const SignupPage = () => {
   const handleSignup = async () => {
     if (signupMutation.isPending) return;
     signupMutation.mutate(
-      { username, password, sharedQuote },
+      { username, password, sharedQuote, aiFeaturesEnabled },
       {
         onSuccess: (result) => {
           setStatus("success");
@@ -76,6 +78,7 @@ const SignupPage = () => {
               changeEvent={(e) => setPassword(e.target.value)}
             />
             <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
+            <AiFeaturesField optional checked={aiFeaturesEnabled} onChange={setAiFeaturesEnabled} />
             <button
               className={`${theme === "dark" ? "bg-white text-black" : "bg-black text-white"} px-6 py-2 rounded-lg font-semibold cursor-pointer`}
               type="submit" disabled={signupMutation.isPending}

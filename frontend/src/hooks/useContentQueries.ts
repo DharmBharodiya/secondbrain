@@ -4,7 +4,7 @@ import { createEnrichmentInterval } from "../api/enrichmentPolling";
 import { isRateLimited } from "../api/queryClient";
 import type { PublicBoard } from "../api/types";
 import type { Intent } from "../lib/intents";
-import type { LoginInput } from "../services/AuthService";
+import type { LoginInput, SignupInput } from "../services/AuthService";
 import type { PageOptions, UpdateContentProps } from "../services/ContentService";
 import type { ContentItem, ContentType } from "../api/types";
 import { patchContent, invalidateContent, contentData, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
@@ -49,15 +49,9 @@ export const useLogin = () => {
   });
 };
 
-type SignUpProps = {
-  username: string;
-  password: string;
-  sharedQuote: string;
-};
-
 export const useSignup = () => {
   return useMutation({
-    mutationFn: (params: SignUpProps) => SignupService(params),
+    mutationFn: (params: SignupInput) => SignupService(params),
   });
 };
 

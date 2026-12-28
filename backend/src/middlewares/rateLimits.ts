@@ -29,6 +29,10 @@ export const lookupLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, li
 // The dashboard searches as the user types, and a search can call the embedding provider.
 export const searchLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 60, keyGenerator: userKey });
 export const openedLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 300, keyGenerator: userKey });
+// Turning AI features on re-embeds the whole library. Turning them off is never limited.
+export const aiSettingLimiter = rateLimit({
+  ...common, windowMs: 60 * 60 * 1000, limit: 10, keyGenerator: userKey, skip: req => req.body?.aiFeaturesEnabled === false,
+});
 export const exportLimiter = rateLimit({
   ...common, windowMs: 60 * 60 * 1000, limit: 5, keyGenerator: userKey,
 });

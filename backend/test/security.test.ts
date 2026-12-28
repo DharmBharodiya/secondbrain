@@ -41,7 +41,7 @@ describe("S01 user serialization", () => {
       user: {
         _id: user._id.toString(),
         username: user.username,
-        sharedQuote: user.sharedQuote,
+        sharedQuote: user.sharedQuote, aiFeaturesEnabled: true,
       },
     });
   });
