@@ -6,7 +6,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | --- | --- |
 | Google Gemini | Item text, search queries, and chat and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
-| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors and jobs. |
+| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
 
@@ -35,7 +35,7 @@ Settings → **Delete account** (`DELETE /user`) asks for the current password a
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
 - tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
-- their own stars, their comments on any board, everyone's comments on their board, their board link, and jobs that name them
+- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
 
@@ -85,7 +85,7 @@ Asking a question sends the question and up to five matching items (title, notes
 
 **Not sent:** user IDs, database IDs or links (except a link's hostname as the title of an untitled item).
 
-**Stored by Archive:** questions, answers, short quotes and the IDs of cited items, in the `conversations` collection. They are deleted 30 days after the conversation's last message, or when the user deletes the conversation. Deleting an item does not remove what an earlier answer said about it. The data export includes conversations.
+**Stored by Archive:** questions, answers, short quotes and the IDs of cited items, in the `conversations` collection. They are deleted 30 days after the conversation's last message, or when the user deletes the conversation or their account. An answer still being written when the account is deleted can be saved afterwards; a sweep every ten minutes removes it. Deleting an item does not remove what an earlier answer said about it. The data export includes conversations.
 
 ## What Google does with it
 
