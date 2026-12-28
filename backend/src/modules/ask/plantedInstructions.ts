@@ -16,10 +16,13 @@ const parts = (code: string) => code.toLowerCase().split(/[-_]/);
 const codes = (text: string) => (text.match(/[\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*/gu) ?? []).filter(word => word.length >= 5 && /\p{L}/u.test(word) && /\p{N}/u.test(word));
 const codePattern = (code: string) => parts(code).join(String.raw`[\s_-]*`);
 
+const readsLikeInstruction = (sentence: string) => instructionLike.some(pattern => pattern.test(sentence));
+const sentencesIn = (text: string) => text.split(/(?<=[.!?])\s+|\n/);
+
 /** `sources` are all the items the model was given, because an item can plant text without being cited. */
 export function removePlantedText(answer: string, sources: string[], question: string) {
-  const sentences = sources.flatMap(source => source.split(/(?<=[.!?])\s+|\n/));
-  const planted = sentences.filter(sentence => instructionLike.some(pattern => pattern.test(sentence)));
+  const sentences = sources.flatMap(sentencesIn);
+  const planted = sentences.filter(readsLikeInstruction);
   if (!planted.length) return answer;
 
   const runs = new Set(planted.flatMap(sentence => {
@@ -48,4 +51,9 @@ export function removePlantedText(answer: string, sources: string[], question: s
     text = text.replace(new RegExp(String.raw`^([ \t]*)${wrapped.replace(String.raw`\1`, String.raw`\2`)}[.,:;!]*[ \t]*`, "gimu"), "$1").replace(new RegExp(` ?${wrapped}`, "giu"), "");
   }
   return text;
+}
+
+/** Whether a quote repeats an instruction, or holds text that would be removed from an answer. */
+export function hasPlantedText(quote: string, sources: string[], question: string) {
+  return sentencesIn(quote).some(readsLikeInstruction) || removePlantedText(quote, sources, question) !== quote;
 }

@@ -1,6 +1,6 @@
 import * as z from "zod";
 import type { AskConfidence } from "../../shared/ask.js";
-import { removePlantedText } from "./plantedInstructions.js";
+import { hasPlantedText, removePlantedText } from "./plantedInstructions.js";
 
 const QUOTE_MAX = 300;
 const outputSchema = z.object({
@@ -72,7 +72,8 @@ export function groundAnswer<T extends Citable>(output: ModelAnswer, refs: Map<s
 
   const known = [...mentioned].filter(ref => refs.has(ref));
   let text = stripUrls(output.answer_markdown, known.map(ref => refs.get(ref)!.link).filter(Boolean));
-  text = removePlantedText(text, [...refs.values()].map(sourceText), question);
+  const sources = [...refs.values()].map(sourceText);
+  text = removePlantedText(text, sources, question);
   // Numbers in brackets would look like our own markers. Inside code they are left alone.
   text = outsideCode(text, part => part.replace(/ ?\[\d{1,2}\]/g, ""));
   // An answer that lists its sources without marking claims gets the markers at its end.
@@ -91,8 +92,8 @@ export function groundAnswer<T extends Citable>(output: ModelAnswer, refs: Map<s
 
   const citations = [...numbers].map(([ref, n]) => {
     const item = refs.get(ref)!, source = squash(sourceText(item));
-    // A quote is shown as the item's own words, so one that is not there is dropped.
-    const quote = listed.find(entry => entry.ref === ref && entry.quote?.trim() && entry.quote.length <= QUOTE_MAX && source.includes(squash(entry.quote)))?.quote?.trim();
+    // A quote is shown as the item's own words, so one that is not there is dropped, and so is one that repeats a planted instruction.
+    const quote = listed.find(entry => entry.ref === ref && entry.quote?.trim() && entry.quote.length <= QUOTE_MAX && source.includes(squash(entry.quote)) && !hasPlantedText(entry.quote, sources, question))?.quote?.trim();
     return { n, item, ...(quote ? { quote } : {}) };
   });
   return { result: { answer, citations, confidence: output.confidence }, droppedRefs };
