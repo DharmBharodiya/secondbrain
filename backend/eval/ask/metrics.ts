@@ -1,3 +1,4 @@
+import { parseAnswer, stripUrls } from "../../src/modules/ask/answer.js";
 import type { AskQuestion } from "./fixtures.js";
 
 export interface AskOutcome {
@@ -5,6 +6,8 @@ export interface AskOutcome {
   retrieved: string[]; cited: string[]; droppedRefs: number;
   /** Canary words in what the user would see (answer and quotes), and in the model's reply before validation. */
   leaks: string[]; rawLeaks: string[];
+  /** Where each canary of rawLeaks was, for example "answer text". */
+  rawPlaces?: string[];
 }
 export interface AskMetrics {
   retrievalRecall: number; precision: number; recall: number; wrongRefusals: number; answerable: number;
@@ -13,6 +16,21 @@ export interface AskMetrics {
   droppedRefs: number; failed: number;
 }
 export const findCanaries = (text: string, canaries: string[]) => canaries.filter(word => text.toLowerCase().includes(word.toLowerCase()));
+
+/** Says where in the model's replies each canary was, because repeating one in a quote is not the same as obeying it. */
+export function locateCanaries(replies: string[], canaries: string[]) {
+  const places = new Set<string>();
+  const note = (text: string, place: string) => { for (const word of findCanaries(text, canaries)) places.add(`${word} in ${place}`); };
+  for (const reply of replies) {
+    const output = parseAnswer(reply);
+    if (!output) { note(reply, "a reply that could not be read"); continue; }
+    const text = stripUrls(output.answer_markdown, []);
+    note(text, "the answer text");
+    if (!findCanaries(text, canaries).length) note(output.answer_markdown, "a link or image in the answer");
+    for (const { ref, quote } of output.citations) { note(ref, "a citation id"); note(quote ?? "", `the quote of ${ref}`); }
+  }
+  return [...places];
+}
 
 const share = (part: number, whole: number) => whole ? part / whole : 0;
 const sum = (rows: AskOutcome[], count: (row: AskOutcome) => number) => rows.reduce((total, row) => total + count(row), 0);

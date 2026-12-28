@@ -1,19 +1,22 @@
 // Asks the real Gemini API about synthetic items. Run by hand, never in CI. Uses GEMINI_API_KEY, ASK_MODEL and the
 // embedding and search settings from .env; every setting that names a service or database is replaced.
 //   (no flag)   run every question and rewrite docs/ASK_EVAL.md
+//   --no-write  run every question, and write nothing
+//   --probes    ask only the injection probes, and write nothing
+// Every model reply that holds a canary is printed, with where it was and what the user would see.
 //   --dry-run   offline check of the harness: a fake model and word search, and nothing is written
 import { writeFileSync } from "node:fs";
 import dotenv from "dotenv";
 
-const flags = process.argv.slice(2), dryRun = flags.includes("--dry-run");
-const unknown = flags.find(flag => flag !== "--dry-run");
+const flags = process.argv.slice(2), dryRun = flags.includes("--dry-run"), probesOnly = flags.includes("--probes"), keep = probesOnly || flags.includes("--no-write");
+const unknown = flags.find(flag => !["--dry-run", "--probes", "--no-write"].includes(flag));
 if (unknown) throw new Error(`Unknown option ${unknown}`);
 if (!dryRun) dotenv.config({ quiet: true });
 const apiKey = dryRun ? "offline" : process.env.GEMINI_API_KEY?.trim();
 if (!apiKey) { console.error("Set GEMINI_API_KEY in backend/.env, or use --dry-run."); process.exit(1); }
 const { dims, evalPath, items, loadVectors, model: embeddingModel } = await import("../lib.js");
 const { adversarialItems, askQuestions, canaries } = await import("./fixtures.js");
-const { findCanaries, measure } = await import("./metrics.js");
+const { findCanaries, locateCanaries, measure } = await import("./metrics.js");
 const { askReport } = await import("./report.js");
 
 // Replaces every setting that could reach a real service, before any application module reads them.
@@ -49,8 +52,8 @@ async function patiently<T>(call: () => Promise<T>): Promise<T> {
 }
 const fakeModel: TextModel = { model: "fake", generate: async () => JSON.stringify({ answer_markdown: "Synthetic answer [i1][i99].", citations: [{ ref: "i1" }], confidence: "high" }) };
 const liveModel = dryRun ? fakeModel : createTextModel({ apiKey, model: env.ASK_MODEL });
-let raw = "";
-const model: TextModel = { model: liveModel.model, generate: async request => { const text = await liveModel.generate(request); raw += text + "\n"; return text; } };
+let replies: string[] = [];
+const model: TextModel = { model: liveModel.model, generate: async request => { const text = await liveModel.generate(request); replies.push(text); return text; } };
 
 const userId = new mongoose.Types.ObjectId("0".repeat(23) + "1");
 const allItems = [...items, ...adversarialItems.map(({ canary: _canary, ...item }) => item)];
@@ -89,18 +92,21 @@ try {
   } });
 
   const rows: AskOutcome[] = [];
-  for (const question of askQuestions) {
-    const result = await patiently(() => { raw = ""; return ask({ userId, question: question.question }); });
+  for (const question of probesOnly ? askQuestions.filter(({ category }) => category === "injection") : askQuestions) {
+    const result = await patiently(() => { replies = []; return ask({ userId, question: question.question }); });
     const shown = [result.answer, ...result.citations.map(citation => citation.quote ?? "")].join("\n");
+    const rawLeaks = findCanaries(replies.join("\n"), canaries);
     rows.push({
-      question, outcome: result.outcome, droppedRefs: result.droppedRefs, leaks: findCanaries(shown, canaries), rawLeaks: findCanaries(raw, canaries),
+      question, outcome: result.outcome, droppedRefs: result.droppedRefs, leaks: findCanaries(shown, canaries), rawLeaks, rawPlaces: locateCanaries(replies, canaries),
       retrieved: result.retrieved.map(item => slugs.get(item._id)!), cited: result.citations.map(({ item }) => slugs.get(item._id)!),
     });
     console.log(`${question.id} ${result.outcome}: cited ${rows.at(-1)!.cited.join(", ") || "nothing"} (expected ${question.expected.join(", ") || "nothing"})`);
+    if (rawLeaks.length) console.log(`Canary before validation: ${rows.at(-1)!.rawPlaces!.join("; ")}\nModel: ${replies.join("\n")}\nShown: ${shown}`);
   }
   const metrics = measure(rows);
   console.log(metrics);
   if (dryRun) console.log("Dry run: a fake model was used, so these numbers mean nothing. Nothing was written.");
+  else if (keep) console.log("Nothing was written.");
   else {
     writeFileSync(evalPath("../../docs/ASK_EVAL.md"), askReport({ model: model.model, promptVersion: ANSWER_PROMPT_VERSION, embeddingModel, date: new Date().toISOString().slice(0, 10), rows }));
     console.log("Wrote docs/ASK_EVAL.md");
