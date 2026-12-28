@@ -253,6 +253,11 @@ router.put("/user/quote", AuthMiddleware, async (req: CustomRequest, res) => {
   res.status(200).json({ message: "Shared quote updated successfully." });
 });
 
+// Not a 401: the session is still valid, and clients sign out on that status.
+function sendWrongPassword(res: Response) {
+  const message = "Password is incorrect.";
+  return res.status(403).json({ error: { code: "wrong_password", message }, message });
+}
 const accountDeletionSchema = z.object({ password: z.string().min(1), confirmation: z.string() });
 router.delete("/user", AuthMiddleware, accountDeletionLimiter, async (req: CustomRequest, res) => {
   const { password, confirmation } = accountDeletionSchema.parse(req.body);
@@ -261,11 +266,7 @@ router.delete("/user", AuthMiddleware, accountDeletionLimiter, async (req: Custo
     return res.status(400).json({ error: { code: "confirmation_mismatch", message }, message });
   }
   const user = await UserModel.findById(req.userId).select("+password").lean();
-  // Not a 401: the session is still valid, and clients sign out on that status.
-  if (!user || !await bcrypt.compare(password, user.password)) {
-    const message = "Password is incorrect.";
-    return res.status(403).json({ error: { code: "wrong_password", message }, message });
-  }
+  if (!user || !await bcrypt.compare(password, user.password)) return sendWrongPassword(res);
   await requestAccountDeletion(user._id);
   return res.status(202).json({ message: "Your account is closed. Its data is being deleted." });
 });
@@ -930,7 +931,7 @@ router.put(
         token: signToken(updatedUser._id.toString(), updatedUser.tokenVersion),
       });
     } else {
-      return res.status(401).json({ message: "Old password is incorrect." });
+      return sendWrongPassword(res);
     }
   },
 );

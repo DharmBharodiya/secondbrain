@@ -8,6 +8,7 @@ import { AuthContext } from "../Context/AuthContext";
 import { useUpdateAiFeatures, useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
 import { ExportData, UpdatePassword } from "../services/ContentService";
 import { downloadExport } from "../api/downloadExport";
+import { ApiError } from "../api/client";
 
 const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { username: string; aiFeaturesEnabled?: boolean; startAtTagline?: boolean }) => {
   const [theUsername, setTheUsername] = useState(username);
@@ -159,7 +160,8 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
         setNewPassword("");
         setConfirmPassword("");
       } catch (error: unknown) {
-        setMessage((error instanceof Error ? error.message : "") || "Failed to update password");
+        setMessage(error instanceof ApiError && error.code === "wrong_password" ? "Your old password is incorrect. Your password was not changed."
+          : (error instanceof Error ? error.message : "") || "Failed to update password");
         console.error("Update error:", error);
       }
     }
