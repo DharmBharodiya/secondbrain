@@ -1,3 +1,4 @@
+import DeleteAccount from "./DeleteAccount";
 import { Input } from "./ui/Fields";
 import { AiFeaturesField } from "./ui/AiFeatures";
 import { BoardTaglineField } from "./ui/BoardTagline";
@@ -18,6 +19,7 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
   const [confirmPassword, setConfirmPassword] = useState("");
   const { token, theme, setToken } = useContext(AuthContext);
 
+  const exportButton = useRef<HTMLButtonElement>(null);
   const taglineForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!startAtTagline) return;
@@ -177,9 +179,9 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
         </div>
       )}
 
-      <section className="ml-10 mb-12">
+      <section id="export-data" className="ml-10 mb-12">
         <h2 className="text-orange-500 text-lg font-semibold mb-3">Your data:</h2>
-        <button type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
+        <button ref={exportButton} type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
           className="text-white bg-orange-500 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
           onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
       </section>
@@ -261,6 +263,8 @@ const Settings = ({ username, aiFeaturesEnabled, startAtTagline = false }: { use
           Update Password
         </button>
       </form>
+
+      <DeleteAccount onGoToExport={() => exportButton.current?.focus()} />
     </div>
   );
 };
