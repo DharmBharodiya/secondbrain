@@ -69,12 +69,12 @@ export const useFetchStarredContent = (token: string, type?: string, poll = true
   refetchInterval,
 }); };
 
-export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null) => {
+export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null, archived = false) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : [])],
+  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : []), ...(archived ? [{ view: "archived" }] : [])],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, signal }),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, ...(archived ? { view: "archived" } : {}), signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
@@ -131,6 +131,7 @@ export const useMarkOpened = () => {
     mutationFn: ({ token, contentId }: { token: string; contentId: string }) => OpenContentService(token, contentId),
     onSuccess: ({ lastOpenedAt, openCount }, { token, contentId }) => {
       patchContent(client, token, contentId, { lastOpenedAt, openCount, inInbox: false });
+      void client.invalidateQueries({ queryKey: ["revisit", token] });
       void client.invalidateQueries({ queryKey: ["inboxContent", token] });
       void client.invalidateQueries({ queryKey: ["inboxCount", token] });
     },
@@ -284,6 +285,7 @@ export const useDeleteContent = () => {
     onSuccess: (_result, { token, contentId }) => {
       removeContent(client, token, contentId);
       forgetEchoesOf(client, token, contentId);
+      void client.invalidateQueries({ queryKey: ["revisit", token] });
       void invalidateContent(client, token);
     },
   });

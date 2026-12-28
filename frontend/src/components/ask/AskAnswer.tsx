@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useMemo, useState, type ComponentProps } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import ArchivedBadge from "../ui/ArchivedBadge";
 import Thumbnail from "../ui/Thumbnail";
 import { typeLabels } from "../../lib/content";
 import { httpURL } from "../../features/content/providers/url";
@@ -33,6 +34,7 @@ function Card({ citation, highlighted, onSelect }: { citation: AskCitation; high
     <span className="min-w-0 flex-1">
       <span className="block truncate font-semibold">{n}. {titleOf(citation)}</span>{" "}
       {item && <span className="block truncate text-xs opacity-80">{item.siteName || typeLabels[item.type as ContentType] || "Saved item"}</span>}
+      {item?.archived && <ArchivedBadge />}
       {item && quote && <span className="mt-1 line-clamp-3 text-xs italic">“{quote}”</span>}
     </span>
   </>;

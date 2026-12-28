@@ -1,17 +1,21 @@
 import DeleteAccount from "./DeleteAccount";
 import { Input } from "./ui/Fields";
+import RevisitFields from "./revisit/RevisitFields";
 import { AiFeaturesField } from "./ui/AiFeatures";
 import { BoardTaglineField } from "./ui/BoardTagline";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../Context/AuthContext";
 import { useUpdateAiFeatures, useUpdateUsername, useUpdateSharedQuote } from "../hooks/useContentQueries";
+import { useUpdateRevisitSettings } from "../hooks/useRevisit";
+import type { RevisitSettings } from "../../../backend/src/shared/revisit";
 import { ExportData, UpdatePassword } from "../services/ContentService";
 import { downloadExport } from "../api/downloadExport";
 import { ApiError } from "../api/client";
 import { isRateLimited } from "../api/queryClient";
 
-const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; aiFeaturesEnabled?: boolean; startAt?: "tagline" | "ai" }) => {
+type RevisitChoice = Pick<RevisitSettings, "revisitEnabled" | "revisitPerDay">;
+const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username: string; aiFeaturesEnabled?: boolean; revisit?: RevisitChoice; startAt?: "tagline" | "ai" | "revisit" }) => {
   const [theUsername, setTheUsername] = useState(username);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"success" | "error">("error");
@@ -24,11 +28,12 @@ const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; 
   const exportButton = useRef<HTMLButtonElement>(null);
   const taglineForm = useRef<HTMLFormElement>(null);
   const aiSection = useRef<HTMLElement>(null);
+  const revisitSection = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!startAt) return;
     // Waits a frame so the dialog first records where to return focus when it closes.
     const frame = requestAnimationFrame(() => {
-      const section = startAt === "ai" ? aiSection.current : taglineForm.current;
+      const section = startAt === "ai" ? aiSection.current : startAt === "revisit" ? revisitSection.current : taglineForm.current;
       section?.querySelector("input")?.focus({ preventScroll: true });
       section?.scrollIntoView({ block: "center" });
     });
@@ -38,6 +43,7 @@ const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; 
   const updateMutation = useUpdateUsername();
   const quoteMutation = useUpdateSharedQuote();
   const aiMutation = useUpdateAiFeatures();
+  const revisitMutation = useUpdateRevisitSettings();
   const passwordMutation = useMutation({ mutationFn: (values: { token: string; oldPassword: string; newPassword: string }) => UpdatePassword(values.token, values.oldPassword, values.newPassword) });
   const exportMutation = useMutation({ mutationFn: (token: string) => ExportData(token) });
   const handleExport = async () => {
@@ -60,6 +66,17 @@ const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; 
       setStatus("success"); setMessage(result.message);
     } catch (error) {
       setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to update AI features.");
+    }
+  };
+
+  const handleRevisit = async (settings: Partial<RevisitChoice>) => {
+    if (!token || revisitMutation.isPending) return;
+    setMessage("");
+    try {
+      const result = await revisitMutation.mutateAsync({ token, settings });
+      setStatus("success"); setMessage(result.message);
+    } catch (error) {
+      setStatus("error"); setMessage(error instanceof Error ? error.message : "Unable to update Revisit.");
     }
   };
 
@@ -197,6 +214,13 @@ const Settings = ({ username, aiFeaturesEnabled, startAt }: { username: string; 
         {/* Disabled until the saved choice is known. */}
         <AiFeaturesField checked={aiMutation.isPending ? aiMutation.variables.aiFeaturesEnabled : aiFeaturesEnabled ?? false}
           disabled={!token || aiFeaturesEnabled === undefined || aiMutation.isPending} onChange={enabled => { void handleAiFeatures(enabled); }} />
+      </section>
+
+      <section ref={revisitSection} className="ml-10 mb-12 max-w-md">
+        <h2 className="text-orange-500 text-lg font-semibold mb-3">Revisit:</h2>
+        {/* Disabled until the saved choice is known. */}
+        <RevisitFields value={{ revisitEnabled: false, revisitPerDay: 5, ...revisit, ...(revisitMutation.isPending ? revisitMutation.variables.settings : {}) }}
+          disabled={!token || !revisit || revisitMutation.isPending} onChange={change => { void handleRevisit(change); }} />
       </section>
 
       {/* Update Username Section */}

@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from "react-router";
 import { useContext, useState } from "react";
 import Button from "./Button";
 import InboxNavButton from "./Dashboard/InboxNavButton";
+import RevisitNavButton from "./revisit/RevisitNavButton";
 import { AuthContext } from "@/Context/AuthContext";
 import { Camera, FileImage, Moon, Quote, Sun, X } from "lucide-react";
 import { FolderContent } from "@/Context/FolderContext";
@@ -27,6 +28,7 @@ const MobileSidebar = ({
     setSettingsOpened,
     settingsOpened,
     setInboxOpened,
+    setRevisitOpened,
   } = useContext(AuthContext);
 
   const navigate = useNavigate();
@@ -67,6 +69,7 @@ const MobileSidebar = ({
 
   const handleFilterClick = (type: string) => {
     setInboxOpened(false); // Folders filter the library
+    setRevisitOpened(false);
     if (folders === type) {
       setFolders("all"); // deselect if already selected
     } else {
@@ -101,6 +104,9 @@ const MobileSidebar = ({
       <div className="mb-20">
         <div className="w-fit ml-4 mb-4">
           <InboxNavButton className="text-3xl" onNavigate={() => { setSettingsOpened(false); setSettings(false); setMenuOpen(false); }} />
+        </div>
+        <div className="w-fit ml-4 mb-4">
+          <RevisitNavButton className="text-3xl" onNavigate={() => { setSettingsOpened(false); setSettings(false); setMenuOpen(false); }} />
         </div>
         <div className="max-w-fit relative ml-4 mb-4">
           <div className="group max-w-fit ">

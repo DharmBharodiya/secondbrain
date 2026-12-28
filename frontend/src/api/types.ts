@@ -1,4 +1,5 @@
 import type { Intent } from "../lib/intents";
+import type { RevisitSettings } from "../../../backend/src/shared/revisit";
 export type ContentType = "youtube" | "twitter" | "instagram" | "article" | "spotify" | "note" | "quote" | "default" | "pinterest" | "image";
 export interface Tag { _id: string; title: string }
 export interface ContentMeta {
@@ -11,12 +12,12 @@ export interface ContentItem {
   canonicalUrl?: string; provider?: string; meta?: ContentMeta;
   enrichment?: { status: "pending" | "done" | "failed" | "skipped" };
   // Owner-only: absent on public boards.
-  intent?: Intent | null; why?: string | null; lastOpenedAt?: string | null; openCount?: number; inInbox?: boolean;
+  intent?: Intent | null; why?: string | null; lastOpenedAt?: string | null; openCount?: number; inInbox?: boolean; archivedAt?: string | null;
   matchReasons?: string[]; // Search results only.
 }
 export interface MessageResult { message: string }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: "hybrid" | "lexical" }
-export interface UserSummary { _id: string; username: string; sharedQuote?: string; aiFeaturesEnabled?: boolean }
+export interface UserSummary { _id: string; username: string; sharedQuote?: string; aiFeaturesEnabled?: boolean; revisitEnabled?: boolean; revisitPerDay?: RevisitSettings["revisitPerDay"]; timeZone?: string | null }
 export interface UserResult { user: UserSummary | null }
 export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote"> }
 export interface CommentItem { _id: string; comment: string; userId: string; shareId: string; createdAt: string }
@@ -24,6 +25,6 @@ export interface BoardState { enabled: boolean; path: string | null }
 export type SharingResponse = BoardState & MessageResult;
 export interface ArchiveExport {
   schemaVersion: 1; exportedAt: string;
-  profile: { username: string; sharedQuote: string; aiFeaturesEnabled: boolean };
+  profile: { username: string; sharedQuote: string; aiFeaturesEnabled: boolean } & RevisitSettings;
   contents: ContentItem[]; starredItemIds: string[]; board: BoardState;
 }
