@@ -4,7 +4,7 @@ import { InfoHint } from "./InfoHint";
 
 const taglinePlaceholder = "e.g. Things I'm learning about photography";
 
-export function BoardTaglineHelp() {
+function BoardTaglineHelp() {
   return <InfoHint title="Board tagline">
     This is a short line that appears under your board's title when you share it, like a bio. Anyone with your board link can see it. Example: "Things I'm learning about photography." Never put a password or private information here.
   </InfoHint>;

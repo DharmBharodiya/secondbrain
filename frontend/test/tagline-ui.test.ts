@@ -43,12 +43,12 @@ it("keeps the signup tagline separate from credentials and permits omission", as
   await user.click(screen.getByRole("button", { name: "Sign Up" }));
   expect(JSON.parse(vi.mocked(request).mock.calls[0][1]!.body as string).sharedQuote).toBe("");
 });
-it("explains the public tagline in the existing dashboard sharing controls", async () => {
+it("keeps the tagline field and its explanation off the dashboard", () => {
   mount(h(Dashboard));
-  expect(screen.getByText("Board tagline (optional)")).toBeTruthy();
-  expect(screen.getByText("Shown publicly on your shared board.")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "What is this?" }));
-  expect(screen.getByRole("dialog").textContent).toContain("Anyone with your board link can see it.");
+  expect(screen.queryByText("Board tagline (optional)")).toBeNull();
+  expect(document.querySelector('[name="sharedQuote"]')).toBeNull();
+  expect(screen.queryByText("Shown publicly on your shared board.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "What is this?" })).toBeNull();
 });
 it.each([["Signup", () => h(SignupPage), "Sign Up"], ["Settings", () => h(Settings, { username: "Owner" }), "Update Quote"]] as const)("%s shows the safe password-match error", async (_name, element, button) => {
   const message = "Your tagline can't be the same as your password.";

@@ -3,7 +3,6 @@ import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
 import { captureUrl, displayTitle } from "../lib/content";
-import { BoardTaglineHelp } from "../components/ui/BoardTagline";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
@@ -205,11 +204,6 @@ const Dashboard = () => {
             You're searching very fast. Wait a moment and try again. <button type="button" className="underline" onClick={retryContent} disabled={searchQuery.isFetching}>Try again</button>
           </p>}
           <div className="dashboard-share-feedback mb-3 min-h-6">
-            <div className="mb-2 text-sm">
-              <div className="flex items-center gap-2"><span>Board tagline (optional)</span><BoardTaglineHelp /></div>
-              <p>Shown publicly on your shared board.</p>
-              {UserDetails?.user?.sharedQuote?.trim() && <p>{UserDetails.user.sharedQuote}</p>}
-            </div>
             {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
               : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
               : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">Access Sharable Link</a> : null}
