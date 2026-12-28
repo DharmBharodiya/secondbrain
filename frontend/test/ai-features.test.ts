@@ -43,5 +43,5 @@ it("shows the error and the server's value when saving fails", async () => {
 });
 it("explains in plain words what is sent, to whom, and what turning it off does", async () => {
   mount(); await userEvent.setup().click(screen.getByRole("button", { name: "What do AI features send?" }));
-  expect(screen.getByRole("dialog", { name: "AI features" }).textContent).toContain("Search by meaning and AI chat send your saved text (titles, notes, tags, page descriptions) and your questions to Google's Gemini API. We use Gemini's free tier, so Google may use this content to improve its products. Turn this off to keep your saves out of AI features; normal search still works.");
+  expect(screen.getByRole("dialog", { name: "AI features" }).textContent).toContain("Search by meaning and Ask Archive send your saved text (titles, notes, tags, page descriptions) and your questions to Google's Gemini API. We use Gemini's free tier, so Google may use this content to improve its products. Turn this off to keep your saves out of AI features; normal search still works.");
 });

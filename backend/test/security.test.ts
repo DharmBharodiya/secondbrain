@@ -221,12 +221,12 @@ describe("S08 board comments", () => {
 });
 
 describe("S07/S14 removed demo routes", () => {
-  it.each([false, true])("GET /chat returns 404 (logged in: %s) without calling Gemini", async (loggedIn) => {
-    const { model } = await import("../src/config/gemini.js");
-    const pending = api.get("/api/v1/chat");
+  it.each([["get", "/chat", false], ["get", "/chat", true], ["post", "/chat-ai", false], ["post", "/chat-ai", true]] as const)("%s %s returns 404 (logged in: %s) without calling Gemini", async (method, path, loggedIn) => {
+    const { askModel } = await import("../src/config/askModel.js");
+    const pending = api[method]("/api/v1" + path);
     if (loggedIn) pending.set("Authorization", (await createUser()).token);
     await pending.expect(404);
-    expect(model.generateContent).not.toHaveBeenCalled();
+    expect(askModel!.generate).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("PUT /seed returns 404 (logged in: %s) without changing content", async (loggedIn) => {

@@ -5,7 +5,7 @@ import { AuthContext } from "../Context/AuthContext";
 
 // Keep in step with docs/PRIVACY.md.
 const providers = [
-  ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your questions to AI chat, with earlier messages in the same conversation. Chat may also send the links of the items it uses."],
+  ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your questions to Ask Archive, with earlier messages in the same conversation."],
   ["Cloudinary", "Images you upload. Anyone who has an image's direct link can open it."],
   ["MongoDB Atlas", "Our database: your username, a scrambled (hashed) password, everything you save, your comments and your settings."],
   ["Render", "Runs our server, so everything you send to or load from Archive passes through it, along with your IP address."],
@@ -21,7 +21,7 @@ const PrivacyPage = () => {
       <p>What Archive does with what you save, and which companies receive it.</p>
 
       <h2 className="mt-8 mb-2 text-xl font-semibold">AI features are your choice</h2>
-      <p>Search by meaning and AI chat send your saved text and your questions to Google's Gemini API. This includes private items, and happens in the background when you save or edit something.</p>
+      <p>Search by meaning and Ask Archive send your saved text and your questions to Google's Gemini API. This includes private items, and happens in the background when you save or edit something.</p>
       <p className="mt-3">We use Gemini's free tier. Under <a className="underline" href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Google's terms</a>, Google may use this content to improve its products, and people at Google may read it. Please don't save passwords or other sensitive information.</p>
       <p className="mt-3">You can turn AI features off when you sign up, or at any time in Settings. We then stop sending your content to Gemini and delete the search data we made from it. Normal search still works. Turning them off can't take back what Google has already received.</p>
 
@@ -34,7 +34,7 @@ const PrivacyPage = () => {
       <p className="mt-3">When you save a link, our server visits that page to fetch its title and description. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
 
       <h2 className="mt-8 mb-2 text-xl font-semibold">Your data</h2>
-      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Conversations with AI that Archive stores are deleted 30 days after the last message.</p>
+      <p>Your saves are private unless you make them public and share your board. You can download a copy in Settings and delete any item. Your Ask Archive conversations are deleted 30 days after the last message.</p>
       <p className="mt-3">You can also delete your whole account in Settings. This can't be undone. You are signed out everywhere and your public board disappears straight away. We then delete your saves, uploaded images, stars, comments, conversations with AI, search data, your board with every comment on it, and finally your username and password, usually within a few minutes. If something goes wrong, we keep retrying. If Cloudinary fails to delete an image, we retry for about a week, and after that it has to be removed by hand.</p>
       <p className="mt-3">A few things are not removed: tag names that other people's saves also use, which are not linked to you; and what other companies have already received, such as text sent to Google. We also keep your old account number and the deletion date for 60 days, so that we can delete the account again if a backup is restored.</p>
       <p className="mt-3">Archive has no automatic database backups. We make backups by hand before some updates and keep them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire.</p>

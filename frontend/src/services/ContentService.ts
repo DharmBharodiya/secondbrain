@@ -55,9 +55,6 @@ export async function GetStarredContent(token: string, options: PageOptions = {}
 export function UpdateUsername(newUsername: string, token: string) {
   return request<MessageResult>("/user", { token, method: "PUT", body: JSON.stringify({ username: newUsername }) });
 }
-export function ChatWithAI(token: string, question: string, signal?: AbortSignal) {
-  return request<{ answer: string }>("/chat-ai", { token, method: "POST", body: JSON.stringify({ question }), signal });
-}
 export async function MakeContentPublic(token: string, contentId: string) {
   return (await request<{ message: "public" | "private" }>("/brain/make-public", { token, method: "POST", body: JSON.stringify({ contentId }) })).message;
 }

@@ -1,7 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { api, createUser, models } from "./helpers.js";
 import { embeddings } from "../src/config/embeddings.js";
-import { model } from "../src/config/gemini.js";
 import { enrichContent } from "../src/enrichment/handler.js";
 import { safeFetch } from "../src/integrations/fetcher.js";
 import { sweepEnrichment } from "../src/jobs/enrichmentSweep.js";
@@ -75,13 +74,6 @@ it("turns search lexical at once, before the job deletes that user's embeddings 
   expect(await models.EmbeddingModel.countDocuments({ userId: user._id })).toBe(0);
   expect(await models.EmbeddingModel.countDocuments({ userId: other.user._id })).toBe(1);
   expect((await search(other.call)).mode).toBe("hybrid");
-});
-it("blocks chat with a pointer to Settings, without contacting the provider", async () => {
-  const { user, call } = await owner(false);
-  await models.ContentModel.create({ userId: user._id, title: "Sourdough" });
-  const { body } = await call("post", "/chat-ai", { question: "sourdough" }).expect(403);
-  expect(body.error.code).toBe("ai_unavailable"); expect(body.error.message).toContain("Settings");
-  expect(model!.generateContent).not.toHaveBeenCalled();
 });
 it("enqueues staggered jobs for the user's items when turned back on", async () => {
   const { user, set } = await owner(false); const other = await owner(undefined, "other");

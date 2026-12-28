@@ -17,9 +17,6 @@ export const signupLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, li
 
 // These handlers run after AuthMiddleware, which verifies and sets req.userId.
 const userKey = (req: CustomRequest) => req.userId!;
-export const chatLimiter = rateLimit({
-  ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey,
-});
 // Two allowances for Ask. A request blocked by the first does not use up the second.
 export const askLimiters = [
   rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: userKey }),

@@ -4,7 +4,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 
 | Provider | Receives |
 | --- | --- |
-| Google Gemini | Item text, search queries, and chat and Ask questions of users who have AI features on. Details below. |
+| Google Gemini | Item text, search queries and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
 | MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
@@ -18,7 +18,7 @@ Each user has `aiFeaturesEnabled`, on by default for new and existing accounts. 
 
 - nothing of theirs is sent to Gemini. The setting is checked when a job is queued and again just before sending, so jobs queued earlier send nothing. A request already under way when they opt out is not recalled, but its vector is removed;
 - a background job (`purge-embeddings`) deletes their stored vectors, which search stops using at once;
-- search matches words only, and AI chat and Ask return `ai_unavailable`. Past Ask conversations are kept, and can still be read and deleted.
+- search matches words only, and Ask returns `ai_unavailable`. Past Ask conversations are kept, and can still be read and deleted.
 
 The data export includes the setting. Deleting the account also stops all AI use at once; see [Deleting an account](#deleting-an-account).
 
@@ -73,11 +73,7 @@ These are joined into one text of at most 2,000 characters ([`documentText.ts`](
 
 **Stored by Archive:** the vector, model name and a hash of the text, in the `embeddings` collection. Vectors can reveal something about the text they came from, so they are treated as private: never returned by the API, never compared across users, and deleted with the item. Query vectors are kept in memory for up to ten minutes and are not linked to a user.
 
-Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only, and AI chat and Ask are unavailable. Embedding jobs stay queued and run if a key is added later.
-
-## AI chat
-
-Asking a question sends the question and up to five matching items (title, notes, link, type and tags).
+Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only, and Ask is unavailable. Embedding jobs stay queued and run if a key is added later.
 
 ## Ask (`POST /ask`)
 

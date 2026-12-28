@@ -90,7 +90,7 @@ it("does not let blocked or rejected requests open the circuit for everyone", as
   await expect(model.generate(request())).resolves.toBe("{}");
   expect(logged).not.toContain("private");
 });
-it("reads the model from ASK_MODEL and defaults to the old chat's model", () => {
+it("reads the model from ASK_MODEL and has a default", () => {
   const { ASK_MODEL: _unset, ...source } = process.env;
   expect(loadEnv(source).ASK_MODEL).toBe("gemini-3.1-flash-lite-preview");
   expect(loadEnv({ ...source, ASK_MODEL: "gemini-other" }).ASK_MODEL).toBe("gemini-other");

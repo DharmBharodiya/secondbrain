@@ -32,20 +32,6 @@ describe("S07 authentication and user rate limits", () => {
     expect(response.body.error.code).toBe("rate_limited");
   });
 
-  it("limits chat-ai to 30 per hour independently for each user on the same IP", async () => {
-    const first = await createUser("first-user");
-    const second = await createUser("second-user");
-    for (let i = 0; i < 30; i++) {
-      await api.post("/api/v1/chat-ai").set("Authorization", first.token)
-        .send({ question: "anything saved" }).expect(200);
-    }
-    const response = await api.post("/api/v1/chat-ai").set("Authorization", first.token)
-      .send({ question: "anything saved" }).expect(429);
-    expect(response.body.error.code).toBe("rate_limited");
-    await api.post("/api/v1/chat-ai").set("Authorization", second.token)
-      .send({ question: "anything saved" }).expect(200);
-  });
-
   it("limits password changes to 5 per user per 15 minutes, counting wrong passwords", async () => {
     const first = await createUser("first-user");
     const second = await createUser("second-user");
@@ -91,7 +77,7 @@ describe("S07 authentication and user rate limits", () => {
   });
 
   it("requires authentication before applying per-user limits", async () => {
-    await api.post("/api/v1/chat-ai").send({ question: "anything saved" }).expect(401);
+    await api.post("/api/v1/ask").send({ question: "anything saved" }).expect(401);
     await api.post("/api/v1/content").send({ title: "No user" }).expect(401);
     await api.get("/api/v1/content/search?q=note").expect(401);
   });

@@ -3,7 +3,7 @@ import { InfoHint } from "./InfoHint";
 
 export function AiFeaturesHelp() {
   return <InfoHint title="AI features" label="What do AI features send?">
-    Search by meaning and AI chat send your saved text (titles, notes, tags, page descriptions) and your questions to Google's Gemini API. We use Gemini's free tier, so Google may use this content to improve its products. Turn this off to keep your saves out of AI features; normal search still works.
+    Search by meaning and Ask Archive send your saved text (titles, notes, tags, page descriptions) and your questions to Google's Gemini API. We use Gemini's free tier, so Google may use this content to improve its products. Turn this off to keep your saves out of AI features; normal search still works.
   </InfoHint>;
 }
 

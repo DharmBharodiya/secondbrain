@@ -10,7 +10,7 @@ New tokens use HS256, expiry, a user subject, and a token version. Legacy tokens
 | --- | --- | --- |
 | `POST /signin` | 10 per 15 minutes | IP |
 | `POST /signup` | 5 per hour | IP |
-| `POST /chat-ai` | 30 per hour | Authenticated user ID |
+| `POST /ask` | 30 per hour and 100 per day | Authenticated user ID |
 | `POST /content` | 60 per hour | Authenticated user ID |
 | `DELETE /user` | 5 per 15 minutes | Authenticated user ID |
 | `PUT /password` | 5 per 15 minutes | Authenticated user ID |
