@@ -18,7 +18,7 @@ it.each([["signed out", null], ["signed in", "synthetic"]])("renders at /privacy
   expect(await screen.findByRole("heading", { name: "Privacy" })).toBeTruthy();
   expect(screen.getAllByRole("term").map(term => term.textContent)).toEqual(["Google Gemini", "Cloudinary", "MongoDB Atlas", "Render", "Vercel"]);
   const text = screen.getByRole("main").textContent;
-  for (const fact of ["free tier", "may use this content to improve its products", "at any time in Settings"]) expect(text).toContain(fact);
+  for (const fact of ["free tier", "may use this content to improve its products", "at any time in Settings", "delete your whole account in Settings", "within a few minutes", "no automatic database backups", "up to 30 days"]) expect(text).toContain(fact);
   const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
   expect(result.violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id)).toEqual([]);
 });

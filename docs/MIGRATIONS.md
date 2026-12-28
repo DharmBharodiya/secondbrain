@@ -5,20 +5,47 @@ M3 migrations are release operations, not application startup actions. Productio
 ## Back up and rehearse first
 
 1. Schedule a maintenance window and stop application writes through your deployment controls. The migration lock coordinates migration runners only; it does not block API writes. Keep writes paused until migration verification completes.
-2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control. Never paste connection strings into reports, shell history or logs.
+2. Take a database-provider snapshot or a complete `mongodump` backup, including indexes and the `migrations`, `migration_001_stars_backup`, and `migration_004_assets_backup` collections if present. Store the backup securely, outside source control, and delete it within 30 days, as the [privacy page](PRIVACY.md#backups) promises. Keep each backup in its own folder in `C:\ADIT\backups`: [`scripts/prune-backups.ps1`](../scripts/prune-backups.ps1) lists the folders there that are older than 30 days, and deletes them only with `-Confirm`. There are no automatic backups, and nothing runs that script for you. Never paste connection strings into reports, shell history or logs.
 3. Restore into a separate disposable database and check collection counts, representative content, existing board URLs and indexes. Rehearse both migration and rollback against that restored copy before production. Do not change the development `.env` away from `archive_dev`.
 
 Example MongoDB Database Tools commands below are **operator instructions, not commands executed in this task**. Use a restricted-permission, gitignored YAML config file supported by the tools to provide credentials; these commands contain only database names and local paths:
 
 ```powershell
 # Run from backend/. The config holds connection credentials; never commit it.
-New-Item -ItemType Directory -Force .cache/backups
-mongodump --config .cache/mongotools.yml --db archive_dev --archive=.cache/backups/before-m3.archive.gz --gzip
+$backup = "C:\ADIT\backups\$(Get-Date -Format yyyy-MM-dd)-before-m3"
+New-Item -ItemType Directory -Force $backup
+mongodump --config .cache/mongotools.yml --db archive_dev --archive="$backup\archive_dev.gz" --gzip
 # Restore into a separate database; never restore over the source for rehearsal.
-mongorestore --config .cache/mongotools.yml --archive=.cache/backups/before-m3.archive.gz --gzip --nsFrom="archive_dev.*" --nsTo="archive_restore_check.*"
+mongorestore --config .cache/mongotools.yml --archive="$backup\archive_dev.gz" --gzip --nsFrom="archive_dev.*" --nsTo="archive_restore_check.*"
+# List backup folders older than 30 days, then delete them. Another folder: -Path <folder>.
+powershell -ExecutionPolicy Bypass -File ..\scripts\prune-backups.ps1
+powershell -ExecutionPolicy Bypass -File ..\scripts\prune-backups.ps1 -Confirm
 ```
 
 Validate the restored copy using an operator tool with an explicit target. The migration CLI accepts an environment-provided `MONGODB_URI`, which takes precedence over dotenv; it does not need JWT or provider API credentials. Migration 004 also requires `CLOUD_NAME` to verify ownership of legacy image URLs. For production, use the release environment's secret injection. Never print secret variables. MongoDB Database Tools must be installed separately. A backup is not considered verified until a restore has succeeded.
+
+## Restoring a backup
+
+A backup brings back every account deleted after it was made. The `account_deletions` collection lists the user ID and date of each deletion from the last 60 days, so that they can be deleted again. Restoring overwrites that collection too, so export it **first**:
+
+1. Stop the API, so that no one can sign in to or view a restored account.
+2. Export the current log. If the database can no longer be read, use the most recent export you have; later deletions are then unknown.
+3. Restore the backup.
+4. Import the log. `--mode upsert` keeps entries that are already there.
+5. Run `migrate:status`, and apply any pending migrations.
+6. Run `reapply-deletions`. It is a dry run that lists the accounts it would close, by ID. Then run it with `--confirm-db`.
+7. Start the API with `WORKER_ENABLED=true`. The accounts are already closed; the ten-minute sweep queues the normal deletion of their data.
+
+```powershell
+# Run from backend/, with the intended database name in place of archive_dev.
+mongoexport --config .cache/mongotools.yml --db archive_dev --collection account_deletions --out .cache/account_deletions.json
+# ... restore ...
+mongoimport --config .cache/mongotools.yml --db archive_dev --collection account_deletions --mode upsert --file .cache/account_deletions.json
+npm.cmd run reapply-deletions
+npm.cmd run reapply-deletions -- --confirm-db archive_dev
+```
+
+The output counts log `entries`, accounts `found` again, those still `open`, and those `closed` by this run. It is safe to repeat. Delete the exported file afterwards. These are operator instructions; tests use an in-memory database.
 
 ## Inspect, dry-run and apply
 
@@ -66,6 +93,8 @@ Migration **010-hybrid-search** prepares search and is **safe to run while the p
 
 Migration **011-embedding-jobs** must run **after the new version is deployed**. It enqueues one `embed-content` job per owned item, three seconds apart, except for items with an active embedding or enrichment job and items of users who turned AI features off. It first repairs `tagNames` for items that the previous version saved or edited after 010 ran. Dry-run reports `tagNamesToSet` and `jobsToEnqueue`. The jobs send item text to Gemini: read [PRIVACY.md](PRIVACY.md) first. `down` changes no data: queued jobs are left to finish.
 
+Migration **012-account-deletions** creates the `account_deletions_ttl` index on `{deletedAt:1}`, which removes log entries 60 days after the deletion. Dry-run reports `indexesToCreate`. It is safe to run before or after the new version is deployed; until it runs, entries are kept but do not expire. `down` drops the index and keeps the entries. To roll back 011 for re-embedding, roll back 012 first; `up` applies both again.
+
 Migration **012-conversations** creates `conversations_owner_recent` on `{userId:1, updatedAt:-1}` and the TTL index `conversations_ttl` on `{updatedAt:1}`, which deletes Ask conversations 30 days after their last message. It is safe to run while the previous version is live, and must run before `POST /ask` is used in production: without it conversations are **never** deleted. `down` drops both indexes and keeps the conversations.
 
 ### Order for releasing 010 and 011
@@ -82,7 +111,7 @@ npm.cmd run migrate:dry
 npm.cmd run migrate:up -- --confirm-db archive_dev
 ```
 
-If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011) and then `migrate:up` to enqueue the jobs again.
+If 011 runs too early, the previous version's worker does not know the job type: it fails each job after five quick attempts. (From this version on, workers leave unknown job types queued.) No content is harmed. Once the new version is live, run `migrate:down` (which rolls back only 011, unless 012 has been applied: then run it twice) and then `migrate:up` to enqueue the jobs again.
 
 To re-embed everything after changing `EMBEDDING_MODEL` or `EMBEDDING_DIMS`, roll 011 down and up again: unchanged items under the same model are skipped without a provider call.
 

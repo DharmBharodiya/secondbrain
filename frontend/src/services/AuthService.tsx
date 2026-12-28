@@ -11,3 +11,6 @@ export function LoginService({ username, password }: LoginInput) {
   return request<MessageResult & { token: string }>("/signin", { method: "POST", body: JSON.stringify({ username, password }) });
 }
 export function UserFetchService(token: string) { return request<UserResult>("/user", { token }); }
+export function DeleteAccountService({ token, password, confirmation }: { token: string; password: string; confirmation: string }) {
+  return request<MessageResult>("/user", { token, method: "DELETE", body: JSON.stringify({ password, confirmation }) });
+}

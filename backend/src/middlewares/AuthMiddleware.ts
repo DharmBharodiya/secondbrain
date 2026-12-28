@@ -30,8 +30,8 @@ export async function AuthMiddleware(
       return res.status(401).json({ message: "Invalid token" });
     }
 
-    const user = await UserModel.findById(decodedData.sub).select("tokenVersion").lean();
-    if (!user || (user.tokenVersion ?? 0) !== decodedData.tv) {
+    const user = await UserModel.findById(decodedData.sub).select("tokenVersion deletedAt").lean();
+    if (!user || user.deletedAt || (user.tokenVersion ?? 0) !== decodedData.tv) {
       return res.status(401).json({ message: "Invalid token" });
     }
 
