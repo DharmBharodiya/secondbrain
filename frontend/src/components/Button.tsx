@@ -13,8 +13,8 @@ type ButtonProps = {
 
 const styles = {
   base: "px-4 py-2 rounded-full cursor-pointer",
-  orange: "bg-orange-500 text-white",
-  normal: "bg-transparent text-black",
+  orange: "bg-accent-fill text-on-accent",
+  normal: "bg-transparent text-ink",
   white: "bg-white text-orange-500",
   cta: "bg-orange-500 text-white",
   dark: "text-white bg-transparent",

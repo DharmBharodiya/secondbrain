@@ -57,7 +57,7 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
 
   return (
     <div
-      className={` fixed top-10 left-1/2 -translate-x-1/2 rounded-full z-10000 px-3 py-3 ${scrolled ? "bg-white/70 backdrop-blur-sm shadow-md py-3 w-[90%] md:w-[60%] flex justify-between items-center ml-auto mr-auto" : "w-[80%] flex justify-between items-center"}`}
+      className={` fixed top-10 left-1/2 -translate-x-1/2 rounded-full z-10000 px-3 py-3 ${scrolled ? "bg-page/70 text-ink backdrop-blur-sm shadow-md py-3 w-[90%] md:w-[60%] flex justify-between items-center ml-auto mr-auto" : "w-[80%] flex justify-between items-center"}`}
     >
       <div className="ml-4 flex justify-center items-center">
         <NavLink to="/" className="flex justify-center items-center">
@@ -67,7 +67,7 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
             alt="logo"
           />{" "}
           <h1
-            className={`${theme === "dark" ? "text-white" : "text-black"} font-advercase text-2xl`}
+            className="font-advercase text-2xl"
           >
             Archive
           </h1>
@@ -130,17 +130,17 @@ const Navbar = ({ scrollElement }: NavbarProps) => {
           className="cursor-pointer"
         >
           {!menuOpen ? (
-            <Menu className="text-orange-600 font-bold self-center" />
+            <Menu className="text-accent-ink font-bold self-center" />
           ) : (
-            <X className="text-orange-600 font-bold self-center justify-center" />
+            <X className="text-accent-ink font-bold self-center justify-center" />
           )}
         </button>
 
 
 
-        <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed right-4 top-24 z-[50001] rounded-2xl bg-white text-black p-8">
+        <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed right-4 top-24 z-[50001] rounded-2xl border border-ink/20 bg-page text-ink p-8">
           <div
-            className={`absolute -right-2 top-10 px-4 rounded-full bg-white/50 backdrop-blur-md shadow-md py-3 min-w-max flex  flex-col justify-between items-center `}
+            className={`absolute -right-2 top-10 px-4 rounded-full border border-ink/20 bg-page shadow-md py-3 min-w-max flex  flex-col justify-between items-center `}
           >
             <div className="md:hidden flex justify-center items-center whitespace-nowrap">
               {!loggedIn ? (

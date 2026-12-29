@@ -1,5 +1,5 @@
 import type { ContentItem } from "../api/types";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useLayoutEffect } from "react";
 import { AuthContext } from "./AuthContext";
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -19,6 +19,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
     return storedTheme || "light";
   });
+  useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const [starredOpened, setStarredOpenedState] = useState(false);
   const [inboxOpened, setInboxOpenedState] = useState(false);
   const [revisitOpened, setRevisitOpenedState] = useState(false);

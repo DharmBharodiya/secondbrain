@@ -58,7 +58,7 @@ const Navbar2 = ({
     <button type="button" className="dashboard-menu" aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => setMenuOpen(previous => !previous)}>
       {menuOpen ? <X /> : <Menu />}
     </button>
-    <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed inset-0 z-[50001] bg-white overflow-auto">
+    <Modal open={menuOpen} onOpenChange={setMenuOpen} title="Navigation" className="fixed inset-0 z-[50001] bg-page text-ink overflow-auto">
       <MobileSidebar settings={actualSettings} setSettings={actualSetSettings} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
     </Modal>
   </div>;
