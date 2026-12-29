@@ -220,7 +220,7 @@ const Dashboard = () => {
                 onOpenItem={openById} />
             </div>
             <div data-header-row="search" className="dashboard-search">
-              <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
+              <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-600 dark:text-gray-400 placeholder:text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
               <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
               <PaletteLauncher ref={palette} onAsk={question => askControl.current?.ask(question)} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
                 onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => openSettings()} />
@@ -236,7 +236,7 @@ const Dashboard = () => {
             </div>}
             {sharingQuery.isError ? <div role="alert">Unable to load sharing settings. <button onClick={() => { void sharingQuery.refetch(); }}>Retry</button></div>
               : sharingQuery.isPending ? <p role="status">Loading sharing settings...</p>
-              : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">Access Sharable Link</a> : null}
+              : sharing?.enabled && sharing.path ? <a href={window.location.origin + sharing.path} target="_blank" rel="noopener noreferrer" className="text-accent-ink underline">Access Sharable Link</a> : null}
             {shareMessage && <p role="status">{shareMessage}</p>}
           </div>
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
@@ -261,9 +261,9 @@ const Dashboard = () => {
                 <div className="flex justify-between items-center px-3 mt-1 mb-1 text-xs"><span>{formatContentDate(content.createdAt)}</span><span>{new Date(content.createdAt).toLocaleDateString("en-US", { weekday: "short", year: "2-digit", month: "short", day: "numeric" })}</span></div>
                 {(content.intent || content.archivedAt) && <div className="flex flex-wrap gap-1 px-3">{content.intent && <IntentLabel intent={content.intent} />}{content.archivedAt && <ArchivedBadge />}</div>}
                 <div className="flex gap-3 items-center px-3 py-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions">
-                  <button className="text-orange-700 underline" onClick={() => openDetail(content)} aria-label={"Open " + displayTitle(content)}>Open</button>
+                  <button className="text-accent-ink underline" onClick={() => openDetail(content)} aria-label={"Open " + displayTitle(content)}>Open</button>
                   <StarComponent contentId={content._id} />
-                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-orange-700 underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
+                  {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-accent-ink underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
               </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : archivedFilter && !starredOpened ? "Nothing archived here" : intent ? `Nothing saved as "${intentDetails[intent].label}" yet` : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
           </div></>}

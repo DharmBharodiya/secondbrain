@@ -229,7 +229,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
           Update username:
         </h2>
         <Input label="Username"
-          className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500`}
+          className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-2xl w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-accent-ink`}
           type="text"
           placeholder="Username"
           name="username"
@@ -262,7 +262,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
         </h2>
         <div className="space-y-3">
           <Input label="Old password"
-            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
+            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-accent-ink p-2`}
             type="password"
             placeholder="Old password"
             name="oldPassword" autoComplete="current-password"
@@ -270,7 +270,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
             onChange={(e) => setOldPassword(e.target.value)}
           />
           <Input label="New password"
-            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
+            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-accent-ink p-2`}
             type="password"
             placeholder="New password"
             name="newPassword" autoComplete="new-password"
@@ -278,7 +278,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
             onChange={(e) => setNewPassword(e.target.value)}
           />
           <Input label="Confirm new password"
-            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-orange-500 p-2`}
+            className={`${theme === "dark" ? "text-gray-300 bg-gray-900" : "text-gray-800 bg-white"} text-lg w-full border-b-2 border-orange-600 outline-0 mb-3 font-garamond font-light placeholder-accent-ink p-2`}
             type="password"
             placeholder="Confirm new password"
             name="confirmPassword" autoComplete="new-password"

@@ -48,7 +48,7 @@ const Hero = () => {
         <Globe size={15} className="z-10" color="white" />
       </FloatingElement>
       <div className="flex justify-center items-center flex-col">
-        <div className="bg-white/70 backdrop-blur-sm shadow-md flex justify-center items-center gap-3 px-4 py-2 rounded-3xl">
+        <div className="bg-page/70 backdrop-blur-sm shadow-md flex justify-center items-center gap-3 px-4 py-2 rounded-3xl">
           <motion.div
             className="w-2 h-2 bg-orange-500 rounded-full relative"
             animate={{ opacity: reducedMotion ? 1 : [1, 0.3, 1] }}
@@ -90,8 +90,7 @@ const Hero = () => {
         <Button
           text="learn more →"
           clickEvent={() => navigate("/info/How%20it%20works")}
-          variant={theme == "dark" ? "dark" : "normal"}
-          extraStyles="text-black"
+          variant="normal"
         />
       </div>
     </div>

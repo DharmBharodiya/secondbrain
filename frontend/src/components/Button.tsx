@@ -35,7 +35,7 @@ const Button = ({
     whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>{text}{children}</MotionLink>;
   return (
     <motion.button
-      className={`${styles.base} ${variantStyles} ${extraStyles && extraStyles} whitespace-nowrap`}
+      className={`${styles.base} ${variantStyles} ${extraStyles ?? ""} whitespace-nowrap`}
       onClick={clickEvent}
       whileHover={{ scale: 1.03 }}
       whileTap={{ scale: 0.97 }}

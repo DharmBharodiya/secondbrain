@@ -118,7 +118,7 @@ const ShareBoard = () => {
                       </h1>
                     </div>
                     {content.link ? (
-                      <div className="w-fit bottom-10 right-4 absolute flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions justify-center items-center bg-orange-600/90 rounded-lg text-xs pr-10 py-2 px-3">
+                      <div className="w-fit bottom-10 right-4 absolute flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions justify-center items-center bg-accent-fill text-on-accent rounded-lg text-xs pr-10 py-2 px-3">
                         <a href={content.link} target="_blank">
                           {content.link.slice(8, 18)}...
                           <ArrowUpRight className="w-4 float-right absolute top-1 right-4" />

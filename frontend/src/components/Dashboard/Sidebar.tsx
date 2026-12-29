@@ -95,11 +95,11 @@ const Sidebar = ({
           <div className="w-fit relative group ml-4 mb-4" key={index}>
             <a
               href={bar}
-              className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-xl"
+              className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-xl"
             >
               {bar}
             </a>
-            <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+            <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </div>
         ))} */}
         <div className="w-fit ml-4 mb-4">
@@ -111,7 +111,7 @@ const Sidebar = ({
         <div className="max-w-fit relative ml-4 mb-4">
           <div className="group max-w-fit ">
             <button
-              className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-xl"
+              className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-xl"
               onClick={() => {
                 setFolders("all");
                 setSubMenuOpen((prev) => !prev);
@@ -119,7 +119,7 @@ const Sidebar = ({
             >
               <p>folders</p>
             </button>
-            <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+            <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </div>
           {subMenuOpen && (
             <div className="mt-3 ml-4 transition-all duration-300">
@@ -133,7 +133,7 @@ const Sidebar = ({
                       <FileImage className="size-4" />
                     </div>
                     <h1
-                      className={folders === "image" ? "text-orange-600" : ""}
+                      className={folders === "image" ? "text-accent-ink" : ""}
                     >
                       images
                     </h1>
@@ -149,7 +149,7 @@ const Sidebar = ({
                     </div>
                     <h1
                       className={
-                        folders === "instagram" ? "text-orange-600" : ""
+                        folders === "instagram" ? "text-accent-ink" : ""
                       }
                     >
                       instagram
@@ -165,7 +165,7 @@ const Sidebar = ({
                       <X className="size-4" />
                     </div>
                     <h1
-                      className={folders === "twitter" ? "text-orange-600" : ""}
+                      className={folders === "twitter" ? "text-accent-ink" : ""}
                     >
                       twitter
                     </h1>
@@ -180,7 +180,7 @@ const Sidebar = ({
                       <Quote className="size-4" />
                     </div>
                     <h1
-                      className={folders === "quote" ? "text-orange-600" : ""}
+                      className={folders === "quote" ? "text-accent-ink" : ""}
                     >
                       quotes
                     </h1>
@@ -192,29 +192,29 @@ const Sidebar = ({
         </div>
         <div className="w-fit relative group ml-4 mb-4">
           <button
-            className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-xl"
+            className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-xl"
             onClick={handleStarred}
           >
             {starredOpened ? (
-              <p className="text-orange-500">back to dashboard</p>
+              <p className="text-accent-ink">back to dashboard</p>
             ) : (
               <p>starred</p>
             )}
           </button>
-          <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+          <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
         </div>
         <div className="w-fit relative group ml-4 mb-4">
           <button
-            className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-xl"
+            className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-xl"
             onClick={handleSettings}
           >
             {settingsOpened ? (
-              <p className="text-orange-500">back to dashboard</p>
+              <p className="text-accent-ink">back to dashboard</p>
             ) : (
               <p>settings</p>
             )}
           </button>
-          <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+          <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
         </div>
         <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
           {theme === "dark" ? <Sun /> : <Moon />}

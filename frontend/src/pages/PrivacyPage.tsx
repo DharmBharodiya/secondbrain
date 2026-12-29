@@ -39,7 +39,7 @@ const PrivacyPage = () => {
       <p className="mt-3">A few things are not removed: tag names that other people's saves also use, which are not linked to you; and what other companies have already received, such as text sent to Google. We also keep your old account number and the deletion date for 60 days, so that we can delete the account again if a backup is restored.</p>
       <p className="mt-3">Archive has no automatic database backups. We make backups by hand before some updates and keep them for up to 30 days, after which they are deleted. A deleted account may remain in those backups until they expire.</p>
 
-      <Link to="/" className="mt-8 inline-block text-orange-600 underline">Back to Archive</Link>
+      <Link to="/" className="mt-8 inline-block text-accent-ink underline">Back to Archive</Link>
     </main>
   </>;
 };

@@ -121,16 +121,16 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
         >
           Comments
         </h1>
-        {error && <p className="text-red-500 text-xs mt-2">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 text-xs mt-2">{error}</p>}
       </div>
 
       <div className="flex-1 overflow-y-auto mb-4 space-y-3 flex flex-col comments-scroll">
         {loading && comments.length === 0 ? (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm text-gray-600 dark:text-gray-400">
             <h1>Loading comments...</h1>
           </div>
         ) : comments.length === 0 ? (
-          <div className="text-sm text-gray-500 text-center py-8">
+          <div className="text-sm text-gray-600 dark:text-gray-400 text-center py-8">
             <h1>No comments yet. Be the first to comment!</h1>
           </div>
         ) : (
@@ -148,13 +148,13 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
                     }}
                     title={getRandomUsername(comment.userId)}
                   />
-                  <p className="text-xs font-semibold text-orange-500 truncate">
+                  <p className="text-xs font-semibold text-accent-ink truncate">
                     {comment.userId === "You"
                       ? "You"
                       : getRandomUsername(comment.userId)}
                   </p>
                 </div>
-                <span className="text-xs text-gray-500 flex-shrink-0">
+                <span className="text-xs text-gray-600 dark:text-gray-400 flex-shrink-0">
                   {formatDate(comment.createdAt)}
                 </span>
               </div>
@@ -184,7 +184,7 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
         </button>
       </form>
       {!token && (
-        <p className="text-xs text-gray-500 text-center mt-2">
+        <p className="text-xs text-gray-600 dark:text-gray-400 text-center mt-2">
           Please log in to comment
         </p>
       )}

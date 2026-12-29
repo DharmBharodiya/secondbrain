@@ -38,22 +38,22 @@ const InfoPage = () => {
 
   if (!currentContent) return <>
     <Navbar />
-    <div className="w-full min-h-screen bg-black text-white flex flex-col items-center justify-center">
+    <div className="w-full min-h-screen bg-page text-ink flex flex-col items-center justify-center">
       <h1 className="text-3xl font-advercase">Topic not found</h1>
-      <NavLink to="/" className="mt-4 text-orange-500 underline">Go home</NavLink>
+      <NavLink to="/" className="mt-4 text-accent-ink underline">Go home</NavLink>
     </div>
   </>;
 
   return (
     <>
       <Navbar />
-      <div className="w-full min-h-screen bg-gradient-to-b to-orange-950 to-black px-6 py-20">
+      <div className="w-full min-h-screen bg-gradient-to-b from-page to-orange-200 dark:to-orange-950 px-6 py-20">
         <div className="max-w-4xl mx-auto mt-40">
           <div className="text-center mb-12">
-            <h1 className="text-6xl font-advercase text-white mb-4">
+            <h1 className="text-6xl font-advercase text-ink mb-4">
               {currentContent?.icon} {currentContent?.title}
             </h1>
-            <p className="text-xl text-white/90">
+            <p className="text-xl text-ink/90">
               {currentContent?.description}
             </p>
           </div>
