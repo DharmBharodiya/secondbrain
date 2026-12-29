@@ -106,6 +106,10 @@ export async function listPublicTrails(userId: Types.ObjectId): Promise<PublicTr
   const rows = await TrailModel.find({ userId, visibility: "public" }).sort({ updatedAt: -1, _id: -1 }).select("title slug steps.contentId").lean();
   return (await countSteps(userId, rows, { sharing: "public" })).map(({ trail, stepCount }) => ({ title: trail.title, slug: trail.slug, stepCount }));
 }
+/** In how many published trails an item is. Visitors see it there only while the item itself is public. */
+export function countPublicTrailsWith(userId: Types.ObjectId, contentId: Types.ObjectId) {
+  return TrailModel.countDocuments({ userId, visibility: "public", "steps.contentId": contentId });
+}
 
 /** Removes a deleted item from its owner's trails. That is not an edit, so updatedAt stays unchanged. */
 export async function forgetInTrails(userId: Types.ObjectId, contentId: Types.ObjectId) {

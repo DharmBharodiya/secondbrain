@@ -41,5 +41,6 @@ for (const action of revisitActions) revisitRouter.post(`/revisit/:contentId/${a
     message: action === "later" ? `Coming back in ${decision.snoozedDays} days.` : messages[action],
     // Letting go does not change what others can see, so the app offers to do that as well.
     ...(decision.onPublicBoard ? { onPublicBoard: true } : {}),
+    ...(decision.publicTrailCount ? { publicTrailCount: decision.publicTrailCount } : {}),
   } satisfies RevisitActionResult);
 });

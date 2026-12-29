@@ -49,7 +49,7 @@ const scenes: Scene[] = [
   ["Settings, desktop, with an error", tallDesktop, "/dashboard", async page => { await openSettings(page); await button(page, "Update Username").click(); await expect(page.getByRole("alert")).toBeVisible(); }, dialog],
   ["Settings, delete account", tallPhone, "/dashboard", async page => { await openSettings(page); await button(page, "Delete account").click(); await expect(page.getByRole("heading", { name: "Delete your account?" })).toBeVisible(); }, `${dialog}:last-of-type`],
   ["Revisit", tallPhone, "/dashboard", openRevisit],
-  ["Revisit, item let go", tallPhone, "/dashboard", async page => { await openRevisit(page); await button(page, "Let go: A note about light").click(); await expect(button(page, "Make private too")).toBeVisible(); }],
+  ["Revisit, item let go", tallPhone, "/dashboard", async page => { await openRevisit(page); await button(page, "Let go: A note about light").click(); await expect(button(page, "Make private too")).toBeVisible(); await expect(page.getByTestId("revisit-toast")).toContainText("still on your public board and in 2 public trails"); }],
   ["mobile menu, Trails open", phone, "/dashboard", async page => { await openTrails(page); await openMenu(page); }, dialog],
   ["Trails", tallPhone, "/dashboard", async page => { await openTrails(page); await button(page, "New trail").click(); await expect(page.getByRole("textbox", { name: "Title of the new trail" })).toBeVisible(); }],
   ["trail editor, phone", tallPhone, "/dashboard", openTrail("Learning to see light")],

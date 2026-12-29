@@ -128,6 +128,25 @@ describe("actions", () => {
     expect((await act(item._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived.", ...(share ? { onPublicBoard: true } : {}) });
     expect((await stored(item._id)).sharing).toBe("public");
   });
+  it.each([
+    ["trails only", false, 2, { publicTrailCount: 2 }], ["the board only", true, 0, { onPublicBoard: true }],
+    ["both", true, 1, { onPublicBoard: true, publicTrailCount: 1 }], ["neither", false, 0, {}],
+  ] as const)("says where a let go item can still be seen: %s", async (_name, share, published, expected) => {
+    const item = await add("Shared", { intent: "try", sharing: "public" }); await today(); const userId = owner.user._id, steps = [{ contentId: item._id }];
+    await models.LinkModel.create({ userId, hash: "board", share });
+    // Private trails, trails without the item and other people's trails do not count.
+    const other = await createUser("other");
+    await models.TrailModel.create([
+      ...Array.from({ length: published }, (_, index) => ({ userId, title: "Public", slug: `public-${index}`, visibility: "public", steps })),
+      { userId, title: "Private", slug: "private", steps }, { userId, title: "Without it", slug: "without", visibility: "public" }, { userId: other.user._id, title: "Theirs", slug: "theirs", visibility: "public", steps },
+    ]);
+    for (const action of ["done", "later"]) for (const key of ["onPublicBoard", "publicTrailCount"]) expect((await act(item._id, action).expect(200)).body).not.toHaveProperty(key);
+    expect((await act(item._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived.", ...expected });
+    // Undone, made private and let go again, it can be seen nowhere.
+    expect((await act(item._id, "undo").expect(200)).body).toEqual({ message: "Back on today's list." });
+    await call("put", `/content/${item._id}/visibility`).send({ sharing: "private" }).expect(200);
+    expect((await act(item._id, "letgo").expect(200)).body).toEqual({ message: "Moved to Archived." });
+  });
   it("later waits 3, 7, 14 and then always 30 days, and brings the item back when the wait ends", async () => {
     const item = await add("Item", { intent: "try" });
     for (const [index, days] of [3, 7, 14, 30, 30].entries()) {

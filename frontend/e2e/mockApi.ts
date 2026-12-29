@@ -26,7 +26,7 @@ const revisit: RevisitToday = {
   enabled: true, date: "2026-02-01", remaining: 2, nextListAt: "2099-01-01T00:00:00.000Z",
   entries: items.slice(0, 2).map(entry => ({ item: cited(entry), reasonCode: "not_opened_lately", reason: "You have not opened this lately.", action: null, opened: false })),
 };
-const letGo: RevisitActionResult = { message: "Moved out of your Library.", onPublicBoard: true };
+const letGo: RevisitActionResult = { message: "Moved out of your Library.", onPublicBoard: true, publicTrailCount: 2 };
 const answer: AskResponse = {
   answer: "Morning light is softer [1], and `less` is better [2].", confidence: "partial", conversationId: "conversation",
   citations: [{ n: 1, item: cited(items[0]!), quote: "Morning light is softer." }, { n: 2, item: { ...cited(items[2]!), archived: true } }],

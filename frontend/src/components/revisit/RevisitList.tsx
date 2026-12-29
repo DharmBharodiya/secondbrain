@@ -12,8 +12,13 @@ const actions: { action: RevisitAction; label: string }[] = [{ action: "done", l
 const button = "min-h-11 cursor-pointer rounded-md border border-gray-400 px-3 text-sm hover:border-orange-700";
 const formatNextList = (value: string) => new Date(value).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-interface Toast { id: string; title: string; message: string; sharing?: "public" | "private" }
-const sharingNotice = { public: "This is still on your public board.", private: "It is now private." };
+/** `sharing` is present only if the item was still visible to others when it was let go. */
+interface Toast { id: string; title: string; message: string; sharing?: "public" | "private"; onBoard: boolean; trails: number }
+function stillPublic(onBoard: boolean, trails: number) {
+  const inTrails = trails ? `in ${trails} public ${trails === 1 ? "trail" : "trails"}` : "";
+  if (onBoard) return `This is still on your public board${inTrails && ` and ${inTrails}`}.`;
+  return inTrails && `This is still visible ${inTrails}.`;
+}
 
 interface Props { onOpenItem: (id: string) => Promise<void>; onSettings: () => void; onBack: () => void }
 export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
@@ -25,8 +30,9 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [toast, setToast] = useState<Toast>();
   const [error, setError] = useState("");
-  // The server says whether the item is on the board. The notice also goes away if sharing is turned off while it shows.
-  const sharing = toast?.sharing === "public" && board?.enabled === false ? undefined : toast?.sharing;
+  // The server says where the item can still be seen. The board is no longer mentioned if its sharing is turned off meanwhile.
+  const notice = toast?.sharing === "private" ? "It is now private."
+    : toast?.sharing === "public" ? stillPublic(toast.onBoard && board?.enabled !== false, toast.trails) : "";
   const reducedMotion = useReducedMotion();
   const waiting = data?.entries.filter(entry => !entry.action) ?? [];
 
@@ -36,8 +42,8 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
     // The card is about to disappear along with the focused button. Undo comes right after the heading.
     heading.current?.focus();
     try {
-      const { message, onPublicBoard } = await decision.mutateAsync({ token, contentId: item.id, action });
-      setToast({ id: item.id, title: item.displayTitle, message, ...(onPublicBoard ? { sharing: "public" } : {}) });
+      const { message, onPublicBoard = false, publicTrailCount = 0 } = await decision.mutateAsync({ token, contentId: item.id, action });
+      setToast({ id: item.id, title: item.displayTitle, message, onBoard: onPublicBoard, trails: publicTrailCount, ...(onPublicBoard || publicTrailCount ? { sharing: "public" } : {}) });
     } catch (cause) { setError(`Unable to update ${item.displayTitle}. ${cause instanceof Error ? cause.message : "Try again."}`); }
   };
   const undo = async () => {
@@ -69,8 +75,8 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
       {toast && <div data-testid="revisit-toast" className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-orange-600 p-3 text-sm shadow-xl ${theme === "dark" ? "bg-neutral-900 text-white" : "bg-white text-black"}`}>
         <div className="min-w-0 flex-1">
           <p><span className="block truncate font-semibold">{toast.title}</span> {toast.message}</p>
-          {sharing && <p>{sharingNotice[sharing]}</p>}
-          {sharing === "public" && <button type="button" className="min-h-11 cursor-pointer font-semibold underline" onClick={() => { void makePrivate(); }}>Make private too</button>}
+          {notice && <p>{notice}</p>}
+          {notice && toast.sharing === "public" && <button type="button" className="min-h-11 cursor-pointer font-semibold underline" onClick={() => { void makePrivate(); }}>Make private too</button>}
         </div>
         <button type="button" aria-label={`Undo: ${toast.title}`} className="min-h-11 shrink-0 cursor-pointer px-2 font-semibold underline" onClick={() => { void undo(); }}>Undo</button>
         <button type="button" aria-label="Close message" className="flex size-11 shrink-0 cursor-pointer items-center justify-center" onClick={() => { heading.current?.focus(); setToast(undefined); }}><X size={18} aria-hidden="true" /></button>
@@ -78,7 +84,7 @@ export default function RevisitList({ onOpenItem, onSettings, onBack }: Props) {
       <button type="button" className="min-h-11 underline" onClick={onBack}>Back to library</button>
     </div>
     {/* Present before the text arrives, or screen readers would not announce it. */}
-    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}${sharing ? ` ${sharingNotice[sharing]}` : ""}` : ""}</p>
+    <p role="status" className="sr-only">{toast ? `${toast.title}: ${toast.message}${notice && ` ${notice}`}` : ""}</p>
     {error && <p role="alert" className="mb-3">{error}</p>}
     {isError && !data ? <div role="alert">Unable to load today's list. <button type="button" className="underline" onClick={() => { void refetch(); }}>Retry</button></div>
       : isPending ? <p role="status">Loading today's list...</p>
