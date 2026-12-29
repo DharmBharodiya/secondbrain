@@ -11,13 +11,14 @@ const TITLE_MAX = 80;
 const MESSAGES_MAX = 100;
 
 interface ItemFields {
-  _id: Types.ObjectId | string; title?: string | null; type?: string | null; link?: string | null; imageUrl?: string | null;
+  _id: Types.ObjectId | string; title?: string | null; type?: string | null; link?: string | null; imageUrl?: string | null; archivedAt?: Date | string | null;
   meta?: { title?: string | null | undefined; thumbnailUrl?: string | null | undefined; siteName?: string | null | undefined } | null;
 }
 export function toCitedItem(item: ItemFields): CitedItem {
   return {
     id: item._id.toString(), displayTitle: displayTitle({ title: item.title ?? null, link: item.link ?? null, meta: { title: item.meta?.title ?? null } }),
     type: item.type ?? "default", thumbnail: item.imageUrl || item.meta?.thumbnailUrl || "", siteName: item.meta?.siteName ?? "", link: item.link ?? "",
+    ...(item.archivedAt ? { archived: true } : {}),
   };
 }
 export interface StoredCitation { n: number; itemId: Types.ObjectId | string; quote?: string | null | undefined }
@@ -27,7 +28,7 @@ interface StoredMessage { role: "user" | "assistant"; content: string; citations
 async function citedItems(userId: Types.ObjectId, messages: StoredMessage[]) {
   const ids = messages.flatMap(message => message.citations.map(citation => citation.itemId));
   if (!ids.length) return new Map<string, CitedItem>();
-  const rows = await ContentModel.find({ userId, _id: { $in: ids } }).select("title type link imageUrl meta").lean();
+  const rows = await ContentModel.find({ userId, _id: { $in: ids } }).select("title type link imageUrl meta archivedAt").lean();
   return new Map(rows.map(row => [row._id.toString(), toCitedItem(row)]));
 }
 

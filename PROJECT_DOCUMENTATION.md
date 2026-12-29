@@ -678,6 +678,11 @@ SecondBrain/backend/
 
 #### 6.5.3 Make Content Public/Private
 
+- **Endpoint:** `PUT /content/:contentId/visibility` with `{ "sharing": "public" | "private" }`, for the owner only
+- **Response:** `200 OK` with `{ "sharing": "public" | "private" }`, `400` for another value, or `404 Not Found`. Repeating a request changes nothing.
+
+The older endpoint below switches to the opposite value instead. It is kept for compatibility and the app no longer uses it.
+
 - **Endpoint:** `POST /brain/make-public/`
 - **Authentication:** Required (JWT token)
 - **Request Body:**

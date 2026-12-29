@@ -30,7 +30,7 @@ import {
   UpdateContentService,
   UpdateUsername,
   UploadContentService,
-  MakeContentPublic,
+  SetVisibility,
   UpdateSharedQuote,
   UpdateAiFeatures,
   RefreshPreview,
@@ -69,12 +69,12 @@ export const useFetchStarredContent = (token: string, type?: string, poll = true
   refetchInterval,
 }); };
 
-export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null) => {
+export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null, archived = false) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : [])],
+  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : []), ...(archived ? [{ view: "archived" }] : [])],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, signal }),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, ...(archived ? { view: "archived" } : {}), signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
@@ -131,6 +131,7 @@ export const useMarkOpened = () => {
     mutationFn: ({ token, contentId }: { token: string; contentId: string }) => OpenContentService(token, contentId),
     onSuccess: ({ lastOpenedAt, openCount }, { token, contentId }) => {
       patchContent(client, token, contentId, { lastOpenedAt, openCount, inInbox: false });
+      void client.invalidateQueries({ queryKey: ["revisit", token] });
       void client.invalidateQueries({ queryKey: ["inboxContent", token] });
       void client.invalidateQueries({ queryKey: ["inboxCount", token] });
     },
@@ -253,15 +254,15 @@ export const useUpdateContent = () => {
   });
 };
 
-export const useToggleVisibility = () => {
+export const useSetVisibility = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (params: { token: string; contentId: string }) => MakeContentPublic(params.token, params.contentId),
-    onMutate: async ({ token, contentId }) => {
+    mutationFn: (params: { token: string; contentId: string; sharing: ContentItem["sharing"] }) => SetVisibility(params.token, params.contentId, params.sharing),
+    onMutate: async ({ token, contentId, sharing }) => {
       await Promise.all(contentKeys.map(key => client.cancelQueries({ queryKey: [key, token] })));
       const previous = contentKeys.flatMap(key => client.getQueriesData<ContentData>({ queryKey: [key, token] }));
       const item = previous.flatMap(([, data]) => contentItems(data)).find(item => item._id === contentId);
-      if (item) patchContent(client, token, contentId, { sharing: item.sharing === "public" ? "private" : "public" });
+      patchContent(client, token, contentId, { sharing });
       return { sharing: item?.sharing };
     },
     onError: (_error, { token, contentId }, previous) => {
@@ -284,6 +285,7 @@ export const useDeleteContent = () => {
     onSuccess: (_result, { token, contentId }) => {
       removeContent(client, token, contentId);
       forgetEchoesOf(client, token, contentId);
+      void client.invalidateQueries({ queryKey: ["revisit", token] });
       void invalidateContent(client, token);
     },
   });

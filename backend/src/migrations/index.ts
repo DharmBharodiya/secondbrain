@@ -13,5 +13,6 @@ import { embeddingJobsMigration } from "./011-embedding-jobs.js";
 import { accountDeletionsMigration } from "./012-account-deletions.js";
 import { conversationsMigration } from "./013-conversations.js";
 import { echoDismissalsMigration } from "./014-echo-dismissals.js";
+import { revisitMigration } from "./015-revisit.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration, revisitMigration];

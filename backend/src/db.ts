@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
+import { DEFAULT_REVISIT_SIZE, revisitActions, revisitReasons, revisitSizes } from "./shared/revisit.js";
 import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
@@ -28,6 +29,10 @@ const UserSchema = new Schema({
   },
   // Accounts from before this setting have no value, which means enabled. Read it with aiFeaturesOn().
   aiFeaturesEnabled: { type: Boolean, default: true },
+  // Read these with revisitSettings(), since older accounts have no values. The browser sets the time zone.
+  revisitEnabled: { type: Boolean, default: true },
+  revisitPerDay: { type: Number, enum: revisitSizes, default: DEFAULT_REVISIT_SIZE },
+  timeZone: { type: String, default: null },
   // Set when the owner deletes the account. The delete-account job then removes the data and this document.
   deletedAt: Date,
 });
@@ -113,6 +118,13 @@ const ContentSchema = new Schema({
   openCount: { type: Number, default: 0 },
   // Internal: when openCount last went up. Repeat opens move lastOpenedAt but not this.
   openCountedAt: { type: Date, default: null },
+  // What the owner decided in Revisit. See modules/revisit/actions.ts.
+  revisitDoneAt: { type: Date, default: null },
+  revisitSnoozeCount: { type: Number, default: null },
+  nextRevisitAt: { type: Date, default: null },
+  lastRevisitShownAt: { type: Date, default: null },
+  // Set by "Let go". Archived items stay out of the Library, the Inbox and Echoes, but can still be searched.
+  archivedAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
 ContentSchema.index(contentTextIndex.key, { name: contentTextIndex.name, weights: contentTextIndex.weights });
 
@@ -152,6 +164,27 @@ const EchoDismissalSchema = new Schema({
   createdAt: { type: Date, required: true },
 }, { versionKey: false });
 EchoDismissalSchema.index({ userId: 1, a: 1, b: 1 }, { name: "echo_dismissals_pair", unique: true });
+
+// One user's Revisit list for one of their local days, kept so that it stays the same all day.
+const REVISIT_DAY_TTL_SECONDS = 7 * 24 * 60 * 60;
+const RevisitDaySchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  date: { type: String, required: true },
+  entries: [new Schema({
+    contentId: { type: Schema.Types.ObjectId, ref: "Content", required: true },
+    reasonCode: { type: String, enum: revisitReasons, required: true },
+    reasonText: { type: String, required: true },
+    // The other item named in the reason, so that its title can be removed with it.
+    relatedId: { type: Schema.Types.ObjectId, ref: "Content", default: null },
+    // The decision made about the item, and its fields from before the list, which undo puts back.
+    action: { type: String, enum: [...revisitActions, null], default: null },
+    actedAt: { type: Date, default: null },
+    before: { type: new Schema({ revisitSnoozeCount: { type: Number, default: null }, nextRevisitAt: { type: Date, default: null } }, { _id: false }), default: () => ({}) },
+  }, { _id: false })],
+  createdAt: { type: Date, required: true },
+}, { versionKey: false });
+RevisitDaySchema.index({ userId: 1, date: 1 }, { name: "revisit_days_owner_date", unique: true });
+RevisitDaySchema.index({ createdAt: 1 }, { name: "revisit_days_ttl", expireAfterSeconds: REVISIT_DAY_TTL_SECONDS });
 
 const StarredSchema = new mongoose.Schema({
   contentId: {
@@ -222,6 +255,7 @@ const ContentModel = model("Content", ContentSchema);
 const EmbeddingModel = model("Embedding", EmbeddingSchema, "embeddings");
 const ConversationModel = model("Conversation", ConversationSchema, "conversations");
 const EchoDismissalModel = model("EchoDismissal", EchoDismissalSchema, "echo_dismissals");
+const RevisitDayModel = model("RevisitDay", RevisitDaySchema, "revisit_days");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -234,6 +268,7 @@ export {
   EmbeddingModel,
   ConversationModel,
   EchoDismissalModel,
+  RevisitDayModel,
   LinkModel,
   TagModel,
   StarModel,

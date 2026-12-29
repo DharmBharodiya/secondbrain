@@ -7,7 +7,7 @@ import { AuthContext } from "../Context/AuthContext";
 const providers = [
   ["Google Gemini", "If AI features are on: your saved text (titles, notes, tags, intent and \"why\", page descriptions), your searches and your questions to Ask Archive, with earlier messages in the same conversation."],
   ["Cloudinary", "Images you upload. Anyone who has an image's direct link can open it."],
-  ["MongoDB Atlas", "Our database: your username, a scrambled (hashed) password, everything you save, your comments and your settings."],
+  ["MongoDB Atlas", "Our database: your username, a scrambled (hashed) password, everything you save, your comments, your settings and your browser's time zone."],
   ["Render", "Runs our server, so everything you send to or load from Archive passes through it, along with your IP address."],
   ["Vercel", "Delivers the website to your browser, so it sees your IP address and the pages you open. Your saves do not go through it."],
 ] as const;

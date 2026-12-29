@@ -2,7 +2,7 @@ import { request } from "../api/client";
 import type { Intent } from "../lib/intents";
 import type { ArchiveExport, ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null; intent?: Intent | null; why?: string | null }
-export interface PageOptions { cursor?: string | null; type?: string; intent?: Intent | null; view?: "inbox" | "recent"; limit?: number; search?: string; starred?: boolean; signal?: AbortSignal }
+export interface PageOptions { cursor?: string | null; type?: string; intent?: Intent | null; view?: "inbox" | "recent" | "archived"; limit?: number; search?: string; starred?: boolean; signal?: AbortSignal }
 function pagePath(path: string, options: PageOptions) {
   const params = new URLSearchParams();
   if (options.cursor) params.set("cursor", options.cursor);
@@ -55,8 +55,8 @@ export async function GetStarredContent(token: string, options: PageOptions = {}
 export function UpdateUsername(newUsername: string, token: string) {
   return request<MessageResult>("/user", { token, method: "PUT", body: JSON.stringify({ username: newUsername }) });
 }
-export async function MakeContentPublic(token: string, contentId: string) {
-  return (await request<{ message: "public" | "private" }>("/brain/make-public", { token, method: "POST", body: JSON.stringify({ contentId }) })).message;
+export async function SetVisibility(token: string, contentId: string, sharing: ContentItem["sharing"]) {
+  return (await request<Pick<ContentItem, "sharing">>(`/content/${contentId}/visibility`, { token, method: "PUT", body: JSON.stringify({ sharing }) })).sharing;
 }
 export function postComment(token: string, shareId: string, comment: string) {
   return request<MessageResult>("/comments/" + shareId, { token, method: "POST", body: JSON.stringify({ comment }) });

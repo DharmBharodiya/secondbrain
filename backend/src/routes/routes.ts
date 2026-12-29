@@ -33,6 +33,9 @@ import { searchContent } from "../modules/search/service.js";
 import { exportConversations } from "../modules/ask/conversations.js";
 import { deleteDismissalsOf, dismissEcho, exportDismissals } from "../modules/echoes/dismissals.js";
 import { readEchoes } from "../modules/echoes/service.js";
+import { restoreContent } from "../modules/revisit/actions.js";
+import { forgetInRevisit } from "../modules/revisit/service.js";
+import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -45,11 +48,15 @@ const router = express.Router();
 
 router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, res) => {
   const userId = new mongoose.Types.ObjectId(req.userId);
-  const profile = await UserModel.findById(userId).select("username sharedQuote aiFeaturesEnabled -_id").lean();
+  const profile = await UserModel.findById(userId).select("username sharedQuote aiFeaturesEnabled -_id " + revisitSettingsProjection).lean();
   if (!profile) return res.status(401).json({ message: "User no longer exists." });
   const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
-    .select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-  const contents = rows.map(row => ({ ...toContentDTO(row), triagedAt: row.triagedAt?.toISOString() ?? null }));
+    .select(contentProjection + " revisitDoneAt revisitSnoozeCount nextRevisitAt lastRevisitShownAt").populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+  const contents = rows.map(row => ({
+    ...toContentDTO(row), triagedAt: row.triagedAt?.toISOString() ?? null,
+    revisitDoneAt: row.revisitDoneAt?.toISOString() ?? null, revisitSnoozeCount: row.revisitSnoozeCount ?? null,
+    nextRevisitAt: row.nextRevisitAt?.toISOString() ?? null, lastRevisitShownAt: row.lastRevisitShownAt?.toISOString() ?? null,
+  }));
   const ownedIds = new Set(contents.map(item => item._id));
   const stars = await StarModel.find({ userId }).select("contentId -_id").lean();
   const starredItemIds = [...new Set(stars.flatMap(star => {
@@ -60,7 +67,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
   const exportedAt = new Date().toISOString();
   res.attachment(`archive-export-${exportedAt.slice(0, 10)}.json`).set("Cache-Control", "no-store").json({
     schemaVersion: 1, exportedAt,
-    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile) },
+    profile: { username: profile.username, sharedQuote: profile.sharedQuote ?? "", aiFeaturesEnabled: aiFeaturesOn(profile), ...revisitSettings(profile) },
     contents, starredItemIds,
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
     conversations: await exportConversations(userId),
@@ -215,6 +222,18 @@ router.post("/content/:contentId/triage", AuthMiddleware, async (req: CustomRequ
   if (!await ContentModel.exists(owned)) return res.status(404).json({ message: "Content not found." });
   await markTriaged(owned);
   return res.json({ message: "Marked as seen." });
+});
+router.post("/content/:contentId/restore", AuthMiddleware, async (req: CustomRequest, res) => {
+  if (!await restoreContent(ownedContent(req))) return res.status(404).json({ message: "Content not found." });
+  return res.json({ message: "Back in your Library." });
+});
+const visibilitySchema = z.strictObject({ sharing: z.enum(["public", "private"]) });
+router.put("/content/:contentId/visibility", AuthMiddleware, async (req: CustomRequest, res) => {
+  const { sharing } = visibilitySchema.parse(req.body), owned = ownedContent(req);
+  // Setting the value it already has is not an edit, so it leaves updatedAt alone.
+  const { matchedCount } = await ContentModel.updateOne({ ...owned, sharing: { $ne: sharing } }, { $set: { sharing } });
+  if (!matchedCount && !await ContentModel.exists(owned)) return res.status(404).json({ message: "Content not found." });
+  return res.json({ sharing });
 });
 router.get("/content/inbox/count", AuthMiddleware, async (req: CustomRequest, res) => {
   res.json({ count: await ContentModel.countDocuments({ userId: new mongoose.Types.ObjectId(req.userId), ...inboxFilter() }) });
@@ -383,7 +402,7 @@ router.post(
 router.get("/star", AuthMiddleware, async (req: CustomRequest, res) => {
   const { limit, boundary } = pagination(req.query);
   const type = contentSchema.shape.type.optional().parse(req.query.type);
-  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}) }, limit, true);
+  const result = await readContentPage({ userId: new mongoose.Types.ObjectId(req.userId), archivedAt: null, ...boundary, ...(type ? { type } : {}) }, limit, true);
   res.json({ starredPosts: result.contents.map(contentId => ({ contentId })), nextCursor: result.nextCursor });
 });
 
@@ -392,9 +411,9 @@ router.get("/user", AuthMiddleware, async (req: CustomRequest, res) => {
 
   const userInfo = await UserModel.findOne({
     _id: new mongoose.Types.ObjectId(userId),
-  }).select("_id username sharedQuote aiFeaturesEnabled").lean();
+  }).select("_id username sharedQuote aiFeaturesEnabled " + revisitSettingsProjection).lean();
 
-  return res.status(200).json({ user: userInfo && { ...userInfo, aiFeaturesEnabled: aiFeaturesOn(userInfo) } });
+  return res.status(200).json({ user: userInfo && { ...userInfo, aiFeaturesEnabled: aiFeaturesOn(userInfo), ...revisitSettings(userInfo) } });
 });
 
 router.get(
@@ -404,10 +423,11 @@ router.get(
     const { limit, boundary } = pagination(req.query);
     const type = contentSchema.shape.type.optional().parse(req.query.type);
     const intent = intentSchema.optional().parse(req.query.intent);
-    const view = z.enum(["inbox", "recent"]).optional().parse(req.query.view);
+    const view = z.enum(["inbox", "recent", "archived"]).optional().parse(req.query.view);
     if (view === "recent") return res.json(await readRecentlyOpened(new mongoose.Types.ObjectId(req.userId), limit));
     res.json(await readContentPage({
-      userId: new mongoose.Types.ObjectId(req.userId), ...boundary, ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view ? inboxFilter() : {}),
+      userId: new mongoose.Types.ObjectId(req.userId), archivedAt: view === "archived" ? { $ne: null } : null,
+      ...boundary, ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view === "inbox" ? inboxFilter() : {}),
     }, limit));
   },
 );
@@ -429,6 +449,7 @@ router.delete(
         await StarModel.deleteMany({ contentId: deleted._id });
         await deleteEmbedding(deleted._id);
         await deleteDismissalsOf(new mongoose.Types.ObjectId(userId), deleted._id);
+        await forgetInRevisit(new mongoose.Types.ObjectId(userId), deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
@@ -644,6 +665,7 @@ router.get("/brain/:shareId", async (req, res) => {
   }
 });
 
+// Kept for older clients. The app uses PUT /content/:contentId/visibility, which cannot do the opposite of what was meant.
 router.post(
   "/brain/make-public/",
   AuthMiddleware,

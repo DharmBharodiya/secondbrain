@@ -5,6 +5,7 @@ import { useContext, useState } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 import Button from "../Button";
 import InboxNavButton from "./InboxNavButton";
+import RevisitNavButton from "../revisit/RevisitNavButton";
 import { Moon, Sun, Quote, X, Camera, FileImage } from "lucide-react";
 import { FolderContent } from "@/Context/FolderContext";
 
@@ -25,6 +26,7 @@ const Sidebar = ({
     setSettingsOpened,
     settingsOpened,
     setInboxOpened,
+    setRevisitOpened,
   } = useContext(AuthContext);
 
   const { folders, setFolders } = useContext(FolderContent);
@@ -63,6 +65,7 @@ const Sidebar = ({
 
   const handleFilterClick = (type: string) => {
     setInboxOpened(false); // Folders filter the library
+    setRevisitOpened(false);
     if (folders === type) {
       setFolders("all"); // deselect if already selected
     } else {
@@ -101,6 +104,9 @@ const Sidebar = ({
         ))} */}
         <div className="w-fit ml-4 mb-4">
           <InboxNavButton className="text-xl" onNavigate={() => { setSettingsOpened(false); setSettings(false); }} />
+        </div>
+        <div className="w-fit ml-4 mb-4">
+          <RevisitNavButton className="text-xl" onNavigate={() => { setSettingsOpened(false); setSettings(false); }} />
         </div>
         <div className="max-w-fit relative ml-4 mb-4">
           <div className="group max-w-fit ">

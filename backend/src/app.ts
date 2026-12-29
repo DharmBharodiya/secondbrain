@@ -7,6 +7,7 @@ import multer from "multer";
 import { env } from "./config/env.js";
 import { router } from "./routes/routes.js";
 import { askRouter } from "./modules/ask/ask.routes.js";
+import { revisitRouter } from "./modules/revisit/revisit.routes.js";
 import { getLogger, requestError } from "./logger.js";
 import { requestLogging } from "./middlewares/requestLogging.js";
 import type { Logger } from "pino";
@@ -26,7 +27,7 @@ export function buildApp(options: { logger?: Logger } = {}) {
     const ready = mongoose.connection.readyState === 1;
     res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
   });
-  app.use("/api/v1", router, askRouter);
+  app.use("/api/v1", router, askRouter, revisitRouter);
   app.use((_req, res) => {
     sendError(res, 404, "not_found", "Route not found.");
   });

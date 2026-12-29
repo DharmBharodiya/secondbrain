@@ -32,6 +32,7 @@ export const lookupLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, li
 export const searchLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 60, keyGenerator: userKey });
 // Asked for every few seconds after a save until the new item is embedded, and each time an item is opened.
 export const echoesLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 60, keyGenerator: userKey });
+export const revisitLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 120, keyGenerator: userKey });
 export const openedLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 300, keyGenerator: userKey });
 // Turning AI features on re-embeds the whole library. Turning them off is never limited.
 export const aiSettingLimiter = rateLimit({

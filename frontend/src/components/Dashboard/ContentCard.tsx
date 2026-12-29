@@ -6,8 +6,10 @@ import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import IntentEditor from "./IntentEditor";
+import ArchivedBadge from "../ui/ArchivedBadge";
 import RelatedItems from "../echoes/RelatedItems";
-import { useDeleteContent, useToggleVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
+import { useDeleteContent, useSetVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
+import { useRestoreContent } from "../../hooks/useRevisit";
 import { displayTitle } from "../../lib/content";
 
 import type { ContentItem, Tag } from "../../api/types";
@@ -21,8 +23,9 @@ const ContentCard = ({
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
   const pubOrPriv = content.sharing;
-  const visibility = useToggleVisibility();
+  const visibility = useSetVisibility();
   const refresh = useRefreshPreview();
+  const restore = useRestoreContent();
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
@@ -56,8 +59,16 @@ const ContentCard = ({
   const handlePublic = async (contentId: string) => {
     if (!token) return;
     setError("");
-    try { await visibility.mutateAsync({ token, contentId }); }
+    // The opposite of what is on screen, even if the item was changed elsewhere in the meantime.
+    try { await visibility.mutateAsync({ token, contentId, sharing: pubOrPriv === "public" ? "private" : "public" }); }
     catch (error) { setError(error instanceof Error ? error.message : "Unable to update visibility."); }
+  };
+
+  const handleRestore = async () => {
+    if (!token || restore.isPending) return;
+    setError("");
+    try { await restore.mutateAsync({ token, contentId: content._id }); }
+    catch (error) { setError(error instanceof Error ? error.message : "Unable to restore this item."); }
   };
 
   const { theme } = useContext(AuthContext);
@@ -86,6 +97,10 @@ const ContentCard = ({
                 day: "numeric",
               })}
             </p>
+            {content.archivedAt && <div className="mb-3 flex items-center gap-3">
+              <ArchivedBadge />
+              <button type="button" className="min-h-11 cursor-pointer text-sm text-orange-700 underline" disabled={!token || restore.isPending} onClick={() => { void handleRestore(); }}>Restore to Library</button>
+            </div>}
             <h1 className="text-4xl font-advercase">{displayTitle(content)}</h1>
             <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
             <IntentEditor key={content._id} content={content} />
