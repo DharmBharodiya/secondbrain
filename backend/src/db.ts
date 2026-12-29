@@ -3,6 +3,7 @@ import { Schema, model } from "mongoose";
 import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
 import { DEFAULT_REVISIT_SIZE, revisitActions, revisitReasons, revisitSizes } from "./shared/revisit.js";
+import { TRAIL_DESCRIPTION_MAX, TRAIL_NOTE_MAX, TRAIL_STEPS_MAX, TRAIL_TITLE_MAX, trailVisibilities } from "./shared/trails.js";
 import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
@@ -186,6 +187,25 @@ const RevisitDaySchema = new Schema({
 RevisitDaySchema.index({ userId: 1, date: 1 }, { name: "revisit_days_owner_date", unique: true });
 RevisitDaySchema.index({ createdAt: 1 }, { name: "revisit_days_ttl", expireAfterSeconds: REVISIT_DAY_TTL_SECONDS });
 
+// An ordered list of the owner's items with notes. The slug is the public link, and works only while the trail is public.
+const TrailSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  title: { type: String, required: true, maxlength: TRAIL_TITLE_MAX },
+  description: { type: String, default: "", maxlength: TRAIL_DESCRIPTION_MAX },
+  slug: { type: String, required: true },
+  visibility: { type: String, enum: trailVisibilities, default: "private" },
+  steps: {
+    type: [new Schema({
+      contentId: { type: Schema.Types.ObjectId, ref: "Content", required: true },
+      note: { type: String, default: "", maxlength: TRAIL_NOTE_MAX },
+    }, { _id: false })],
+    validate: (steps: unknown[]) => steps.length <= TRAIL_STEPS_MAX,
+  },
+  publishedAt: { type: Date, default: null }, // Null while private.
+}, { timestamps: true });
+TrailSchema.index({ userId: 1, updatedAt: -1 }, { name: "trails_owner_recent" });
+TrailSchema.index({ slug: 1 }, { name: "trails_slug", unique: true });
+
 const StarredSchema = new mongoose.Schema({
   contentId: {
     type: mongoose.Types.ObjectId,
@@ -256,6 +276,7 @@ const EmbeddingModel = model("Embedding", EmbeddingSchema, "embeddings");
 const ConversationModel = model("Conversation", ConversationSchema, "conversations");
 const EchoDismissalModel = model("EchoDismissal", EchoDismissalSchema, "echo_dismissals");
 const RevisitDayModel = model("RevisitDay", RevisitDaySchema, "revisit_days");
+const TrailModel = model("Trail", TrailSchema, "trails");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -269,6 +290,7 @@ export {
   ConversationModel,
   EchoDismissalModel,
   RevisitDayModel,
+  TrailModel,
   LinkModel,
   TagModel,
   StarModel,

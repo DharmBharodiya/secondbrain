@@ -36,6 +36,7 @@ import { readEchoes } from "../modules/echoes/service.js";
 import { restoreContent } from "../modules/revisit/actions.js";
 import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
+import { exportTrails, forgetInTrails } from "../modules/trails/service.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -72,6 +73,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
     conversations: await exportConversations(userId),
     echoDismissals: await exportDismissals(userId),
+    trails: await exportTrails(userId),
   });
 });
 
@@ -450,6 +452,7 @@ router.delete(
         await deleteEmbedding(deleted._id);
         await deleteDismissalsOf(new mongoose.Types.ObjectId(userId), deleted._id);
         await forgetInRevisit(new mongoose.Types.ObjectId(userId), deleted._id);
+        await forgetInTrails(new mongoose.Types.ObjectId(userId), deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {

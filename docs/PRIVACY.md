@@ -6,7 +6,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | --- | --- |
 | Google Gemini | Item text, search queries and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
-| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, and jobs. |
+| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, trails, and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
 
@@ -28,14 +28,14 @@ Turning it back on queues their items again, three seconds apart. Opting out can
 
 Settings → **Delete account** (`DELETE /user`) asks for the current password and the phrase `delete my account`, and is limited to five attempts per 15 minutes per user. It cannot be undone.
 
-**At once:** every session ends, sign-in stops working, the public board and its comments return 404, and nothing more is sent to Gemini.
+**At once:** every session ends, sign-in stops working, the public board, its comments and public trails return 404, and nothing more is sent to Gemini.
 
 **In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes:
 
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
 - tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
-- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, their Revisit lists, and jobs that name them
+- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, their Revisit lists, their trails, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
 
@@ -76,6 +76,8 @@ These are joined into one text of at most 2,000 characters ([`documentText.ts`](
 **Echoes** (related items) compares the vectors already stored for one user with each other and sends nothing to Gemini. When a user marks two items as not related, the two item IDs and the date are kept in `echo_dismissals` until either item or the account is deleted. The data export includes them.
 
 **Revisit** (the daily list) is worked out on the server from fixed rules and stored vectors, and sends nothing to Gemini. Archive keeps the lists of the last seven days in `revisit_days` (item IDs, the reason shown, which can name another item, and what the user chose), and on each item when it was last shown, snoozed until, marked as done or archived. It also stores the time zone the browser reports, to know when the user's day starts. Deleting an item removes it from the lists; deleting the account removes the lists. The data export includes these dates and settings, but not the lists.
+
+**Trails** are stored in `trails`: title, description, the chosen items and the notes about them. They are private until published, and nothing in them is sent to Gemini. A published trail can be read by anyone with its link, whether or not the board is shared; see [TRAILS.md](TRAILS.md) for exactly what it shows. Deleting an item removes it from its owner's trails; deleting the account removes the trails, and their links stop working at once. The data export includes them.
 
 Unchanged text is not sent again. To stop sending anything to Gemini for all users, remove `GEMINI_API_KEY` and restart: search then uses words only, and Ask is unavailable. Embedding jobs stay queued and run if a key is added later.
 
