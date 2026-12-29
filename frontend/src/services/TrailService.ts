@@ -1,5 +1,5 @@
 import { request } from "../api/client";
-import type { MessageResult } from "../api/types";
+import type { MessageResult, PublicTrail } from "../api/types";
 import type { Trail, TrailStepInput, TrailSummary, TrailVisibility } from "../../../backend/src/shared/trails";
 
 type TrailResult = { trail: Trail };
@@ -24,4 +24,7 @@ export async function SetTrailVisibility(token: string, id: string, visibility: 
 }
 export function DeleteTrail(token: string, id: string) {
   return request<MessageResult>(`/trails/${id}`, { token, method: "DELETE" });
+}
+export async function GetPublicTrail(slug: string, signal?: AbortSignal) {
+  return (await request<{ trail: PublicTrail }>(`/public/trails/${encodeURIComponent(slug)}`, { token: null, signal })).trail;
 }

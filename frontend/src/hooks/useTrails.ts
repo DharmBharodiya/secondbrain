@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TRAIL_STEPS_MAX, type Trail, type TrailVisibility } from "../../../backend/src/shared/trails";
 import { invalidateContent } from "../api/contentCache";
+import { ApiError } from "../api/client";
 import { TrailDraftStore } from "../api/trailDraft";
 import type { ContentItem } from "../api/types";
-import { CreateTrail, DeleteTrail, GetTrail, GetTrails, SaveTrailSteps, SetTrailVisibility, UpdateTrail } from "../services/TrailService";
+import { CreateTrail, DeleteTrail, GetPublicTrail, GetTrail, GetTrails, SaveTrailSteps, SetTrailVisibility, UpdateTrail } from "../services/TrailService";
 
 const trailKey = (token: string, id: string) => ["trail", token, id];
 /** Stores a trail the API just returned, and refreshes what else shows it. */
@@ -67,6 +68,12 @@ export const useAddToTrail = () => {
     onSuccess: ({ trail }, { token }) => putTrail(client, token, trail),
   });
 };
+
+// A private or unknown trail stays that way, so only other failures are worth another try.
+export const usePublicTrail = (slug: string) => useQuery({
+  queryKey: ["publicTrail", slug], queryFn: ({ signal }) => GetPublicTrail(slug, signal),
+  retry: (failures, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failures < 3,
+});
 
 /** The editor's working copy of a trail, saved as it changes. */
 export function useTrailDraft(token: string, trail: Trail) {

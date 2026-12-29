@@ -1,11 +1,12 @@
 import { displayTitle } from "../lib/content";
+import { itemCount } from "../lib/trails";
 import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import ContentPreview from "../features/content/ContentPreview";
 import { ApiError } from "../api/client";
 import { useContext, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
 import Button from "../components/Button";
 import { motion } from "framer-motion";
@@ -72,6 +73,15 @@ const ShareBoard = () => {
           <div className="bg-accent-fill text-on-accent p-4"><h2 className="font-semibold">Comments</h2></div>
           <div className="flex-1 min-h-0 overflow-auto">{shareId && <Suspense fallback={<Loading message="Loading panel..." />}><CommentsPage shareId={shareId} /></Suspense>}</div>
         </Modal>
+
+        {!!result?.trails?.length && <section aria-labelledby="board-trails" className="mx-auto w-full max-w-6xl px-4 md:px-6 pb-8">
+          <h2 id="board-trails" className="mb-3 font-advercase text-xl">Trails</h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {result.trails.map(trail => <li key={trail.slug} className="min-w-0"><Link to={`/t/${trail.slug}`} className="flex h-full min-h-14 flex-col justify-center rounded-2xl border border-gray-500 px-4 py-3 hover:border-accent-ink">
+              <span className="font-semibold wrap-anywhere">{trail.title}</span>{" "}<span className="text-sm">{itemCount(trail.stepCount)}</span>
+            </Link></li>)}
+          </ul>
+        </section>}
 
         <div className="w-full flex justify-center items-center px-4 md:px-6 pb-8 md:pb-12">
           {isError ? (

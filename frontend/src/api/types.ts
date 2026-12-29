@@ -1,4 +1,5 @@
 import type { Intent } from "../lib/intents";
+import type { PublicTrailSummary } from "../../../backend/src/shared/trails";
 import type { RevisitSettings } from "../../../backend/src/shared/revisit";
 export type ContentType = "youtube" | "twitter" | "instagram" | "article" | "spotify" | "note" | "quote" | "default" | "pinterest" | "image";
 export interface Tag { _id: string; title: string }
@@ -19,7 +20,9 @@ export interface MessageResult { message: string }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: "hybrid" | "lexical" }
 export interface UserSummary { _id: string; username: string; sharedQuote?: string; aiFeaturesEnabled?: boolean; revisitEnabled?: boolean; revisitPerDay?: RevisitSettings["revisitPerDay"]; timeZone?: string | null }
 export interface UserResult { user: UserSummary | null }
-export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote"> }
+// An API from before Trails sends no list of them.
+export interface PublicBoard { content: ContentItem[]; shareQuote: Pick<UserSummary, "username" | "sharedQuote">; trails?: PublicTrailSummary[] }
+export interface PublicTrail { title: string; description: string; username: string; steps: { item: ContentItem; note: string }[] }
 export interface CommentItem { _id: string; comment: string; userId: string; shareId: string; createdAt: string }
 export interface BoardState { enabled: boolean; path: string | null }
 export type SharingResponse = BoardState & MessageResult;
