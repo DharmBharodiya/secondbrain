@@ -80,7 +80,7 @@ const MobileSidebar = ({
 
   return (
     <div
-      className={`fixed top-0 left-0 w-full h-screen ${theme === "dark" ? "bg-black" : "bg-white"} px-4 py-3 flex flex-col justify-between items-center z-9999`}
+      className="fixed top-0 left-0 w-full h-screen bg-page text-ink px-4 py-3 flex flex-col justify-between items-center z-9999"
     >
       <div className="w-[80%] mt-6 flex justify-between items-center">
         <NavLink to="/" className="flex justify-center items-center">
@@ -90,14 +90,14 @@ const MobileSidebar = ({
             alt="logo"
           />{" "}
           <h1
-            className={`${theme === "dark" ? "text-white" : "text-black"} font-advercase text-2xl`}
+            className="font-advercase text-2xl"
           >
             Archive
           </h1>
         </NavLink>
         <div className="flex justify-center items-center">
           <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="cursor-pointer">
-            <X className="w-8 h-8 text-orange-600" />
+            <X className="w-8 h-8 text-accent-ink" />
           </button>
         </div>
       </div>
@@ -111,7 +111,7 @@ const MobileSidebar = ({
         <div className="max-w-fit relative ml-4 mb-4">
           <div className="group max-w-fit ">
             <button
-              className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-3xl"
+              className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-3xl"
               onClick={() => {
                 setFolders("all");
                 setSubMenuOpen((prev) => !prev);
@@ -119,7 +119,7 @@ const MobileSidebar = ({
             >
               <p>folders</p>
             </button>
-            <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+            <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </div>
           {subMenuOpen && (
             <div className="mt-3 ml-4 transition-all duration-300">
@@ -134,7 +134,7 @@ const MobileSidebar = ({
                     </div>
                     <h1
                       className={
-                        folders === "image" ? "text-orange-600" : "text-black"
+                        folders === "image" ? "text-accent-ink" : ""
                       }
                     >
                       images
@@ -151,7 +151,7 @@ const MobileSidebar = ({
                     </div>
                     <h1
                       className={
-                        folders === "instagram" ? "text-orange-600" : ""
+                        folders === "instagram" ? "text-accent-ink" : ""
                       }
                     >
                       instagram
@@ -167,7 +167,7 @@ const MobileSidebar = ({
                       <X className="size-4" />
                     </div>
                     <h1
-                      className={folders === "twitter" ? "text-orange-600" : ""}
+                      className={folders === "twitter" ? "text-accent-ink" : ""}
                     >
                       twitter
                     </h1>
@@ -182,7 +182,7 @@ const MobileSidebar = ({
                       <Quote className="size-4" />
                     </div>
                     <h1
-                      className={folders === "quote" ? "text-orange-600" : ""}
+                      className={folders === "quote" ? "text-accent-ink" : ""}
                     >
                       quotes
                     </h1>
@@ -194,29 +194,29 @@ const MobileSidebar = ({
         </div>
         <div className="w-fit relative group ml-4 mb-4">
           <button
-            className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-3xl"
+            className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-3xl"
             onClick={handleStarred}
           >
             {starredOpened ? (
-              <p className="text-orange-500">back to dashboard</p>
+              <p className="text-accent-ink">back to dashboard</p>
             ) : (
               <p>starred</p>
             )}
           </button>
-          <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+          <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
         </div>
         <div className="w-fit relative group ml-4 mb-4">
           <button
-            className="hover:text-orange-600 transition-all duration-75 cursor-pointer font-semibold text-3xl"
+            className="hover:text-accent-ink transition-all duration-75 cursor-pointer font-semibold text-3xl"
             onClick={handleSettings}
           >
             {settingsOpened ? (
-              <p className="text-orange-500">back to dashboard</p>
+              <p className="text-accent-ink">back to dashboard</p>
             ) : (
               <p>settings</p>
             )}
           </button>
-          <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
+          <div className="border-2 z-10 border-accent-ink absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
         </div>
         <button aria-label="Toggle theme" className="ml-3 cursor-pointer" onClick={handleTheme}>
           {theme === "dark" ? <Sun /> : <Moon />}

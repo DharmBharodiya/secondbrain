@@ -57,3 +57,10 @@ jobs:
           npm run lint
           npm test
           npm run build
+      - name: Install Chromium for the contrast checks
+        working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Check color contrast in light and dark mode
+        working-directory: frontend
+        # Offline: builds the frontend and answers every API request from e2e/mockApi.ts.
+        run: npm run e2e:contrast

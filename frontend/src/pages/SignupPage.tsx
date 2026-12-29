@@ -86,10 +86,10 @@ const SignupPage = () => {
             >
               Sign Up
             </button>
-            <p className={`text-sm text-center ${status === "error" ? "text-red-600" : "text-green-600"}`}>{message}</p>
+            <p className={`text-sm text-center ${status === "error" ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}>{message}</p>
             <p className="text-sm text-center mt-2">
               already an user →
-              <NavLink to="/login" className="text-orange-600">
+              <NavLink to="/login" className="text-accent-ink">
                 login
               </NavLink>
             </p>

@@ -74,6 +74,30 @@
   --font-advercase: "Advercase", serif;
 }
 
+/* AuthProvider sets data-theme on <html>, so dialogs drawn outside the app root follow it too. The system setting is not used. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+:root {
+  --page: #fff;
+  --ink: #000;
+  /* Text and lines on the page. Also at least 4.5:1 on the gray dashboard background. */
+  --accent-ink: #bf3200;
+  /* Buttons and badges. The same in both themes. */
+  --accent-fill: var(--color-orange-700);
+  --on-accent: #fff;
+}
+[data-theme="dark"] {
+  --page: #000;
+  --ink: #fff;
+  --accent-ink: var(--color-orange-400);
+}
+@theme inline {
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+}
+
 .dashboard-header { display: grid; gap: 12px; min-width: 0; max-width: 100%; margin-bottom: 16px; order: 0; }
 .dashboard-topbar { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 4px; align-items: center; }
 .dashboard-mobile-navigation { display: contents; }

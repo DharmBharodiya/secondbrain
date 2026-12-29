@@ -68,8 +68,8 @@ const ShareBoard = () => {
 
         <Modal open={commentsOpen} onOpenChange={setCommentsOpen} title="Board comments"
           className="fixed bottom-20 md:bottom-24 right-4 md:right-6 w-[calc(100vw-2rem)] md:w-96 h-96 bg-white text-black rounded-lg shadow-2xl z-[50001] flex flex-col overflow-hidden"
-          trigger={<button className="bg-orange-600 rounded-full p-3 flex gap-2 items-center fixed bottom-6 right-4 md:bottom-10 md:right-6 shadow-xl z-50 text-white"><MessageCircle className="w-6 h-6" />Comments</button>}>
-          <div className="bg-orange-500 text-white p-4"><h2 className="font-semibold">Comments</h2></div>
+          trigger={<button className="bg-accent-fill rounded-full p-3 flex gap-2 items-center fixed bottom-6 right-4 md:bottom-10 md:right-6 shadow-xl z-50 text-on-accent"><MessageCircle className="w-6 h-6" />Comments</button>}>
+          <div className="bg-accent-fill text-on-accent p-4"><h2 className="font-semibold">Comments</h2></div>
           <div className="flex-1 min-h-0 overflow-auto">{shareId && <Suspense fallback={<Loading message="Loading panel..." />}><CommentsPage shareId={shareId} /></Suspense>}</div>
         </Modal>
 
@@ -118,7 +118,7 @@ const ShareBoard = () => {
                       </h1>
                     </div>
                     {content.link ? (
-                      <div className="w-fit bottom-10 right-4 absolute flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions justify-center items-center bg-orange-600/90 rounded-lg text-xs pr-10 py-2 px-3">
+                      <div className="w-fit bottom-10 right-4 absolute flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 card-actions justify-center items-center bg-accent-fill text-on-accent rounded-lg text-xs pr-10 py-2 px-3">
                         <a href={content.link} target="_blank">
                           {content.link.slice(8, 18)}...
                           <ArrowUpRight className="w-4 float-right absolute top-1 right-4" />

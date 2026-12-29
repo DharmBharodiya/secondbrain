@@ -94,8 +94,8 @@ export default function ContentForm({ handleClick, showClose = true, initialValu
         </Select>
         {link && <Textarea label="Add your thoughts.." placeholder="Add your thoughts.." value={notes} maxLength={5000} onChange={event => setNotes(event.target.value)} className="mt-2 w-full rounded-md border p-2" />}
       </details>
-      <button type="submit" disabled={mutation.isPending || succeeded} className="flex w-full justify-center rounded-md bg-orange-600 px-3 py-2 text-white">add to your archive<ResponsiveImage className="ml-2 h-6 w-6" name="white-logo" sizes="32px" alt="logo" /></button>
-      {message && <p role={succeeded ? "status" : "alert"} className={`text-center text-sm ${succeeded ? "text-green-600" : "text-red-600"}`}>{message}</p>}
+      <button type="submit" disabled={mutation.isPending || succeeded} className="flex w-full justify-center rounded-md bg-accent-fill px-3 py-2 text-on-accent">add to your archive<ResponsiveImage className="ml-2 h-6 w-6" name="white-logo" sizes="32px" alt="logo" /></button>
+      {message && <p role={succeeded ? "status" : "alert"} className={`text-center text-sm ${succeeded ? "text-green-700" : "text-red-600"}`}>{message}</p>}
     </form>
   </div>;
 }

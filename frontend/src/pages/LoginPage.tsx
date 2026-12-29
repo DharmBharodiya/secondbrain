@@ -165,12 +165,12 @@ const LoginPage = () => {
               {loginMutation.isPending ? "Logging in..." : "Log In"}
             </button>
             {error && (
-              <p className="text-sm text-red-500 text-center mt-2 font-medium">
+              <p className="text-sm text-red-700 dark:text-red-400 text-center mt-2 font-medium">
                 {error}
               </p>
             )}
             {message && (
-              <p className="text-sm text-green-500 text-center mt-2 font-medium">
+              <p className="text-sm text-green-700 dark:text-green-400 text-center mt-2 font-medium">
                 {message}
               </p>
             )}
@@ -178,7 +178,7 @@ const LoginPage = () => {
               className={`text-sm text-center mt-4 ${theme === "dark" ? "text-white" : "text-black"}`}
             >
               new →{" "}
-              <NavLink to="/signup" className="text-orange-600">
+              <NavLink to="/signup" className="text-accent-ink">
                 {" "}
                 register yourself
               </NavLink>

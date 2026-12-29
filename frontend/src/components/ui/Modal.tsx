@@ -30,7 +30,7 @@ export default function Modal({ open, onOpenChange, title, children, trigger, cl
           onClosed?.();
         }}>
         <Dialog.Title className="sr-only">{title}</Dialog.Title>
-        <Dialog.Close asChild><button type="button" aria-label={`Close ${title}`} className="absolute top-2 right-2 z-50 rounded-full bg-orange-600 text-white p-2"><X size={18} /></button></Dialog.Close>
+        <Dialog.Close asChild><button type="button" aria-label={`Close ${title}`} className="absolute top-2 right-2 z-50 rounded-full bg-accent-fill text-on-accent p-2"><X size={18} /></button></Dialog.Close>
         {children}
       </Dialog.Content>
     </Dialog.Portal>

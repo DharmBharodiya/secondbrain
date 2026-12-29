@@ -13,8 +13,8 @@ type ButtonProps = {
 
 const styles = {
   base: "px-4 py-2 rounded-full cursor-pointer",
-  orange: "bg-orange-500 text-white",
-  normal: "bg-transparent text-black",
+  orange: "bg-accent-fill text-on-accent",
+  normal: "bg-transparent text-ink",
   white: "bg-white text-orange-500",
   cta: "bg-orange-500 text-white",
   dark: "text-white bg-transparent",
@@ -35,7 +35,7 @@ const Button = ({
     whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>{text}{children}</MotionLink>;
   return (
     <motion.button
-      className={`${styles.base} ${variantStyles} ${extraStyles && extraStyles} whitespace-nowrap`}
+      className={`${styles.base} ${variantStyles} ${extraStyles ?? ""} whitespace-nowrap`}
       onClick={clickEvent}
       whileHover={{ scale: 1.03 }}
       whileTap={{ scale: 0.97 }}

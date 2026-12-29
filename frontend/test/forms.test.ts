@@ -30,7 +30,7 @@ it("Enter submits login", async () => {
   await user.type(screen.getByPlaceholderText("Enter your password"), "password{Enter}");
   await waitFor(() => expect(request).toHaveBeenCalledWith("/signin", expect.objectContaining({ method: "POST" })));
 });
-it.each([[false, "Error-free update", "text-green-600"], [true, "Saved successfully? No", "text-red-600"]] as const)(
+it.each([[false, "Error-free update", "text-green-700"], [true, "Saved successfully? No", "text-red-600"]] as const)(
   "edit feedback uses explicit status rather than message words (failure: %s)", async (failure, message, color) => {
     if (failure) vi.mocked(request).mockRejectedValue(new Error(message));
     else vi.mocked(request).mockResolvedValue({ message });

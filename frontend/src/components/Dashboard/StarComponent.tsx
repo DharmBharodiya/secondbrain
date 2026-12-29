@@ -14,7 +14,7 @@ const StarComponent = ({ contentId }: { contentId: string }) => {
       key[0] === "starredContent" ? contentItems(data).some(item => item._id === contentId)
         : data?.pages.some(page => page.starredIds?.includes(contentId)) === true)));
   return <>
-    <button aria-label={starred ? "Unstar content" : "Star content"} className={`text-2xl ${starred ? "text-amber-800" : "text-blacks"}`}
+    <button aria-label={starred ? "Unstar content" : "Star content"} className={`text-2xl ${starred ? "text-amber-800 dark:text-amber-400" : ""}`}
       aria-pressed={starred} disabled={!token || mutation.isPending}
       onClick={() => { if (token) mutation.mutate({ token, contentId }); }}>★</button>
     {mutation.isError && <span role="alert">{mutation.error instanceof Error ? mutation.error.message : "Unable to update star."}</span>}
