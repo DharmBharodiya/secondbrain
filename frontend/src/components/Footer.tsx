@@ -17,7 +17,7 @@ const Footer = () => {
           className={`font-advercase font-semibold text-4xl md:text-6xl mb-2 text-center ${theme === "dark" ? "text-black" : "text-black"}`}
         >
           A home for <br /> your{" "}
-          <span className="italic text-orange-500">mind.</span>
+          <span className="italic text-orange-600">mind.</span>
         </h1>
         <p
           className={`mb-6 text-center w-[55%] md:w-[45%] mt-3 text-sm md:text-md ${theme === "dark" ? "text-black" : "text-black"}`}

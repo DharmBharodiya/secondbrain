@@ -119,7 +119,7 @@ const ContentCard = ({
               <div className="flex flex-wrap gap-2">
                 {content.tags &&
                   content.tags.map((tag: Tag) => (
-                    <div key={tag._id} className="text-white bg-orange-600 rounded-full px-4 text-center font-semibold text-sm py-1 flex w-fit">
+                    <div key={tag._id} className="text-on-accent bg-accent-fill rounded-full px-4 text-center font-semibold text-sm py-1 flex w-fit">
                       {tag.title}
                     </div>
                   ))}
@@ -131,35 +131,35 @@ const ContentCard = ({
           <div>
             {content.link && (
               <div className="w-fit relative group mr-2">
-                <a href={content.link} className="text-orange-600">
+                <a href={content.link} className="text-orange-700">
                   visit resource
                 </a>
                 <div className="border-2 z-10 border-orange-600 absolute w-full -left-30 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
               </div>
             )}
           </div>
-          {content.link && <h1 className="text-sm text-orange-600">⬤</h1>}
+          {content.link && <h1 className="text-sm text-orange-700">⬤</h1>}
           <button
             className="w-fit relative group ml-2 cursor-pointer"
             aria-label="Delete content" disabled={deleteContentMutation.isPending}
             onClick={() => handleDelete(content)}
           >
-            <Trash className="w-4 text-orange-600" />
+            <Trash className="w-4 text-orange-700" />
             <div className="border-2 border-orange-600 absolute w-full -right-4 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </button>
-          <h1 className="text-sm text-orange-600 ml-2">⬤</h1>
+          <h1 className="text-sm text-orange-700 ml-2">⬤</h1>
           <button
             className="w-fit relative group ml-2 cursor-pointer"
             aria-label="Toggle visibility" disabled={visibility.isPending}
             onClick={() => handlePublic(content._id)}
           >
-            <h1 className="text-orange-500">{pubOrPriv}</h1>
+            <h1 className="text-orange-700">{pubOrPriv}</h1>
             <div className="border-2 border-orange-600 absolute w-full -right-4 opacity-0 group-hover:left-0 group-hover:opacity-100 transition-all duration-400 "></div>
           </button>
         </div>
         <div className="absolute top-0 right-12">
           <button
-            className="bg-orange-500 hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-white text-4xl mr-2"
+            className="bg-accent-fill hover:scale-104 transition-all duration-100 rounded-full p-2 cursor-pointer shadow-orange-500 shadow-xl font-semibold flex justify-center items-center text-on-accent text-4xl mr-2"
             aria-label="Edit content" onClick={handleEdit}
           >
             <Edit2Icon />

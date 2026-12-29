@@ -203,21 +203,21 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
       )}
 
       <section id="export-data" className="ml-10 mb-12">
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">Your data:</h2>
+        <h2 className="text-orange-700 text-lg font-semibold mb-3">Your data:</h2>
         <button ref={exportButton} type="button" aria-label="Export my data" disabled={!token || exportMutation.isPending}
-          className="text-white bg-orange-500 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          className="text-on-accent bg-accent-fill px-4 py-2 rounded-md cursor-pointer hover:bg-orange-800 transition-colors"
           onClick={() => { void handleExport(); }}>{exportMutation.isPending ? "Exporting..." : "Export my data"}</button>
       </section>
 
       <section ref={aiSection} className="ml-10 mb-12 max-w-md">
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">AI features:</h2>
+        <h2 className="text-orange-700 text-lg font-semibold mb-3">AI features:</h2>
         {/* Disabled until the saved choice is known. */}
         <AiFeaturesField checked={aiMutation.isPending ? aiMutation.variables.aiFeaturesEnabled : aiFeaturesEnabled ?? false}
           disabled={!token || aiFeaturesEnabled === undefined || aiMutation.isPending} onChange={enabled => { void handleAiFeatures(enabled); }} />
       </section>
 
       <section ref={revisitSection} className="ml-10 mb-12 max-w-md">
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">Revisit:</h2>
+        <h2 className="text-orange-700 text-lg font-semibold mb-3">Revisit:</h2>
         {/* Disabled until the saved choice is known. */}
         <RevisitFields value={{ revisitEnabled: false, revisitPerDay: 5, ...revisit, ...(revisitMutation.isPending ? revisitMutation.variables.settings : {}) }}
           disabled={!token || !revisit || revisitMutation.isPending} onChange={change => { void handleRevisit(change); }} />
@@ -225,7 +225,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
 
       {/* Update Username Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdate(); }}>
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">
+        <h2 className="text-orange-700 text-lg font-semibold mb-3">
           Update username:
         </h2>
         <Input label="Username"
@@ -237,7 +237,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
           onChange={(e) => setTheUsername(e.target.value)}
         />
         <button
-          className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          className="text-on-accent bg-accent-fill w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-800 transition-colors"
           type="submit" disabled={updateMutation.isPending}
         >
           Update Username
@@ -248,7 +248,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
       <form ref={taglineForm} className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdateSharedQuote(); }}>
         <BoardTaglineField value={sharedQuote} onChange={setSharedQuote} />
         <button
-          className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          className="text-on-accent bg-accent-fill w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-800 transition-colors"
           type="submit" disabled={quoteMutation.isPending}
         >
           Update Quote
@@ -257,7 +257,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
 
       {/* Update Password Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdatePassword(); }}>
-        <h2 className="text-orange-500 text-lg font-semibold mb-3">
+        <h2 className="text-orange-700 text-lg font-semibold mb-3">
           Update password:
         </h2>
         <div className="space-y-3">
@@ -287,7 +287,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
           />
         </div>
         <button
-          className="text-white bg-orange-500 w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-600 transition-colors"
+          className="text-on-accent bg-accent-fill w-full md:w-48 px-4 py-2 rounded-md cursor-pointer hover:bg-orange-800 transition-colors"
           type="submit" disabled={passwordMutation.isPending}
         >
           Update Password

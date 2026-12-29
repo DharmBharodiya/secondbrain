@@ -1,0 +1,120 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import type { RunOptions } from "axe-core";
+import { mockApi } from "./mockApi";
+
+const phone = { width: 390, height: 844 }, desktop = { width: 1280, height: 800 };
+// Text scrolled out of sight inside a panel is not measured, so these fit everything on screen.
+const tallPhone = { width: 390, height: 3000 }, tallDesktop = { width: 1280, height: 3000 };
+const themes = ["light", "dark"] as const;
+type Scene = [name: string, viewport: typeof phone, path: string, prepare: (page: Page) => Promise<void>, scope?: string];
+
+const dialog = "[role=dialog]";
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+const openMenu = async (page: Page) => { await button(page, "Open menu").click(); await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible(); };
+const loaded = async (page: Page) => { await expect(page.getByRole("heading", { name: "Owner's Dashboard" })).toBeVisible(); await expect(page.locator("article")).toHaveCount(3); };
+const heading = (name: string | RegExp) => async (page: Page) => { await expect(page.getByRole("heading", { name }).first()).toBeVisible(); };
+const openSettings = async (page: Page) => {
+  await loaded(page); await button(page, "Edit in Settings").click();
+  await expect(page.getByRole("heading", { name: "Delete account" })).toBeAttached();
+};
+const openAsk = async (page: Page) => { await loaded(page); await button(page, "Ask Archive").click(); await expect(page.getByRole("textbox", { name: "Ask about your saved items" })).toBeVisible(); };
+const openAnswer = async (page: Page) => {
+  await openAsk(page); await page.getByRole("textbox", { name: "Ask about your saved items" }).fill("What about light?"); await button(page, "Ask").click();
+  await expect(page.getByRole("list", { name: "Sources" })).toBeVisible();
+};
+const openPalette = async (page: Page) => { await loaded(page); await button(page, "Command palette").click(); await expect(page.getByRole("option", { name: "Library" })).toBeVisible(); };
+const openRevisit = async (page: Page) => {
+  await loaded(page); await openMenu(page); await button(page, /^Revisit/).click();
+  await expect(button(page, "Let go: A note about light")).toBeVisible();
+};
+const openDetails = async (page: Page) => { await loaded(page); await button(page, "Open A note about light").click(); await expect(page.getByTestId("content-detail")).toBeVisible(); };
+
+const scenes: Scene[] = [
+  ["dashboard, phone", tallPhone, "/dashboard", loaded],
+  ["dashboard, desktop", tallDesktop, "/dashboard", async page => { await loaded(page); await button(page, "folders").click(); await button(page, "images").click(); }],
+  ["mobile menu", phone, "/dashboard", async page => { await loaded(page); await openMenu(page); for (const badge of ["inbox-badge", "revisit-badge"]) await expect(page.getByRole("dialog").getByTestId(badge)).toBeVisible(); }, dialog],
+  ["mobile menu, folder chosen", phone, "/dashboard", async page => {
+    await loaded(page); await openMenu(page); await button(page, "folders").click(); await button(page, "images").click();
+    await openMenu(page); await button(page, "folders").click(); await button(page, "twitter").hover();
+  }, dialog],
+  ["mobile menu, Inbox open", phone, "/dashboard", async page => { await loaded(page); await openMenu(page); await button(page, /^Inbox/).click(); await openMenu(page); }, dialog],
+  ["mobile menu, Revisit open and hovered", phone, "/dashboard", async page => { await openRevisit(page); await openMenu(page); await button(page, /^Revisit/).hover(); }, dialog],
+  ["mobile menu, starred open and settings hovered", phone, "/dashboard", async page => {
+    await loaded(page); await openMenu(page); await button(page, "starred").click(); await openMenu(page); await button(page, "settings").hover();
+  }, dialog],
+  ["Settings, phone", tallPhone, "/dashboard", openSettings, dialog],
+  ["Settings, desktop, with an error", tallDesktop, "/dashboard", async page => { await openSettings(page); await button(page, "Update Username").click(); await expect(page.getByRole("alert")).toBeVisible(); }, dialog],
+  ["Settings, delete account", tallPhone, "/dashboard", async page => { await openSettings(page); await button(page, "Delete account").click(); await expect(page.getByRole("heading", { name: "Delete your account?" })).toBeVisible(); }, `${dialog}:last-of-type`],
+  ["Revisit", tallPhone, "/dashboard", openRevisit],
+  ["Revisit, item let go", tallPhone, "/dashboard", async page => { await openRevisit(page); await button(page, "Let go: A note about light").click(); await expect(button(page, "Make private too")).toBeVisible(); }],
+  ["Ask, empty", phone, "/dashboard", openAsk, dialog],
+  ["Ask, answered", desktop, "/dashboard", openAnswer, dialog],
+  ["Ask, conversations", phone, "/dashboard", async page => { await openAnswer(page); await button(page, "Conversations").click(); await expect(page.getByRole("list", { name: "Conversations" })).toBeVisible(); }, dialog],
+  ["command palette", desktop, "/dashboard", openPalette, dialog],
+  ["command palette, results", phone, "/dashboard", async page => { await openPalette(page); await page.getByRole("combobox").fill("light"); await expect(page.getByRole("option", { name: /An article/ })).toBeVisible(); }, dialog],
+  ["Inbox", tallPhone, "/dashboard", async page => { await loaded(page); await openMenu(page); await button(page, /^Inbox/).click(); await expect(button(page, "Mark as seen: An article")).toBeVisible(); }],
+  ["item details", tallDesktop, "/dashboard", openDetails, dialog],
+  ["edit item", tallPhone, "/dashboard", async page => { await openDetails(page); await button(page, "Edit content").click(); await expect(button(page, /update your neuron/)).toBeVisible(); }, `${dialog}:last-of-type`],
+  ["add item", tallPhone, "/dashboard", async page => { await loaded(page); await button(page, "Add content").click(); await expect(button(page, /add to your archive/)).toBeVisible(); }, dialog],
+  ["home", desktop, "/", heading(/Your second brain/)],
+  ["home, scrolled", desktop, "/", async page => { await heading(/Your second brain/)(page); await page.mouse.wheel(0, 900); await expect(page.locator(".fixed.backdrop-blur-sm")).toBeVisible(); }, ".fixed.backdrop-blur-sm"],
+  ["home, phone menu", phone, "/", async page => { await openMenu(page); }, dialog],
+  ["info", desktop, "/info/Explore", heading(/Explore/)],
+  ["unknown info", phone, "/info/unknown", heading("Topic not found")],
+  ["privacy", phone, "/privacy", heading("Privacy")],
+  ["not found", phone, "/missing", heading("404")],
+  ["shared board", phone, "/brain/board", heading("Owner's Shared Archive")],
+  ["shared board comments", phone, "/brain/board", async page => { await button(page, "Comments").click(); await expect(page.getByText("Nice board")).toBeVisible(); }, dialog],
+  ["login, with an error", phone, "/login", async page => { await button(page, "Log In").click(); await expect(page.getByText("Username is required")).toBeVisible(); }],
+  ["signup", phone, "/signup", heading("Create your archive")],
+];
+
+// Measures one-digit badges and the star, which axe skips by default. axe-core reads "checks", but its types leave it out.
+const axeOptions = { checks: { "color-contrast": { options: { ignoreLength: true, ignoreUnicode: false } } } } as RunOptions;
+
+/** axe only measures text. Icons need 3:1. */
+async function faintIcons(page: Page, scope: string) {
+  return page.locator(scope).locator("svg").evaluateAll(icons => {
+    const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    // Paints the colors on top of each other, which also converts oklch() and transparency.
+    const paint = (colors: string[]) => {
+      context.fillStyle = "#fff"; context.fillRect(0, 0, 1, 1);
+      for (const color of colors) { context.fillStyle = color; context.fillRect(0, 0, 1, 1); }
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    return icons.filter(icon => icon.checkVisibility()).flatMap(icon => {
+      const behind: string[] = [];
+      for (let element = icon.parentElement; element; element = element.parentElement) behind.unshift(getComputedStyle(element).backgroundColor);
+      const a = paint(behind), b = paint([...behind, getComputedStyle(icon).color]);
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      return ratio < 3 ? [`${icon.getAttribute("class")}: ${ratio.toFixed(2)}`] : [];
+    });
+  });
+}
+
+for (const theme of themes) test.describe(theme, () => {
+  // The system prefers the other theme, so styles that follow it instead of the app's own setting fail.
+  test.use({ colorScheme: theme === "dark" ? "light" : "dark", contextOptions: { reducedMotion: "reduce" } });
+  for (const [name, viewport, path, prepare, scope = "body"] of scenes) test(name, async ({ page }) => {
+    const unexpected = await mockApi(page);
+    await page.setViewportSize(viewport);
+    await page.addInitScript(({ theme, token }) => { localStorage.setItem("theme", theme); if (token) localStorage.setItem("token", token); }, { theme, token: path === "/dashboard" ? "synthetic" : "" });
+    await page.goto(path);
+    await prepare(page);
+    await page.evaluate(() => document.fonts.ready);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${theme}-${name.replace(/\W+/g, "-")}.png` });
+
+    const { violations, passes, incomplete } = await new AxeBuilder({ page }).include(scope)
+      .options(axeOptions).withRules(["color-contrast"]).analyze();
+    const unsure = incomplete.flatMap(({ nodes }) => nodes), invisible = unsure.filter(({ any }) => any[0]?.data?.messageKey === "equalRatio");
+    const describe = ({ html, any }: (typeof unsure)[number]) => `${any[0]?.message} ${html.slice(0, 160)}`;
+    // axe is "unsure" about text in exactly the background color, in case that is on purpose. Here it never is.
+    expect.soft([...violations.flatMap(({ nodes }) => nodes), ...invisible].map(describe)).toEqual([]);
+    expect.soft(passes.flatMap(({ nodes }) => nodes).length, "axe measured some text").toBeGreaterThan(0);
+    for (const node of unsure.filter(node => !invisible.includes(node))) test.info().annotations.push({ type: "not measured", description: describe(node) });
+    if (path === "/dashboard" || scope === dialog) expect.soft(await faintIcons(page, scope)).toEqual([]);
+    expect(unexpected).toEqual([]);
+  });
+});

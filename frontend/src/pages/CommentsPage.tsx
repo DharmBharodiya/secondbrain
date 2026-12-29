@@ -176,7 +176,7 @@ const CommentsPage = ({ shareId }: CommentsPageProps) => {
           disabled={loading || commentMutation.isPending || !token}
         />
         <button
-          className={`bg-orange-500 px-4 py-2 rounded-md text-white font-bold hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={`bg-accent-fill px-4 py-2 rounded-md text-on-accent font-bold hover:bg-orange-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
           type="submit"
           disabled={loading || commentMutation.isPending || !token}
         >

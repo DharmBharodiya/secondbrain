@@ -155,7 +155,7 @@ const EditContent = ({
             id="type"
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="text-orange-600 border-2 border-orange-600 px-2 py-1 rounded-md ml-2 cursor-pointer"
+            className="text-orange-700 border-2 border-orange-600 px-2 py-1 rounded-md ml-2 cursor-pointer"
           >
             <option value="instagram">instagram</option>
             <option value="pinterest">pinterest</option>
@@ -170,7 +170,7 @@ const EditContent = ({
           </Select>
         </div>
         <button
-          className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-orange-600 px-3 py-2 rounded-md text-white mt-3"
+          className="flex w-full justify-center hover:shadow-orange-500 hover:shadow-xl transition-all duration-100 cursor-pointer bg-accent-fill px-3 py-2 rounded-md text-on-accent mt-3"
           type="submit" disabled={editContentMutation.isPending}
         >
           update your neuron
@@ -181,7 +181,7 @@ const EditContent = ({
             className={`text-center text-sm mt-3 ${
               status === "error"
                 ? "text-red-600"
-                : "text-green-600"
+                : "text-green-700"
             }`}
           >
             {message}

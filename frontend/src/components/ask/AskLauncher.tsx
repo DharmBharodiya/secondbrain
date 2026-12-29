@@ -29,7 +29,7 @@ export default function AskLauncher({ open, onOpenChange, ref, onOpenItem, onSea
 
   return <>
     <button type="button" aria-label="Ask Archive" aria-haspopup="dialog" onClick={event => { event.currentTarget.focus(); show(); }}
-      className="dashboard-chat bg-orange-500 rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><MessageCircleQuestion className="w-7 h-7 text-white" /></button>
+      className="dashboard-chat bg-accent-fill rounded-full p-3 flex justify-center items-center absolute bottom-10 right-15 cursor-pointer shadow-xl shadow-orange-500 z-50"><MessageCircleQuestion className="w-7 h-7 text-on-accent" /></button>
     <Modal open={open} onOpenChange={onOpenChange} title="Ask Archive" returnFocus={returnFocus}
       onClosed={() => { const next = afterClose.current; afterClose.current = undefined; next?.(); }}
       className={`fixed inset-0 z-[50001] flex h-dvh flex-col overflow-hidden md:left-auto md:w-[28rem] md:shadow-2xl ${theme === "dark" ? "bg-neutral-900 text-white" : "bg-white text-black"}`}>

@@ -212,16 +212,16 @@ const Dashboard = () => {
               <Navbar2 scrollElement={contentScrollRef} settings={settings} setSettings={setSettings} />
               <Modal open={contentFormOpen} onOpenChange={setContentFormOpen} title="Add content"
               className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] md:w-auto max-h-[90dvh] overflow-auto rounded-xl bg-white text-black p-4 z-[50001]"
-              trigger={<button type="button" aria-label="Add content" onClick={() => setCaptureValue("")} className="dashboard-add bg-orange-500 rounded-full p-2 text-white mr-2"><PlusIcon /></button>}>
+              trigger={<button type="button" aria-label="Add content" onClick={() => setCaptureValue("")} className="dashboard-add bg-accent-fill rounded-full p-2 text-on-accent mr-2"><PlusIcon /></button>}>
               <ContentForm initialValue={captureValue} showClose={false} handleClick={() => setContentFormOpen(false)} onContentAdded={handleContentAdded} contentFormOpenFunction={setContentFormOpen} onOpenExisting={item => openDetail(item, true)} />
             </Modal>
-              <button className="dashboard-share bg-orange-500 rounded-full p-2 text-white" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
+              <button className="dashboard-share bg-accent-fill rounded-full p-2 text-on-accent" onClick={handleShare} aria-label="Toggle board sharing" disabled={!sharing || sharingQuery.isError || shareBrainMutation.isPending}><Share2 /></button>
               <AskLauncher ref={askControl} open={askOpen} onOpenChange={setAskOpen} onSearch={question => palette.current?.search(question)} onSettings={() => openSettings("ai")}
                 onOpenItem={openById} />
             </div>
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-600 dark:text-gray-400 placeholder:text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
-              <button aria-label="Search" className="dashboard-search-button bg-orange-500 rounded-full p-2 mr-2"><SearchIcon className="text-white" /></button>
+              <button aria-label="Search" className="dashboard-search-button bg-accent-fill rounded-full p-2 mr-2 text-on-accent"><SearchIcon /></button>
               <PaletteLauncher ref={palette} onAsk={question => askControl.current?.ask(question)} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
                 onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => openSettings()} />
             </div>
