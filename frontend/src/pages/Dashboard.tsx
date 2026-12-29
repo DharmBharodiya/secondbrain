@@ -50,6 +50,7 @@ import type { ContentItem } from "../api/types";
 
 const Settings = lazy(() => import("../components/Settings"));
 const RevisitList = lazy(() => import("../components/revisit/RevisitList"));
+const TrailsView = lazy(() => import("../components/trails/TrailsView"));
 
 const Dashboard = () => {
   const [search, setSearch] = useState("");
@@ -78,15 +79,16 @@ const Dashboard = () => {
   const context = useContext(AuthContext);
   const token = context?.token as string;
 
-  const { theme, starredOpened, setStarredOpened, inboxOpened, setInboxOpened, revisitOpened, setRevisitOpened } = useContext(AuthContext);
+  const { theme, starredOpened, setStarredOpened, inboxOpened, setInboxOpened, revisitOpened, setRevisitOpened, trailsOpened, setTrailsOpened } = useContext(AuthContext);
 
   const { data: UserDetails } = useFetchUser(token);
   // Searching always covers the library, even when it starts from the Inbox.
   const showInbox = inboxOpened && !debouncedSearch;
   const showRevisit = revisitOpened && !debouncedSearch;
+  const showTrails = trailsOpened && !debouncedSearch;
   // The filters are hidden with starred items, so an earlier choice must not apply to them.
   const intent = starredOpened ? null : intentFilter;
-  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !showInbox && !showRevisit && !debouncedSearch, intent, archivedFilter);
+  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !showInbox && !showRevisit && !showTrails && !debouncedSearch, intent, archivedFilter);
   const inboxQuery = useInboxContent(token, showInbox);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
   const starQuery = useFetchStarredContent(token, folders ?? undefined, starredOpened && !debouncedSearch);
@@ -125,7 +127,7 @@ const Dashboard = () => {
   const goTo = (view: DashboardView) => {
     setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setAskOpen(false);
     setSearch(""); setDebouncedSearch("");
-    setInboxOpened(view === "inbox"); setStarredOpened(view === "starred"); setRevisitOpened(false);
+    setInboxOpened(view === "inbox"); setStarredOpened(view === "starred"); setRevisitOpened(false); setTrailsOpened(false);
     if (view === "library") { setFolders("all"); setIntentFilter(null); setArchivedFilter(false); }
   };
 
@@ -154,7 +156,8 @@ const Dashboard = () => {
     setStarredOpened(false);
     setInboxOpened(false);
     setRevisitOpened(false);
-  }, [setStarredOpened, setInboxOpened, setRevisitOpened]);
+    setTrailsOpened(false);
+  }, [setStarredOpened, setInboxOpened, setRevisitOpened, setTrailsOpened]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -169,7 +172,7 @@ const Dashboard = () => {
     }, { root: contentScrollRef.current, rootMargin: "400px" });
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, showRevisit]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, showRevisit, showTrails]);
 
   useEffect(() => {
     if (shareMessage) {
@@ -244,6 +247,7 @@ const Dashboard = () => {
           </Modal>
           <div className="dashboard-list flex w-full flex-col items-center">
           {showRevisit ? <Suspense fallback={<Loading message="Loading today's list..." />}><RevisitList onOpenItem={openById} onSettings={() => openSettings("revisit")} onBack={() => setRevisitOpened(false)} /></Suspense>
+            : showTrails ? <Suspense fallback={<Loading message="Loading your trails..." />}><TrailsView onBack={() => setTrailsOpened(false)} /></Suspense>
             : showInbox ? <InboxList items={searchUserContent} isPending={collectionPending} isError={collectionError} hasMore={!!activeQuery.hasNextPage}
             onRetry={retryContent} onOpen={openDetail} onBack={() => setInboxOpened(false)} /> : <>
           {!starredOpened && <div className="dashboard-intents z-10 mb-4 flex w-[90%] flex-wrap items-end gap-2">
@@ -267,7 +271,7 @@ const Dashboard = () => {
                 </div>
               </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : archivedFilter && !starredOpened ? "Nothing archived here" : intent ? `Nothing saved as "${intentDetails[intent].label}" yet` : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
           </div></>}
-          {!showRevisit && <div ref={loadMoreRef} className="py-4">
+          {!showRevisit && !showTrails && <div ref={loadMoreRef} className="py-4">
             {isFetchNextPageError && <p role="alert">Unable to load more items. Try again.</p>}
             {hasNextPage && <button type="button" onClick={() => { void fetchNextPage(); }} disabled={isFetchingNextPage}>{isFetchingNextPage ? "Loading more..." : "Load more"}</button>}
           </div>}

@@ -36,9 +36,11 @@ import { readEchoes } from "../modules/echoes/service.js";
 import { restoreContent } from "../modules/revisit/actions.js";
 import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
+import { exportTrails, forgetInTrails, listPublicTrails } from "../modules/trails/service.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
+import { setContentVisibility } from "../utils/visibility.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
 import { signinLimiter, signupLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
@@ -72,6 +74,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     board: { enabled: board?.share === true, path: board ? "/brain/" + board.hash : null },
     conversations: await exportConversations(userId),
     echoDismissals: await exportDismissals(userId),
+    trails: await exportTrails(userId),
   });
 });
 
@@ -230,9 +233,7 @@ router.post("/content/:contentId/restore", AuthMiddleware, async (req: CustomReq
 const visibilitySchema = z.strictObject({ sharing: z.enum(["public", "private"]) });
 router.put("/content/:contentId/visibility", AuthMiddleware, async (req: CustomRequest, res) => {
   const { sharing } = visibilitySchema.parse(req.body), owned = ownedContent(req);
-  // Setting the value it already has is not an edit, so it leaves updatedAt alone.
-  const { matchedCount } = await ContentModel.updateOne({ ...owned, sharing: { $ne: sharing } }, { $set: { sharing } });
-  if (!matchedCount && !await ContentModel.exists(owned)) return res.status(404).json({ message: "Content not found." });
+  if (!await setContentVisibility(owned, sharing)) return res.status(404).json({ message: "Content not found." });
   return res.json({ sharing });
 });
 router.get("/content/inbox/count", AuthMiddleware, async (req: CustomRequest, res) => {
@@ -450,6 +451,7 @@ router.delete(
         await deleteEmbedding(deleted._id);
         await deleteDismissalsOf(new mongoose.Types.ObjectId(userId), deleted._id);
         await forgetInRevisit(new mongoose.Types.ObjectId(userId), deleted._id);
+        await forgetInTrails(new mongoose.Types.ObjectId(userId), deleted._id);
         if (deleted.imagePublicId) await deleteAsset(deleted.imagePublicId, deleted.imageResourceType || "image", req.log.bindings().requestId as string);
         res.json({ message: "Content deleted successfully." });
       } else {
@@ -655,7 +657,7 @@ router.get("/brain/:shareId", async (req, res) => {
         sharedQuote: owner.sharedQuote,
       };
 
-      return res.json({ content: content.map(toPublicContentDTO), shareQuote });
+      return res.json({ content: content.map(toPublicContentDTO), shareQuote, trails: await listPublicTrails(brain.userId) });
     } else {
       return res.status(403).json({ message: "This brain is not shared." });
     }

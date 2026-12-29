@@ -20,7 +20,7 @@ for (const name of ["IntersectionObserver", "ResizeObserver"]) vi.stubGlobal(nam
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const make = (id: string) => ({ _id: id, title: id, type: "note", link: "", notes: `Notes of ${id}`, tags: [], imageUrl: "", sharing: "private", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", archivedAt: null as string | null });
 let client: QueryClient, items: ReturnType<typeof make>[], user: Record<string, unknown>;
-let board: { enabled: boolean; path: string | null };
+let board: { enabled: boolean; path: string | null }, publicTrails: number;
 let decisions: Record<string, RevisitAction | null>, opened: Set<string>, gate: ((path: string) => Promise<void>) | undefined;
 // A small server: decisions and archiving mirror the API, so refetches agree with optimistic changes.
 const today = (): RevisitToday => {
@@ -30,7 +30,7 @@ const today = (): RevisitToday => {
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   Element.prototype.scrollIntoView = vi.fn(); // Missing in jsdom.
-  localStorage.setItem("token", "synthetic"); client = createQueryClient(); gate = undefined; board = { enabled: true, path: "/brain/board" };
+  localStorage.setItem("token", "synthetic"); client = createQueryClient(); gate = undefined; board = { enabled: true, path: "/brain/board" }; publicTrails = 0;
   items = ["Alpha", "Beta", "Gamma"].map(make); decisions = { Alpha: null, Beta: null }; opened = new Set();
   user = { username: "Owner", revisitEnabled: true, revisitPerDay: 5, timeZone: zone };
   vi.mocked(request).mockReset().mockImplementation(async (path, options) => {
@@ -41,7 +41,7 @@ beforeEach(() => {
     if (root === "revisit") {
       decisions[id] = action === "undo" ? null : action as RevisitAction;
       items = items.map(item => item._id === id ? { ...item, archivedAt: action === "letgo" ? "2026-12-28T00:00:00Z" : null } : item);
-      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && board.enabled && items.find(item => item._id === id)?.sharing === "public" ? { onPublicBoard: true } : {}) };
+      return { message: { done: "Marked as done.", later: "Coming back in 3 days.", letgo: "Moved to Archived.", undo: "Back on today's list." }[action], ...(action === "letgo" && items.find(item => item._id === id)?.sharing === "public" ? { ...(board.enabled ? { onPublicBoard: true } : {}), ...(publicTrails ? { publicTrailCount: publicTrails } : {}) } : {}) };
     }
     if (path === "/brain/share") {
       if (options?.method) board = { ...board, enabled: JSON.parse(options.body as string).share };
@@ -222,10 +222,23 @@ it.each([["public", "private"], ["private", "public"]])("the visibility button t
   await waitFor(() => { expect(calls("/content/Alpha/visibility")).toHaveLength(1); expect(toggle().textContent).toBe(to); });
   expect(items[0].sharing).toBe(to); expect(calls("/brain/make-public")).toHaveLength(0);
 });
-it("says nothing about the board for a private item", async () => {
-  await letGoAlpha(); expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
+it.each([
+  ["one trail only", false, 1, "This is still visible in 1 public trail."], ["trails only", false, 2, "This is still visible in 2 public trails."],
+  ["the board only", true, 0, notice], ["both", true, 2, "This is still on your public board and in 2 public trails."],
+])("names every place where a let go item is still public: %s", async (_name, enabled, count, text) => {
+  items[0].sharing = "public"; board.enabled = enabled; publicTrails = count; const pointer = await letGoAlpha();
+  expect(toast().getByText(text)).toBeTruthy(); expect(screen.getAllByRole("status").some(status => status.textContent === `Alpha: Moved to Archived. ${text}`)).toBe(true);
+  await pointer.click(toast().getByRole("button", { name: "Make private too" })); expect(toast().getByText("It is now private.")).toBeTruthy();
+  await waitFor(() => { expect(items[0].sharing).toBe("private"); }); expect(calls("/content/Alpha/visibility")).toHaveLength(1);
 });
-it("says nothing about the board for a public item while board sharing is off", async () => {
+it("goes on naming the trails when board sharing is turned off while the notice shows", async () => {
+  items[0].sharing = "public"; publicTrails = 1; const pointer = await letGoAlpha(); expect(toast().getByText("This is still on your public board and in 1 public trail.")).toBeTruthy();
+  await pointer.click(button("Toggle board sharing")); expect(await toast().findByText("This is still visible in 1 public trail.")).toBeTruthy(); expect(toast().getByRole("button", { name: "Make private too" })).toBeTruthy();
+});
+it("says nothing about the board or trails for a private item", async () => {
+  publicTrails = 2; await letGoAlpha(); expect(toast().queryByText(/public trail/)).toBeNull(); expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
+});
+it("says nothing about a public item that is in neither place", async () => {
   items[0].sharing = "public"; board.enabled = false; await letGoAlpha();
   expect(toast().queryByText(notice)).toBeNull(); expect(toast().queryByRole("button", { name: "Make private too" })).toBeNull();
   expect(screen.getAllByRole("status").some(status => status.textContent?.includes(notice))).toBe(false); expect(toast().getByRole("button", { name: "Undo: Alpha" })).toBeTruthy();

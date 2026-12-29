@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
 import { ContentModel, LinkModel, RevisitDayModel, UserModel } from "../../db.js";
 import type { RevisitAction } from "../../shared/revisit.js";
+import { countPublicTrailsWith } from "../trails/service.js";
 import { addDays, DAY_MS, localCalendar } from "./calendar.js";
 
 export const SNOOZE_DAYS = [3, 7, 14, 30] as const;
@@ -30,13 +31,14 @@ export async function decide(userId: Types.ObjectId, contentId: Types.ObjectId, 
   const entry = day?.entries.find(entry => entry.contentId.equals(contentId));
   if (!day || !entry) return null;
   const snoozedDays = snoozeDays(entry.before?.revisitSnoozeCount ?? 0);
-  if (!action && !entry.action) return { snoozedDays, onPublicBoard: false }; // Nothing to take back.
+  if (!action && !entry.action) return { snoozedDays, onPublicBoard: false, publicTrailCount: 0 }; // Nothing to take back.
   const at = action && entry.action === action && entry.actedAt ? entry.actedAt : now;
   const content = await ContentModel.findOneAndUpdate({ _id: contentId, userId }, { $set: fieldsAfter(action, entry.before ?? {}, at) }, { timestamps: false }).select("sharing").lean();
   if (!content) return null;
   await RevisitDayModel.updateOne({ _id: day._id, "entries.contentId": contentId }, { $set: { "entries.$.action": action, "entries.$.actedAt": action && at } });
-  const onPublicBoard = action === "letgo" && content.sharing === "public" && !!await LinkModel.exists({ userId, share: true });
-  return { snoozedDays, onPublicBoard };
+  if (action !== "letgo" || content.sharing !== "public") return { snoozedDays, onPublicBoard: false, publicTrailCount: 0 };
+  const [board, publicTrailCount] = await Promise.all([LinkModel.exists({ userId, share: true }), countPublicTrailsWith(userId, contentId)]);
+  return { snoozedDays, onPublicBoard: !!board, publicTrailCount };
 }
 
 /** False if the user has no such item. */

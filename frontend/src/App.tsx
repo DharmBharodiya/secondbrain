@@ -13,6 +13,7 @@ const LoginPage = lazy(() => import("./pages/LoginPage"));
 const SignupPage = lazy(() => import("./pages/SignupPage"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ShareBoard = lazy(() => import("./pages/Shareboard"));
+const PublicTrailPage = lazy(() => import("./pages/PublicTrailPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const InfoPage = lazy(() => import("./pages/InfoPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
@@ -62,6 +63,7 @@ function App() {
           }
         />
         <Route path="/brain/:shareId" element={<ShareBoard />} />
+        <Route path="/t/:slug" element={<PublicTrailPage />} />
 
         <Route path="/*" element={<NotFound />} />
 

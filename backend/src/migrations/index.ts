@@ -14,5 +14,6 @@ import { accountDeletionsMigration } from "./012-account-deletions.js";
 import { conversationsMigration } from "./013-conversations.js";
 import { echoDismissalsMigration } from "./014-echo-dismissals.js";
 import { revisitMigration } from "./015-revisit.js";
+import { trailsMigration } from "./016-trails.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration, revisitMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration, revisitMigration, trailsMigration];
