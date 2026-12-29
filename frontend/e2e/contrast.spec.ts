@@ -29,6 +29,8 @@ const openRevisit = async (page: Page) => {
   await expect(button(page, "Let go: A note about light")).toBeVisible();
 };
 const openDetails = async (page: Page) => { await loaded(page); await button(page, "Open A note about light").click(); await expect(page.getByTestId("content-detail")).toBeVisible(); };
+const openTrails = async (page: Page) => { await loaded(page); await openMenu(page); await button(page, "Trails").click(); await expect(button(page, "Learning to see light")).toBeVisible(); };
+const openTrail = (title: string) => async (page: Page) => { await openTrails(page); await button(page, title).click(); await expect(page.getByRole("list", { name: "Steps in order" }).getByRole("listitem")).toHaveCount(3); };
 
 const scenes: Scene[] = [
   ["dashboard, phone", tallPhone, "/dashboard", loaded],
@@ -48,6 +50,23 @@ const scenes: Scene[] = [
   ["Settings, delete account", tallPhone, "/dashboard", async page => { await openSettings(page); await button(page, "Delete account").click(); await expect(page.getByRole("heading", { name: "Delete your account?" })).toBeVisible(); }, `${dialog}:last-of-type`],
   ["Revisit", tallPhone, "/dashboard", openRevisit],
   ["Revisit, item let go", tallPhone, "/dashboard", async page => { await openRevisit(page); await button(page, "Let go: A note about light").click(); await expect(button(page, "Make private too")).toBeVisible(); }],
+  ["mobile menu, Trails open", phone, "/dashboard", async page => { await openTrails(page); await openMenu(page); }, dialog],
+  ["Trails", tallPhone, "/dashboard", async page => { await openTrails(page); await button(page, "New trail").click(); await expect(page.getByRole("textbox", { name: "Title of the new trail" })).toBeVisible(); }],
+  ["trail editor, phone", tallPhone, "/dashboard", openTrail("Learning to see light")],
+  ["trail editor, published, with a preview", tallPhone, "/dashboard", async page => { await openTrail("Better photographs")(page); await button(page, "Preview").click(); await expect(page.getByText("Look twice.")).toBeVisible(); }],
+  ["trail editor, desktop, step removed and title missing", tallDesktop, "/dashboard", async page => {
+    await loaded(page); await button(page, "Trails").click(); await button(page, "Learning to see light").click();
+    await page.route("**/trails/one/steps", route => route.fulfill({ status: 500, json: { error: { code: "internal", message: "Server error." } } }));
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(""); await button(page, "Remove from trail: An article").click(); await expect(button(page, "Undo")).toBeVisible();
+    await expect(button(page, "Save again")).toBeVisible();
+  }],
+  ["trail editor, make items public", phone, "/dashboard", async page => { await openTrail("Learning to see light")(page); await button(page, "Make them public").click(); await expect(button(page, "Make public and publish")).toBeVisible(); }, dialog],
+  ["trail editor, delete", phone, "/dashboard", async page => { await openTrail("Learning to see light")(page); await button(page, "Delete this trail").click(); await expect(page.getByRole("heading", { name: "Delete this trail?" })).toBeVisible(); }, dialog],
+  ["trail editor, add items", phone, "/dashboard", async page => { await openTrail("Learning to see light")(page); await button(page, "Add items").click(); await expect(page.getByText("Already in this trail").first()).toBeVisible(); }, dialog],
+  ["add to trail", phone, "/dashboard", async page => { await openDetails(page); await button(page, "Add to trail").click(); await page.getByRole("combobox", { name: "Trail" }).selectOption("new"); await expect(page.getByRole("textbox", { name: "Title of the new trail" })).toBeVisible(); }, `${dialog}:last-of-type`],
+  ["public trail, phone", tallPhone, "/t/public-trail", heading("Learning to see light")],
+  ["public trail, desktop", tallDesktop, "/t/public-trail", heading("Learning to see light")],
+  ["public trail, private", phone, "/t/private-trail", heading("This trail is private")],
   ["Ask, empty", phone, "/dashboard", openAsk, dialog],
   ["Ask, answered", desktop, "/dashboard", openAnswer, dialog],
   ["Ask, conversations", phone, "/dashboard", async page => { await openAnswer(page); await button(page, "Conversations").click(); await expect(page.getByRole("list", { name: "Conversations" })).toBeVisible(); }, dialog],
@@ -64,7 +83,7 @@ const scenes: Scene[] = [
   ["unknown info", phone, "/info/unknown", heading("Topic not found")],
   ["privacy", phone, "/privacy", heading("Privacy")],
   ["not found", phone, "/missing", heading("404")],
-  ["shared board", phone, "/brain/board", heading("Owner's Shared Archive")],
+  ["shared board", phone, "/brain/board", async page => { await expect(page.getByRole("region", { name: "Trails" }).getByRole("link")).toBeVisible(); }],
   ["shared board comments", phone, "/brain/board", async page => { await button(page, "Comments").click(); await expect(page.getByText("Nice board")).toBeVisible(); }, dialog],
   ["login, with an error", phone, "/login", async page => { await button(page, "Log In").click(); await expect(page.getByText("Username is required")).toBeVisible(); }],
   ["signup", phone, "/signup", heading("Create your archive")],
