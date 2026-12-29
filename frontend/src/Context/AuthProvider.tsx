@@ -23,6 +23,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [starredOpened, setStarredOpenedState] = useState(false);
   const [inboxOpened, setInboxOpenedState] = useState(false);
   const [revisitOpened, setRevisitOpenedState] = useState(false);
+  const [trailsOpened, setTrailsOpenedState] = useState(false);
 
   // Wrapper for setTheme that also saves to localStorage
   const setTheme = useCallback((value: "light" | "dark") => {
@@ -34,16 +35,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const setStarredOpened = useCallback((value: boolean) => {
     console.log("setStarredOpened called with:", value);
     setStarredOpenedState(value);
-    if (value) { setInboxOpenedState(false); setRevisitOpenedState(false); }
+    if (value) { setInboxOpenedState(false); setRevisitOpenedState(false); setTrailsOpenedState(false); }
   }, []);
-  // Starred, Inbox and Revisit are separate views, so opening one closes the others.
+  // Starred, Inbox, Revisit and Trails are separate views, so opening one closes the others.
   const setInboxOpened = useCallback((value: boolean) => {
     setInboxOpenedState(value);
-    if (value) { setStarredOpenedState(false); setRevisitOpenedState(false); }
+    if (value) { setStarredOpenedState(false); setRevisitOpenedState(false); setTrailsOpenedState(false); }
   }, []);
   const setRevisitOpened = useCallback((value: boolean) => {
     setRevisitOpenedState(value);
-    if (value) { setStarredOpenedState(false); setInboxOpenedState(false); }
+    if (value) { setStarredOpenedState(false); setInboxOpenedState(false); setTrailsOpenedState(false); }
+  }, []);
+  const setTrailsOpened = useCallback((value: boolean) => {
+    setTrailsOpenedState(value);
+    if (value) { setStarredOpenedState(false); setInboxOpenedState(false); setRevisitOpenedState(false); }
   }, []);
 
   function logOut() {
@@ -70,6 +75,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setInboxOpened,
         revisitOpened,
         setRevisitOpened,
+        trailsOpened,
+        setTrailsOpened,
         settingsOpened,
         setSettingsOpened,
       }}

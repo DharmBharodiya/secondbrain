@@ -18,6 +18,8 @@ type AuthContextType = {
   setInboxOpened: (value: boolean) => void;
   revisitOpened: boolean;
   setRevisitOpened: (value: boolean) => void;
+  trailsOpened: boolean;
+  setTrailsOpened: (value: boolean) => void;
   settingsOpened: boolean;
   setSettingsOpened: (value: boolean) => void;
 };
@@ -45,6 +47,8 @@ export const AuthContext = createContext<AuthContextType>({
   setInboxOpened: () => {},
   revisitOpened: false,
   setRevisitOpened: () => {},
+  trailsOpened: false,
+  setTrailsOpened: () => {},
   settingsOpened: false,
   setSettingsOpened: () => {},
 });

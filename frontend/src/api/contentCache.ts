@@ -24,5 +24,7 @@ export function removeContent(client: QueryClient, token: string, id: string) {
   mapContent(client, token, page => ({ ...page, contents: page.contents.filter(item => item._id !== id), starredIds: page.starredIds?.filter(value => value !== id) }));
 }
 export function invalidateContent(client: QueryClient, token: string) {
-  return Promise.all([...contentKeys.map(key => client.invalidateQueries({ queryKey: [key, token] })), client.invalidateQueries({ queryKey: ["inboxCount", token] }), client.invalidateQueries({ queryKey: ["sharedContent"] })]);
+  return Promise.all([...contentKeys.map(key => client.invalidateQueries({ queryKey: [key, token] })), client.invalidateQueries({ queryKey: ["inboxCount", token] }), client.invalidateQueries({ queryKey: ["sharedContent"] }),
+    // Trails show the titles and visibility of the items in them.
+    ...[["trails", token], ["trail", token], ["publicTrail"]].map(queryKey => client.invalidateQueries({ queryKey }))]);
 }
