@@ -6,11 +6,26 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | --- | --- |
 | Google Gemini | Item text, search queries and Ask questions of users who have AI features on. Details below. |
 | Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
-| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, trails, and jobs. |
+| MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, trails, hashes and details of access tokens, and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
+| Apps the user connects | Whatever the app asks for with the access token the user gave it. Details below. |
 
 The server also fetches saved links for their metadata, and the browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
+
+## Connected apps
+
+A user can create an access token in Settings and give it to an AI assistant, which then uses Archive through [MCP](MCP.md). Nothing is sent to an app until the user does this, and there are no tokens by default.
+
+**An app with a token can receive** everything the user saved, private items included: titles, links, types, notes, tags, intents, "why", page descriptions, dates, whether an item is starred, archived, public or has an image, the Revisit list, and trails with their notes. Archive answers what the app asks for; it does not send anything by itself. The app passes what it reads to its own AI provider, whose terms then apply, whatever the user's AI features setting says.
+
+**It never receives** the username, password, user ID, comments, Ask conversations, other users' data, tokens, or the address of an uploaded image.
+
+**With "Read and save"** it can also add private items. No app can edit, delete, publish or share.
+
+**The AI features setting still decides what Archive sends to Gemini.** While it is on, an app's search query is sent for embedding like any other search, and items it saves are embedded like any other item. While it is off, neither is sent.
+
+**Stored by Archive** in `personal_tokens`: the token's name, a SHA-256 hash of it, its first 8 characters, scopes, and when it was created, last used (to within five minutes), expires and was revoked. The token itself is not stored, and neither is what an app asked for. Revoking a token stops access at once but cannot take back what the app already received. The record of a revoked token is kept until the account is deleted. The data export lists the names and dates of tokens, nothing else about them.
 
 ## The AI features setting
 
@@ -28,14 +43,14 @@ Turning it back on queues their items again, three seconds apart. Opting out can
 
 Settings → **Delete account** (`DELETE /user`) asks for the current password and the phrase `delete my account`, and is limited to five attempts per 15 minutes per user. It cannot be undone.
 
-**At once:** every session ends, sign-in stops working, the public board, its comments and public trails return 404, and nothing more is sent to Gemini.
+**At once:** every session ends, connected apps lose access, sign-in stops working, the public board, its comments and public trails return 404, and nothing more is sent to Gemini.
 
 **In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes:
 
 - their items, with everyone's stars on them, and the items' vectors and jobs
 - their uploaded images on Cloudinary
 - tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
-- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, their Revisit lists, their trails, and jobs that name them
+- their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, their Revisit lists, their trails, their access tokens, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004
 - last, the user record. Until then the username stays taken.
 

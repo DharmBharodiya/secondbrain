@@ -9,6 +9,7 @@ Archive is a personal knowledge library for collecting links, images and quotes,
 - Star items in your own collection.
 - Share a public board with comments; anyone can read, signed-in visitors can comment.
 - Ask AI about your saved items.
+- Connect AI assistants such as Claude Code, so they can search your archive and save to it ([MCP server](docs/MCP.md)).
 - Export your content, stars, board settings and profile as JSON.
 
 ## Architecture
