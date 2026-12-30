@@ -16,7 +16,7 @@ const loaded = async (page: Page) => { await expect(page.getByRole("heading", { 
 const heading = (name: string | RegExp) => async (page: Page) => { await expect(page.getByRole("heading", { name }).first()).toBeVisible(); };
 const openSettings = async (page: Page) => {
   await loaded(page); await button(page, "Edit in Settings").click();
-  await expect(page.getByRole("heading", { name: "Delete account" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Delete account" })).toBeAttached(); await expect(button(page, "Revoke Old laptop")).toBeAttached();
 };
 const openAsk = async (page: Page) => { await loaded(page); await button(page, "Ask Archive").click(); await expect(page.getByRole("textbox", { name: "Ask about your saved items" })).toBeVisible(); };
 const openAnswer = async (page: Page) => {
@@ -47,6 +47,11 @@ const scenes: Scene[] = [
   }, dialog],
   ["Settings, phone", tallPhone, "/dashboard", openSettings, dialog],
   ["Settings, desktop, with an error", tallDesktop, "/dashboard", async page => { await openSettings(page); await button(page, "Update Username").click(); await expect(page.getByRole("alert")).toBeVisible(); }, dialog],
+  ["Settings, new token", tallPhone, "/dashboard", async page => {
+    await openSettings(page); await page.getByRole("textbox", { name: "App name" }).fill("Claude Desktop"); await button(page, "Create token").click();
+    await expect(page.getByLabel("New access token")).toBeVisible(); await button(page, "Copy command").click();
+  }, dialog],
+  ["Settings, revoke token", tallPhone, "/dashboard", async page => { await openSettings(page); await button(page, "Revoke Old laptop").click(); await expect(page.getByRole("heading", { name: "Revoke Old laptop?" })).toBeVisible(); }, `${dialog}:last-of-type`],
   ["Settings, delete account", tallPhone, "/dashboard", async page => { await openSettings(page); await button(page, "Delete account").click(); await expect(page.getByRole("heading", { name: "Delete your account?" })).toBeVisible(); }, `${dialog}:last-of-type`],
   ["Revisit", tallPhone, "/dashboard", openRevisit],
   ["Revisit, item let go", tallPhone, "/dashboard", async page => { await openRevisit(page); await button(page, "Let go: A note about light").click(); await expect(button(page, "Make private too")).toBeVisible(); await expect(page.getByTestId("revisit-toast")).toContainText("still on your public board and in 2 public trails"); }],

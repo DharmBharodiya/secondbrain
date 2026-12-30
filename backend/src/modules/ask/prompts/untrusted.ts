@@ -1,9 +1,7 @@
+// Removes control characters and invisible "tag" characters, which can hide instructions from the user.
+export const visibleOnly = (text: string) => text.replace(/[\p{Cc}\u{E0000}-\u{E007F}]/gu, char => char === "\n" ? char : char === "\t" ? " " : "");
 // Text that users or web pages wrote must not be able to close the block it is placed in, so it never contains < or >.
-// Control characters and invisible "tag" characters, which can hide instructions from the user, are removed.
-export function untrusted(text: string) {
-  return text.replace(/[\p{Cc}\u{E0000}-\u{E007F}]/gu, char => char === "\n" ? char : char === "\t" ? " " : "")
-    .replaceAll("<", "‹").replaceAll(">", "›").trim();
-}
+export const untrusted = (text: string) => visibleOnly(text).replaceAll("<", "‹").replaceAll(">", "›").trim();
 // Cuts by code point, so it never leaves half a character.
 export function clip(text: string, max: number) {
   const characters = [...text];

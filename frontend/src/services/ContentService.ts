@@ -65,7 +65,7 @@ export function fetchComments(token: string, shareId: string) {
   return request<MessageResult & { comments: CommentItem[] }>("/comments/" + shareId, { token });
 }
 export function UpdatePassword(token: string, oldPassword: string, newPassword: string) {
-  return request<MessageResult & { token: string }>("/password", { token, method: "PUT", body: JSON.stringify({ oldPassword, newPassword }) });
+  return request<MessageResult & { token: string; appsDisconnected?: boolean }>("/password", { token, method: "PUT", body: JSON.stringify({ oldPassword, newPassword }) });
 }
 export function UpdateSharedQuote(token: string, sharedQuote: string) {
   return request<MessageResult>("/user/quote", { token, method: "PUT", body: JSON.stringify({ sharedQuote }) });

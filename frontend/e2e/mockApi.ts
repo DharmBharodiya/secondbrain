@@ -3,6 +3,7 @@ import type { BoardState, CommentItem, ContentItem, ContentPage, PublicBoard, Pu
 import type { AskConversationSummary, AskResponse, CitedItem } from "../../backend/src/shared/ask";
 import type { EchoesResponse } from "../../backend/src/shared/echoes";
 import type { RevisitActionResult, RevisitToday } from "../../backend/src/shared/revisit";
+import type { CreatedToken, TokenSummary } from "../../backend/src/shared/tokens";
 import type { Trail, TrailSummary } from "../../backend/src/shared/trails";
 
 const createdAt = "2026-01-15T10:00:00.000Z";
@@ -44,6 +45,12 @@ const trailOf = (trail: TrailSummary): Trail =>
 const trails = [summary("one", "Learning to see light", "private"), summary("two", "Better photographs", "public")];
 const publicTrail: PublicTrail = { title: "Learning to see light", description: markdown, username: "Owner", steps: items.map(entry => ({ item: { ...entry, sharing: "public" }, note: markdown })) };
 
+const tokens: TokenSummary[] = [
+  { id: "k1", name: "Claude Code", prefix: "arc_Ab3d", scopes: ["read", "write"], createdAt, lastUsedAt: createdAt, expiresAt: null },
+  { id: "k2", name: "Old laptop", prefix: "arc_x9Yz", scopes: ["read"], createdAt, lastUsedAt: null, expiresAt: createdAt },
+];
+const createdToken: CreatedToken = { token: `arc_${"x".repeat(43)}`, details: { ...tokens[0]!, id: "k3", name: "Claude Desktop" } };
+
 const responses: Record<string, unknown> = {
   "GET /user": user,
   "GET /content": page,
@@ -57,6 +64,8 @@ const responses: Record<string, unknown> = {
   "POST /revisit/1/letgo": letGo,
   "POST /ask": answer,
   "GET /ask/conversations": { conversations },
+  "GET /tokens": { tokens },
+  "POST /tokens": createdToken,
   "GET /trails": { trails },
   "GET /trails/one": { trail: trailOf(trails[0]!) },
   "GET /trails/two": { trail: trailOf(trails[1]!) },

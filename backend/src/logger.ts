@@ -2,7 +2,8 @@ import { pino, type Logger, type DestinationStream } from "pino";
 
 export function safeText(text: string) {
   let safe = text.replace(/(:\/\/)[^\s]*@/g, "$1[REDACTED]@")
-    .replace(/\beyJ[A-Za-z\d_-]+\.[A-Za-z\d_-]+\.[A-Za-z\d_-]+\b/g, "[REDACTED]");
+    .replace(/\beyJ[A-Za-z\d_-]+\.[A-Za-z\d_-]+\.[A-Za-z\d_-]+\b/g, "[REDACTED]")
+    .replace(/arc_[A-Za-z\d_-]{43}/g, "[REDACTED]");
   for (const [key, value] of Object.entries(process.env)) {
     if (value && /SECRET|PASSWORD|TOKEN|API_KEY/i.test(key)) safe = safe.split(value).join("[REDACTED]");
   }

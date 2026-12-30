@@ -7,6 +7,8 @@ import { UserModel } from "../db.js";
 
 export interface CustomRequest extends Request {
   userId?: string;
+  /** The version of the user's credentials this session was signed in with. */
+  tokenVersion?: number;
 }
 
 export async function AuthMiddleware(
@@ -36,6 +38,7 @@ export async function AuthMiddleware(
     }
 
     req.userId = decodedData.sub;
+    req.tokenVersion = decodedData.tv;
     next();
   } catch (error) {
     res.status(401).json({ message: "Invalid token" });

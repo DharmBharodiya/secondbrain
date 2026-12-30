@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
 import { DEFAULT_REVISIT_SIZE, revisitActions, revisitReasons, revisitSizes } from "./shared/revisit.js";
 import { TRAIL_DESCRIPTION_MAX, TRAIL_NOTE_MAX, TRAIL_STEPS_MAX, TRAIL_TITLE_MAX, trailVisibilities } from "./shared/trails.js";
+import { TOKEN_NAME_MAX } from "./shared/tokens.js";
 import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
@@ -206,6 +207,23 @@ const TrailSchema = new Schema({
 TrailSchema.index({ userId: 1, updatedAt: -1 }, { name: "trails_owner_recent" });
 TrailSchema.index({ slug: 1 }, { name: "trails_slug", unique: true });
 
+// Lets other apps use the MCP endpoint for their owner. Only a hash is stored, so the token itself cannot be shown again.
+const PersonalTokenSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: "Users", required: true },
+  name: { type: String, required: true, maxlength: TOKEN_NAME_MAX },
+  tokenHash: { type: String, required: true, select: false },
+  prefix: { type: String, required: true },
+  // The owner's tokenVersion when it was created. A token from before a password change no longer matches.
+  tokenVersion: { type: Number, default: 0 },
+  scopes: { type: [{ type: String, enum: ["read", "write"] }], required: true },
+  createdAt: { type: Date, required: true },
+  lastUsedAt: { type: Date, default: null },
+  expiresAt: { type: Date, default: null }, // Null means it never expires.
+  revokedAt: { type: Date, default: null },
+}, { versionKey: false });
+PersonalTokenSchema.index({ tokenHash: 1 }, { name: "personal_tokens_hash", unique: true });
+PersonalTokenSchema.index({ userId: 1 }, { name: "personal_tokens_owner" });
+
 const StarredSchema = new mongoose.Schema({
   contentId: {
     type: mongoose.Types.ObjectId,
@@ -277,6 +295,7 @@ const ConversationModel = model("Conversation", ConversationSchema, "conversatio
 const EchoDismissalModel = model("EchoDismissal", EchoDismissalSchema, "echo_dismissals");
 const RevisitDayModel = model("RevisitDay", RevisitDaySchema, "revisit_days");
 const TrailModel = model("Trail", TrailSchema, "trails");
+const PersonalTokenModel = model("PersonalToken", PersonalTokenSchema, "personal_tokens");
 const StarModel = model("Starred", StarredSchema);
 const CommentModel = model("Comment", CommentSchema);
 
@@ -291,6 +310,7 @@ export {
   EchoDismissalModel,
   RevisitDayModel,
   TrailModel,
+  PersonalTokenModel,
   LinkModel,
   TagModel,
   StarModel,

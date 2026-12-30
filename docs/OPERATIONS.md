@@ -83,6 +83,10 @@ The existing in-memory rate-limit store is per process. Multiple server/serverle
 
 The daily list, its rules, actions and API are described in [REVISIT.md](REVISIT.md). It makes no external calls and needs no worker. Lists expire after seven days through the index from migration 015.
 
+## Connected apps (MCP)
+
+`/api/v1/mcp`, its tools, limits and security model are described in [MCP.md](MCP.md). It needs no settings of its own. `MCP tool failed` in the logs names the tool and the kind of error; `MCP request rejected` means a client sent something the protocol does not allow.
+
 ## Local validation — 2026-12-18
 
 Both repositories remained on `dev/m3-data`. Bug regressions were run red before the fixes, then green. The full local CI sequence passed:
