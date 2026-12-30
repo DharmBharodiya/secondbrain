@@ -28,7 +28,7 @@ Reading an item does not count as opening it. The first request for the Revisit 
 | Read only | `["read"]` | Every read tool, on **everything** the user saved, including private items |
 | Read and save new items | `["read","write"]` | The same, and `save_link` and `save_note` |
 
-A read-only token still sees the save tools in the list. Calling one saves nothing and explains why.
+A read-only token is offered only the read tools. If an app calls a save tool anyway, the call is refused as disabled, and the tool itself checks the scope again before it does anything. An app that lists the tools only once has to reconnect to see the save tools after switching to another token.
 
 ## Connecting Claude Code
 

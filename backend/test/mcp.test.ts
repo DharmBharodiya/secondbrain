@@ -69,7 +69,7 @@ describe("access", () => {
     const { userId, call } = await connected("owner", ["read"]); await add(userId);
     expect((await call("list_inbox")).data.items).toHaveLength(1);
     for (const [tool, args] of [["save_link", { url: "https://example.com/new" }], ["save_note", { text: "A note" }]] as const) {
-      const result = await call(tool, args); expect(result.failed).toBe(true); expect(result.text).toContain("read-only");
+      await expect(call(tool, args)).rejects.toThrow(`Tool ${tool} disabled`);
     }
     expect(await items()).toBe(1);
   });
