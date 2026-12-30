@@ -24,7 +24,7 @@ tokensRouter.get("/tokens", AuthMiddleware, tokensLimiter, async (req: CustomReq
   res.json({ tokens: await listTokens(ownerOf(req)) });
 });
 tokensRouter.post("/tokens", AuthMiddleware, tokenCreationLimiter, async (req: CustomRequest, res) => {
-  const created = await createToken(ownerOf(req), createSchema.parse(req.body));
+  const created = await createToken(ownerOf(req), req.tokenVersion!, createSchema.parse(req.body));
   if (!created) return sendError(res, 409, "too_many_tokens", `You can have at most ${TOKENS_MAX} active tokens. Revoke one you no longer use first.`);
   return res.status(201).set("Cache-Control", "no-store").json(created);
 });

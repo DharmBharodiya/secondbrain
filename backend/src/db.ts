@@ -213,6 +213,8 @@ const PersonalTokenSchema = new Schema({
   name: { type: String, required: true, maxlength: TOKEN_NAME_MAX },
   tokenHash: { type: String, required: true, select: false },
   prefix: { type: String, required: true },
+  // The owner's tokenVersion when it was created. A token from before a password change no longer matches.
+  tokenVersion: { type: Number, default: 0 },
   scopes: { type: [{ type: String, enum: ["read", "write"] }], required: true },
   createdAt: { type: Date, required: true },
   lastUsedAt: { type: Date, default: null },

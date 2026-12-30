@@ -24,7 +24,7 @@ const listTools = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
 const reply = (response: { text: string }) => JSON.parse(/^data: (.*)$/m.exec(response.text)?.[1] ?? response.text);
 async function connected(name = "owner", scopes: TokenScope[] = ["read", "write"]) {
   const account = await createUser(name);
-  const { token, details } = (await createToken(account.user._id, { name: "App", scopes, expiresAt: null }))!;
+  const { token, details } = (await createToken(account.user._id, 0, { name: "App", scopes, expiresAt: null }))!;
   const call = async (tool: string, args: object = {}) => {
     const { result, error } = reply(await post(`Bearer ${token}`, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }).expect(200));
     if (error) throw new Error(error.message);
@@ -99,7 +99,7 @@ describe("requests", () => {
   });
   it("allows 60 requests per minute for each token", async () => {
     const { pat, userId } = await connected();
-    const { token: second } = (await createToken(userId, { name: "Second", scopes: ["read"], expiresAt: null }))!;
+    const { token: second } = (await createToken(userId, 0, { name: "Second", scopes: ["read"], expiresAt: null }))!;
     const statuses = await Promise.all(Array.from({ length: 61 }, async () => (await post(`Bearer ${pat}`, listTools)).status));
     expect(statuses.filter(status => status === 200)).toHaveLength(60); expect(statuses.filter(status => status === 429)).toHaveLength(1);
     await post(`Bearer ${second}`, listTools).expect(200);

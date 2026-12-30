@@ -176,7 +176,7 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
         localStorage.setItem("token", result.token);
         setToken(result.token);
         setStatus("success");
-        setMessage(result.message || "Password updated successfully!");
+        setMessage((result.message || "Password updated successfully!") + (result.appsDisconnected ? " Your connected apps were disconnected. Create new tokens to reconnect." : ""));
         setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
@@ -224,7 +224,8 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
           disabled={!token || !revisit || revisitMutation.isPending} onChange={change => { void handleRevisit(change); }} />
       </section>
 
-      <ConnectedApps />
+      {/* A new session starts afresh, so a token that no longer works does not stay on screen. */}
+      <ConnectedApps key={token} />
 
       {/* Update Username Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdate(); }}>

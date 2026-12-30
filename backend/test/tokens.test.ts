@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Writable } from "node:stream";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { api, createUser, models, spendRateLimit } from "./helpers.js";
 import { buildApp } from "../src/app.js";
@@ -65,7 +65,7 @@ it("lists and revokes only the caller's own tokens", async () => {
 });
 it("allows ten active tokens, also when requests arrive together, and does not count revoked or expired ones", async () => {
   const { user, token: session } = await createUser(), other = await createUser("other"), tokens = as(session);
-  const made = await Promise.all(Array.from({ length: 13 }, () => createToken(user._id, { name: "App", scopes: ["read"], expiresAt: null })));
+  const made = await Promise.all(Array.from({ length: 13 }, () => createToken(user._id, 0, { name: "App", scopes: ["read"], expiresAt: null })));
   expect(made.filter(Boolean)).toHaveLength(10); expect(await models.PersonalTokenModel.countDocuments()).toBe(10);
   expect((await tokens.create(read).expect(409)).body.error.code).toBe("too_many_tokens");
   await as(other.token).create(read).expect(201);
@@ -88,7 +88,7 @@ it("stops working once expired, and stays listed", async () => {
   expect((await tokens.list())[0].expiresAt).toBe(expiresAt);
 });
 it("records use at most once every five minutes", async () => {
-  const { user } = await createUser(), { token } = (await createToken(user._id, { name: "App", scopes: ["read"], expiresAt: null }))!;
+  const { user } = await createUser(), { token } = (await createToken(user._id, 0, { name: "App", scopes: ["read"], expiresAt: null }))!;
   const start = Date.now(), lastUsed = async () => (await models.PersonalTokenModel.findOne().lean())!.lastUsedAt!.getTime();
   await verifyToken(token, new Date(start)); expect(await lastUsed()).toBe(start);
   await verifyToken(token, new Date(start + 4 * 60000)); expect(await lastUsed()).toBe(start);
@@ -105,4 +105,45 @@ it("exports names and dates only, including revoked tokens", async () => {
   const { body } = await api.get("/api/v1/export").set("Authorization", session).expect(200);
   expect(body.connectedApps).toEqual([{ name: "Laptop", createdAt: details.createdAt, lastUsedAt: null, expiresAt: null, revokedAt: expect.any(String) }]);
   for (const secret of [token.slice(4), token.slice(0, 8), details.id, "tokenHash"]) expect(JSON.stringify(body)).not.toContain(secret);
+});
+
+describe("changing the password", () => {
+  const change = (session: string, oldPassword = "test-password") => api.put("/api/v1/password").set("Authorization", session).send({ oldPassword, newPassword: "changed-password" });
+  it("disconnects all of the user's apps, and nobody else's", async () => {
+    const owner = await createUser(), other = await createUser("other"), mine = as(owner.token);
+    const made = [(await mine.create(read).expect(201)).body, (await mine.create({ name: "Desktop", scopes: ["read", "write"] }).expect(201)).body];
+    const theirs = (await as(other.token).create(read).expect(201)).body;
+    const list = (token: string) => api.post("/api/v1/mcp").set("Accept", "application/json, text/event-stream").set("Authorization", `Bearer ${token}`).send({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+    await change(owner.token, "wrong-password").expect(403);
+    for (const { token } of made) await list(token).expect(200);
+
+    const { body } = await change(owner.token).expect(200);
+    expect(body).toMatchObject({ message: "Password updated.", appsDisconnected: true });
+    for (const { token } of made) await list(token).expect(401);
+    await list(theirs.token).expect(200);
+    const session = as(body.token); expect(await session.list()).toEqual([]);
+    expect(await models.PersonalTokenModel.countDocuments({ userId: owner.user._id, revokedAt: null })).toBe(0);
+    // Tokens made afterwards work.
+    await list((await session.create(read).expect(201)).body.token).expect(200);
+  });
+  it("says that apps were disconnected only if any were connected", async () => {
+    const { user, token: session } = await createUser();
+    const { details } = (await as(session).create(read).expect(201)).body;
+    await models.PersonalTokenModel.updateOne({ _id: details.id }, { expiresAt: new Date(Date.now() - 1) });
+    expect((await change(session).expect(200)).body.appsDisconnected).toBe(false);
+    expect(await models.PersonalTokenModel.countDocuments({ userId: user._id, revokedAt: null })).toBe(0);
+  });
+  it("still ends their access and returns the new session if the tokens cannot be marked as revoked", async () => {
+    const { token: session } = await createUser(), { token } = (await as(session).create(read).expect(201)).body;
+    const update = vi.spyOn(models.PersonalTokenModel, "updateMany").mockImplementationOnce(() => { throw new Error("database unavailable"); });
+    const { body } = await change(session).expect(200); update.mockRestore();
+    expect(body.appsDisconnected).toBe(true); expect(await verifyToken(token)).toBeNull();
+    await api.get("/api/v1/user").set("Authorization", body.token).expect(200);
+  });
+  it("does not accept a token requested by a session from before the change but saved after it", async () => {
+    const { user } = await createUser();
+    await models.UserModel.updateOne({ _id: user._id }, { $inc: { tokenVersion: 1 } });
+    const late = (await createToken(user._id, 0, { name: "Late", scopes: ["read"], expiresAt: null }))!;
+    expect(await verifyToken(late.token)).toBeNull();
+  });
 });

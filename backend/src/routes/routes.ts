@@ -36,7 +36,7 @@ import { readEchoes } from "../modules/echoes/service.js";
 import { restoreContent } from "../modules/revisit/actions.js";
 import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
-import { exportTokens } from "../modules/tokens/service.js";
+import { exportTokens, revokeAllTokens } from "../modules/tokens/service.js";
 import { exportTrails, forgetInTrails, listPublicTrails } from "../modules/trails/service.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
@@ -805,6 +805,7 @@ router.put(
 
       return res.json({
         message: "Password updated.",
+        appsDisconnected: await revokeAllTokens(updatedUser._id),
         token: signToken(updatedUser._id.toString(), updatedUser.tokenVersion),
       });
     } else {

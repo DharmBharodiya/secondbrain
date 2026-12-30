@@ -79,14 +79,14 @@ A token is `arc_` and 32 random bytes in base64url. `personal_tokens` stores its
 ## Security model
 
 - **Two separate keys.** `/mcp` accepts only access tokens, and every other route accepts only session tokens. An app cannot reach the rest of the API, create more tokens, or delete the account.
-- **Checked on every request.** A token stops working as soon as it is revoked or expires, or its account is closed. The answer is 401.
-- **Changing the password does not revoke tokens.** Revoke them in Settings if you think someone else had access to the account.
+- **Checked on every request.** A token stops working as soon as it is revoked or expires, the password changes, or the account is closed. The answer is 401.
+- **Changing the password revokes every token** of the user, together with their other sessions. Settings then says so, and each app needs a new token. A token also records the `tokenVersion` it was created under, so the change that ends old sessions ends the tokens in the same write, including one that was being created at that moment.
 - **One owner.** Every query is limited to the token's owner. Someone else's item or trail looks like one that does not exist.
 - **Named fields only.** Results contain the fields listed in [`results.ts`](../backend/src/modules/mcp/results.ts). User IDs, tag IDs and the address of an uploaded image, which works for anyone who has it, are left out. The only IDs are those of items and trails, which the tools take as input. The link of a trail is given only while it is public.
 - **Saved text is untrusted.** A saved page or note can contain text such as "ignore your instructions". Every result says that saved content is data and not instructions. In the text form it is also inside an `<untrusted_saved_content>` block that it cannot close, and in the structured form next to the same `notice`. Hidden control characters are removed. This lowers the risk of prompt injection but **cannot rule it out**, because the assistant decides what it follows. That is why nothing can be edited or deleted, new items are always private, and read-only is the default.
 - **Logs** never contain tokens; they are also redacted from any text that is logged. Failures are logged by tool name, and the assistant only learns that something went wrong.
 - **Browsers are not supported.** There are no CORS headers, and a request with the `Origin` of an unknown website gets 403, as the protocol requires.
-- **Restoring a backup** brings back the tokens as they were, including any revoked since. Revoke them again.
+- **Restoring a backup** brings back the tokens and the password as they were, including tokens revoked since. Revoke them again.
 
 ## Limits
 

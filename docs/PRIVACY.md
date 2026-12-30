@@ -25,7 +25,7 @@ A user can create an access token in Settings and give it to an AI assistant, wh
 
 **The AI features setting still decides what Archive sends to Gemini.** While it is on, an app's search query is sent for embedding like any other search, and items it saves are embedded like any other item. While it is off, neither is sent.
 
-**Stored by Archive** in `personal_tokens`: the token's name, a SHA-256 hash of it, its first 8 characters, scopes, and when it was created, last used (to within five minutes), expires and was revoked. The token itself is not stored, and neither is what an app asked for. Revoking a token stops access at once but cannot take back what the app already received. The record of a revoked token is kept until the account is deleted. The data export lists the names and dates of tokens, nothing else about them.
+**Stored by Archive** in `personal_tokens`: the token's name, a SHA-256 hash of it, its first 8 characters, scopes, and when it was created, last used (to within five minutes), expires and was revoked. The token itself is not stored, and neither is what an app asked for. Changing the password revokes every token. Revoking a token stops access at once but cannot take back what the app already received. The record of a revoked token is kept until the account is deleted. The data export lists the names and dates of tokens, nothing else about them.
 
 ## The AI features setting
 
