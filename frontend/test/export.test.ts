@@ -12,7 +12,9 @@ it("downloads the export from Settings and disables the button while pending", a
   localStorage.setItem("token", "synthetic");
   const client = new QueryClient();
   let finish!: (data: unknown) => void;
-  vi.mocked(request).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  // Settings also loads the list of access tokens.
+  vi.mocked(request).mockImplementation(path => path === "/tokens" ? Promise.resolve({ tokens: [] }) : new Promise(resolve => { finish = resolve; }));
+  const exports = () => vi.mocked(request).mock.calls.filter(([path]) => path === "/export");
   const create = vi.fn(() => "blob:synthetic-export");
   const revoke = vi.fn();
   Object.defineProperty(URL, "createObjectURL", { configurable: true, value: create });
@@ -27,12 +29,12 @@ it("downloads the export from Settings and disables the button while pending", a
   await user.click(button);
   expect((button as HTMLButtonElement).disabled).toBe(true);
   await user.click(button);
-  expect(vi.mocked(request)).toHaveBeenCalledTimes(1);
+  expect(exports()).toHaveLength(1);
   finish({ schemaVersion: 1, exportedAt: "2026-12-18T12:00:00Z", profile: { username: "Owner", sharedQuote: "Quote" }, contents: [], starredItemIds: [], board: { enabled: false, path: null } });
   await waitFor(() => expect(click).toHaveBeenCalledOnce());
   expect(create).toHaveBeenCalledWith(expect.any(Blob));
   expect(revoke).toHaveBeenCalledWith("blob:synthetic-export");
   expect(document.querySelector('a[download]')).toBeNull();
-  expect(vi.mocked(request).mock.calls[0][0]).toBe("/export");
+  expect(exports()).toHaveLength(1);
   client.clear();
 });

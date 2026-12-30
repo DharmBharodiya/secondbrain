@@ -1,4 +1,5 @@
 import DeleteAccount from "./DeleteAccount";
+import ConnectedApps from "./tokens/ConnectedApps";
 import { Input } from "./ui/Fields";
 import RevisitFields from "./revisit/RevisitFields";
 import { AiFeaturesField } from "./ui/AiFeatures";
@@ -222,6 +223,8 @@ const Settings = ({ username, aiFeaturesEnabled, revisit, startAt }: { username:
         <RevisitFields value={{ revisitEnabled: false, revisitPerDay: 5, ...revisit, ...(revisitMutation.isPending ? revisitMutation.variables.settings : {}) }}
           disabled={!token || !revisit || revisitMutation.isPending} onChange={change => { void handleRevisit(change); }} />
       </section>
+
+      <ConnectedApps />
 
       {/* Update Username Section */}
       <form className="ml-10 w-fit mb-12" onSubmit={event => { event.preventDefault(); void handleUpdate(); }}>
