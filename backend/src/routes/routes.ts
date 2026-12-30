@@ -38,12 +38,11 @@ import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
 import { exportTokens } from "../modules/tokens/service.js";
 import { exportTrails, forgetInTrails, listPublicTrails } from "../modules/trails/service.js";
-import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { setContentVisibility } from "../utils/visibility.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
-import { intents, WHY_MAX } from "../shared/intents.js";
+import { captureSchema, contentSchema, describeCapture, findSavedLinks, intentSchema, lookupSchema, saveContent } from "../utils/saveContent.js";
 import { signinLimiter, signupLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
 
@@ -178,31 +177,9 @@ router.post("/signin", signinLimiter, async (req, res) => {
   }
 });
 
-const intentSchema = z.enum(intents);
-const contentSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  type: z.enum(["youtube", "twitter", "instagram", "article", "spotify", "note", "quote", "default", "pinterest", "image"]),
-  link: z.preprocess((value) => value === "" ? undefined : value,
-    z.url().refine((value) => /^https?:\/\//i.test(value) && URL.canParse(value) && !new URL(value).username && !new URL(value).password, "Link must use HTTP or HTTPS without credentials").optional()),
-  notes: z.string().max(5000).optional(),
-  tags: z.preprocess((value) => typeof value === "string" ? (value === "" ? [] : value.split(",")) : value,
-    z.array(z.string().trim().min(1).max(40)).max(20).optional()),
-  sharing: z.enum(["public", "private"]).default("private"),
-  intent: z.preprocess(value => value === "" ? null : value, intentSchema.nullable().optional()),
-  why: z.preprocess(value => typeof value === "string" ? value.trim() || null : value, z.string().max(WHY_MAX).nullable().optional()),
-});
-const captureSchema = contentSchema.extend({
-  title: z.string().trim().max(200).optional(), type: contentSchema.shape.type.optional(),
-  text: z.string().max(5000).optional(),
-  link: contentSchema.shape.link.refine(value => !value || !/\s/.test(value.trim()), "Link must be a single URL without spaces"),
-});
-
-const lookupSchema = captureSchema.shape.link.pipe(z.string("A link is required"));
 router.get("/content/lookup", AuthMiddleware, lookupLimiter, async (req: CustomRequest, res) => {
   const url = lookupSchema.parse(req.query.url);
-  const rows = await ContentModel.find({ userId: new mongoose.Types.ObjectId(req.userId), canonicalUrl: canonicalizeUrl(url) })
-    .sort({ createdAt: -1, _id: -1 }).limit(3).select(contentProjection).populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
-  res.json({ matches: rows.map(toContentDTO) });
+  res.json({ matches: await findSavedLinks(new mongoose.Types.ObjectId(req.userId), url) });
 });
 
 router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, async (req: CustomRequest, res) => {
@@ -313,46 +290,19 @@ router.post(
     try {
       const userId = req.userId;
       const capture = captureSchema.parse(req.body);
-      const { link, tags, sharing, intent = null, why = null } = capture;
       const file = req.file; // the req.file here is populated my multer
-      const text = capture.text ?? capture.notes ?? "";
-      if (!link && !file && !capture.title && !text.trim()) throw new z.ZodError([{ code: "custom", path: ["text"], message: "Paste a link, write a note or choose an image." }]);
-      const type = capture.type ?? (file ? "image" : link ? detectType(link) : "note");
-      const title = capture.title || (!link && !file ? text.trimStart().split(/\r?\n/)[0]!.trim().slice(0, 80) : "");
-      const notes = capture.text ?? capture.notes;
-      let fileUrl = null;
+      const described = describeCapture(capture, !!file);
       if (file) {
         const detected = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
-        if (type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
+        if (described.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
           throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
         }
         uploaded = await UploadFile(file.buffer);
-        fileUrl = uploaded.secure_url;
       }
 
-      const tagsArray = tags ?? [];
-      const tagIds = await useTags(tagsArray);
+      const contentId = await saveContent(new mongoose.Types.ObjectId(userId), capture, described, uploaded);
 
-      const content = await ContentModel.create({
-        title: title,
-        link: link || null,
-        type: type,
-        notes: notes || null,
-        userId: new mongoose.Types.ObjectId(userId),
-        tags: tagIds,
-        tagNames: tagsArray,
-        imageUrl: fileUrl || "",
-        ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
-        sharing: sharing,
-        intent, why, triagedAt: intent || why ? new Date() : null,
-        ...enrichmentFields(link),
-      });
-      // Keep optional background scheduling failures outside upload compensation.
-      await scheduleEnrichment(content._id.toString());
-      // Linked items are embedded once their metadata has arrived.
-      if (!link) await scheduleEmbedding(content._id.toString());
-
-      res.status(201).json({ message: "Content added.", contentId: content._id.toString() });
+      res.status(201).json({ message: "Content added.", contentId: contentId.toString() });
     } catch (e) {
       if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type, req.log.bindings().requestId as string);
       next(e);
