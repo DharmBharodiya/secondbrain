@@ -38,7 +38,7 @@ it("creates a read-only token by default, shows it once with a warning, and then
   expect(await screen.findByText("No apps are connected.")).toBeTruthy(); expect(createButton().disabled).toBe(true);
   await fill(user, screen.getByRole("textbox", { name: "App name" }), "  Claude Code "); await user.click(createButton());
   expect((await screen.findByLabelText("New access token")).textContent).toBe(secret);
-  expect(JSON.parse(sent("POST")[0]![1]!.body as string)).toEqual({ name: "Claude Code", scopes: ["read"], expiresAt: null });
+  expect(JSON.parse(sent("POST")[0]![1]!.body as string)).toEqual({ name: "Claude Code", scopes: ["read"], expiresAt: expect.any(String) });
   expect(screen.getByRole("alert").textContent).toContain("You won't see it again"); expect(screen.getByRole("alert").textContent).toContain("Treat it like a password");
   await user.click(screen.getByRole("button", { name: "Copy token" })); expect(writeText).toHaveBeenCalledWith(secret); expect(await screen.findByText("Copied.")).toBeTruthy();
   const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
@@ -54,13 +54,26 @@ it("keeps no copy of the token once Settings is closed", async () => {
   await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(createButton()); await screen.findByLabelText("New access token");
   unmount(); await waitFor(() => expect(client.getMutationCache().getAll()).toEqual([]));
 });
-it("asks for save access and an expiry date only when chosen", async () => {
+it("expires in 90 days unless another choice is made, and offers Never last", async () => {
+  const { user } = mount(); const expiry = () => screen.getByRole("combobox", { name: "Expires" }) as HTMLSelectElement;
+  expect([...expiry().options].map(option => option.text)).toEqual(["In 30 days", "In 90 days", "In 1 year", "Never"]);
+  // Each round starts from the default again, so Never does not carry over to the next token.
+  for (const [choice, days] of [[null, 90], ["In 30 days", 30], ["In 1 year", 365], ["Never", null], [null, 90]] as const) {
+    expect(expiry().selectedOptions[0]!.text).toBe("In 90 days");
+    if (choice) await user.selectOptions(expiry(), choice);
+    await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(createButton());
+    await user.click(await screen.findByRole("button", { name: "I copied it" }));
+    const { expiresAt } = JSON.parse(sent("POST").at(-1)![1]!.body as string);
+    expect(expiresAt && Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(days);
+  }
+});
+it("asks for save access only when chosen", async () => {
   const { user } = mount();
   await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(screen.getByRole("radio", { name: "Read and save new items" }));
-  await user.selectOptions(screen.getByRole("combobox", { name: "Expires" }), "In 30 days"); await user.click(createButton());
+  await user.click(createButton());
   expect((await screen.findByRole("alert")).textContent).toContain("read and add to");
-  const { scopes, expiresAt } = JSON.parse(sent("POST")[0]![1]!.body as string);
-  expect(scopes).toEqual(["read", "write"]); expect(Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(30);
+  const { scopes } = JSON.parse(sent("POST")[0]![1]!.body as string);
+  expect(scopes).toEqual(["read", "write"]);
 });
 it("lists what each token can do and when it was used, and revokes after confirmation", async () => {
   stored = [summary({ scopes: ["read", "write"], lastUsedAt: new Date().toISOString() }), summary({ id: "two", name: "Old", expiresAt: createdAt })];

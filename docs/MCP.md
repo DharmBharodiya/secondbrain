@@ -32,7 +32,7 @@ A read-only token still sees the save tools in the list. Calling one saves nothi
 
 ## Connecting Claude Code
 
-1. In Archive, open Settings → Connected apps, create a token and copy it. It is shown once.
+1. In Archive, open Settings → Connected apps, create a token and copy it. It is shown once. It expires after 90 days unless you choose 30 days, 1 year or Never; an expired token stays in the list, marked "Expired".
 2. Run this, with your token at the end. Settings shows it with the right address filled in.
 
 ```powershell
@@ -70,7 +70,7 @@ These routes need the user's session and work only on their own tokens. The cont
 
 | Request | Effect |
 | --- | --- |
-| `POST /tokens` | Creates a token from `{ name, scopes, expiresAt? }` and returns `{ token, details }`. The only response that ever contains the token. |
+| `POST /tokens` | Creates a token from `{ name, scopes, expiresAt? }` and returns `{ token, details }`. Without `expiresAt` it never expires; the 90-day default is in the Settings form. The only response that ever contains the token. |
 | `GET /tokens` | The tokens that are not revoked, with name, first 8 characters, scopes and dates |
 | `DELETE /tokens/:id` | Revokes a token at once |
 

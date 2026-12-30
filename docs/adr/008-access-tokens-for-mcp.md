@@ -23,7 +23,7 @@ For v1, users create **personal access tokens** in Settings and paste them into 
 
 ## Consequences
 
-- A stolen token works until it is revoked or expires, so it can never edit, delete or publish, and the app shows when it was last used. Expiry is optional: the user chooses.
+- A stolen token works until it is revoked or expires, so it can never edit, delete or publish, and the app shows when it was last used. Settings suggests expiry after 90 days, and a token that never expires has to be chosen.
 - The 401 response has no OAuth metadata, so a client that tries to sign in by itself fails and needs the header.
 - Clients that need OAuth, such as connectors on claude.ai, are the reason to reconsider. OAuth can be added next to the tokens: only the check in [`mcp.routes.ts`](../../backend/src/modules/mcp/mcp.routes.ts) decides who the caller is, and the tools need just a user and scopes.
 

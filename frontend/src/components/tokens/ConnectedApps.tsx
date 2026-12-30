@@ -8,6 +8,7 @@ import { field, primaryButton, secondaryButton } from "../trails/styles";
 import Modal from "../ui/Modal";
 
 const DAY_MS = 86_400_000;
+const DEFAULT_DAYS = "90"; // A token that never expires has to be chosen.
 const code = "block rounded-md border border-gray-400 bg-gray-100 p-3 font-mono text-sm text-black wrap-anywhere select-all";
 const connectCommand = `claude mcp add --transport http archive ${BACKEND_URL.replace(/\/+$/, "")}/mcp --header "Authorization: Bearer <your token>"`;
 
@@ -42,7 +43,7 @@ export default function ConnectedApps() {
   const tokens = useTokens(session), creation = useCreateToken(), revocation = useRevokeToken();
   const [name, setName] = useState("");
   const [canSave, setCanSave] = useState(false);
-  const [days, setDays] = useState("");
+  const [days, setDays] = useState(DEFAULT_DAYS);
   const [revoking, setRevoking] = useState<TokenSummary | null>(null);
   const id = useId();
   const created = creation.data;
@@ -52,7 +53,7 @@ export default function ConnectedApps() {
     creation.mutate({
       token: session, name: name.trim(), scopes: canSave ? ["read", "write"] : ["read"],
       expiresAt: days ? new Date(Date.now() + Number(days) * DAY_MS).toISOString() : null,
-    }, { onSuccess: () => { setName(""); setCanSave(false); setDays(""); } });
+    }, { onSuccess: () => { setName(""); setCanSave(false); setDays(DEFAULT_DAYS); } });
   };
   const closeRevoke = () => { setRevoking(null); revocation.reset(); };
 
@@ -83,7 +84,7 @@ export default function ConnectedApps() {
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-expiry`} className="font-semibold">Expires</label>
           <select id={`${id}-expiry`} name="tokenExpiry" className={field} value={days} onChange={event => setDays(event.target.value)}>
-            <option value="">Never</option><option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In 1 year</option>
+            <option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In 1 year</option><option value="">Never</option>
           </select>
         </div>
         {creation.isError && <p role="alert" className="text-red-700">{creation.error.message}</p>}
