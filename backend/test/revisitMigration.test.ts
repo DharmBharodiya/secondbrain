@@ -15,7 +15,7 @@ const expected = [
 beforeEach(async () => { await migration.down(db()); await db().collection("migrations").deleteMany({}); });
 
 it("is registered before trails, and a dry run reports counts without writing", async () => {
-  expect(migrations.at(-2)).toBe(migration);
+  expect(migrations.slice(-3, -1).map(item => item.id)).toEqual([migration.id, "016-trails"]);
   const lines: string[] = [];
   await runMigrations(db(), [migration], { action: "up", dryRun: true, logDatabase: false, log: line => lines.push(line) });
   expect(lines).toEqual(['015-revisit up: {"indexesToCreate":4}']); expect(await named()).toEqual([]);

@@ -35,6 +35,8 @@ export const echoesLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 
 export const revisitLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 120, keyGenerator: userKey });
 // The editor saves while the user types.
 export const trailsLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 120, keyGenerator: userKey });
+export const tokensLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 60, keyGenerator: userKey });
+export const tokenCreationLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 20, keyGenerator: userKey });
 // No sign-in, so this counts by IP address, which many readers can share.
 export const publicTrailLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: 120 });
 export const openedLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 300, keyGenerator: userKey });

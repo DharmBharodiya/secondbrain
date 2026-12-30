@@ -36,6 +36,7 @@ import { readEchoes } from "../modules/echoes/service.js";
 import { restoreContent } from "../modules/revisit/actions.js";
 import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
+import { exportTokens } from "../modules/tokens/service.js";
 import { exportTrails, forgetInTrails, listPublicTrails } from "../modules/trails/service.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
@@ -75,6 +76,7 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
     conversations: await exportConversations(userId),
     echoDismissals: await exportDismissals(userId),
     trails: await exportTrails(userId),
+    connectedApps: await exportTokens(userId),
   });
 });
 
