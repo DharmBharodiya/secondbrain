@@ -70,7 +70,7 @@ These routes need the user's session and work only on their own tokens. The cont
 
 | Request | Effect |
 | --- | --- |
-| `POST /tokens` | Creates a token from `{ name, scopes, expiresAt? }` and returns `{ token, details }`. Without `expiresAt` it never expires; the 90-day default is in the Settings form. The only response that ever contains the token. |
+| `POST /tokens` | Creates a token from `{ name, scopes, expiresAt?, neverExpires? }` and returns `{ token, details }`. Without `expiresAt` it expires after 90 days. A token that never expires needs `neverExpires: true`; `expiresAt: null` without it, or a date together with it, is a `validation` error (400). The only response that ever contains the token. |
 | `GET /tokens` | The tokens that are not revoked, with name, first 8 characters, scopes and dates |
 | `DELETE /tokens/:id` | Revokes a token at once |
 

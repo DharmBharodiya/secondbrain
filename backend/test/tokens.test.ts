@@ -21,7 +21,7 @@ it("shows the token once and stores only its hash", async () => {
   const response = await tokens.create({ name: "  Laptop ", scopes: ["read", "write"] }).expect(201);
   const { token, details } = response.body;
   expect(token).toMatch(/^arc_[A-Za-z\d_-]{43}$/); expect(response.headers["cache-control"]).toBe("no-store");
-  expect(details).toEqual({ id: expect.any(String), name: "Laptop", prefix: token.slice(0, 8), scopes: ["read", "write"], createdAt: expect.any(String), lastUsedAt: null, expiresAt: null });
+  expect(details).toEqual({ id: expect.any(String), name: "Laptop", prefix: token.slice(0, 8), scopes: ["read", "write"], createdAt: expect.any(String), lastUsedAt: null, expiresAt: expect.any(String) });
 
   const stored = (await models.PersonalTokenModel.collection.findOne({ userId: user._id }))!;
   expect(stored.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
@@ -48,7 +48,8 @@ it("rejects invalid fields", async () => {
   const { token: session } = await createUser(), { create } = as(session);
   for (const body of [
     {}, { name: " ", scopes: ["read"] }, { name: "x".repeat(61), scopes: ["read"] }, { name: "x" }, { name: "x", scopes: [] }, { name: "x", scopes: ["write"] }, { name: "x", scopes: ["read", "admin"] },
-    { ...read, expiresAt: "tomorrow" }, { ...read, expiresAt: new Date(Date.now() - 1000).toISOString() }, { ...read, tokenHash: "chosen" }, { ...read, userId: "someone" },
+    { ...read, expiresAt: "tomorrow" }, { ...read, expiresAt: new Date(Date.now() - 1000).toISOString() }, { ...read, expiresAt: null }, { ...read, expiresAt: null, neverExpires: false }, { ...read, neverExpires: "yes" },
+    { ...read, neverExpires: true, expiresAt: new Date(Date.now() + day).toISOString() }, { ...read, tokenHash: "chosen" }, { ...read, userId: "someone" },
   ]) expect((await create(body).expect(400)).body.error.code).toBe("validation");
   expect(await models.PersonalTokenModel.countDocuments()).toBe(0);
 });
@@ -87,6 +88,18 @@ it("stops working once expired, and stays listed", async () => {
   expect(await verifyToken(token, new Date(Date.now() + day + 1))).toBeNull();
   expect((await tokens.list())[0].expiresAt).toBe(expiresAt);
 });
+it("expires after 90 days unless another date is given, and never only when asked explicitly", async () => {
+  const { token: session } = await createUser(), { create } = as(session);
+  for (const body of [read, { ...read, neverExpires: false }]) {
+    const { token, details } = (await create(body).expect(201)).body;
+    expect(Date.parse(details.expiresAt) - Date.parse(details.createdAt)).toBeGreaterThan(90 * day - 60000); expect(Date.parse(details.expiresAt) - Date.parse(details.createdAt)).toBeLessThanOrEqual(90 * day);
+    expect(await verifyToken(token, new Date(Date.now() + 89 * day))).not.toBeNull(); expect(await verifyToken(token, new Date(Date.now() + 90 * day + 1))).toBeNull();
+  }
+  for (const body of [{ ...read, neverExpires: true }, { ...read, expiresAt: null, neverExpires: true }]) {
+    const { token, details } = (await create(body).expect(201)).body;
+    expect(details.expiresAt).toBeNull(); expect(await verifyToken(token, new Date(Date.now() + 3650 * day))).not.toBeNull();
+  }
+});
 it("records use at most once every five minutes", async () => {
   const { user } = await createUser(), { token } = (await createToken(user._id, 0, { name: "App", scopes: ["read"], expiresAt: null }))!;
   const start = Date.now(), lastUsed = async () => (await models.PersonalTokenModel.findOne().lean())!.lastUsedAt!.getTime();
@@ -103,7 +116,7 @@ it("exports names and dates only, including revoked tokens", async () => {
   const { token: session } = await createUser(), tokens = as(session);
   const { token, details } = (await tokens.create(read).expect(201)).body; await tokens.revoke(details.id).expect(200);
   const { body } = await api.get("/api/v1/export").set("Authorization", session).expect(200);
-  expect(body.connectedApps).toEqual([{ name: "Laptop", createdAt: details.createdAt, lastUsedAt: null, expiresAt: null, revokedAt: expect.any(String) }]);
+  expect(body.connectedApps).toEqual([{ name: "Laptop", createdAt: details.createdAt, lastUsedAt: null, expiresAt: details.expiresAt, revokedAt: expect.any(String) }]);
   for (const secret of [token.slice(4), token.slice(0, 8), details.id, "tokenHash"]) expect(JSON.stringify(body)).not.toContain(secret);
 });
 

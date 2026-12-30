@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import * as z from "zod";
 import { AuthMiddleware, type CustomRequest } from "../../middlewares/AuthMiddleware.js";
 import { tokenCreationLimiter, tokensLimiter } from "../../middlewares/rateLimits.js";
-import { TOKEN_NAME_MAX, TOKENS_MAX } from "../../shared/tokens.js";
+import { TOKEN_DEFAULT_DAYS, TOKEN_NAME_MAX, TOKENS_MAX } from "../../shared/tokens.js";
 import { createToken, listTokens, revokeToken } from "./service.js";
 
 export const tokensRouter = express.Router();
@@ -17,8 +17,12 @@ tokensRouter.param("tokenId", (_req, _res, next, value: string) => {
 const createSchema = z.strictObject({
   name: z.string().trim().min(1).max(TOKEN_NAME_MAX),
   scopes: z.union([z.tuple([z.literal("read")]), z.tuple([z.literal("read"), z.literal("write")])], 'Scopes must be ["read"] or ["read","write"].'),
-  expiresAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)).refine(date => date.getTime() > Date.now(), "The expiry date must be in the future.").nullable().default(null),
-});
+  expiresAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)).refine(date => date.getTime() > Date.now(), "The expiry date must be in the future.").nullable().optional(),
+  neverExpires: z.boolean().default(false),
+}).refine(({ expiresAt, neverExpires }) => neverExpires ? !expiresAt : expiresAt !== null, { path: ["expiresAt"], message: "Send either an expiry date or neverExpires: true." })
+  .transform(({ name, scopes, expiresAt, neverExpires }) => ({
+    name, scopes, expiresAt: neverExpires ? null : expiresAt ?? new Date(Date.now() + TOKEN_DEFAULT_DAYS * 86_400_000),
+  }));
 
 tokensRouter.get("/tokens", AuthMiddleware, tokensLimiter, async (req: CustomRequest, res) => {
   res.json({ tokens: await listTokens(ownerOf(req)) });

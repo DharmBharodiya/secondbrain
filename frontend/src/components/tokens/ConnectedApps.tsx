@@ -1,5 +1,5 @@
 import { useContext, useId, useState } from "react";
-import { TOKEN_NAME_MAX, type TokenSummary } from "../../../../backend/src/shared/tokens";
+import { TOKEN_DEFAULT_DAYS, TOKEN_NAME_MAX, type TokenSummary } from "../../../../backend/src/shared/tokens";
 import { BACKEND_URL } from "../../config/config";
 import { AuthContext } from "../../Context/AuthContext";
 import { useCreateToken, useRevokeToken, useTokens } from "../../hooks/useTokens";
@@ -8,7 +8,7 @@ import { field, primaryButton, secondaryButton } from "../trails/styles";
 import Modal from "../ui/Modal";
 
 const DAY_MS = 86_400_000;
-const DEFAULT_DAYS = "90"; // A token that never expires has to be chosen.
+const DEFAULT_DAYS = String(TOKEN_DEFAULT_DAYS); // A token that never expires has to be chosen.
 const code = "block rounded-md border border-gray-400 bg-gray-100 p-3 font-mono text-sm text-black wrap-anywhere select-all";
 const connectCommand = `claude mcp add --transport http archive ${BACKEND_URL.replace(/\/+$/, "")}/mcp --header "Authorization: Bearer <your token>"`;
 
@@ -52,7 +52,7 @@ export default function ConnectedApps() {
     if (!session || !name.trim() || creation.isPending) return;
     creation.mutate({
       token: session, name: name.trim(), scopes: canSave ? ["read", "write"] : ["read"],
-      expiresAt: days ? new Date(Date.now() + Number(days) * DAY_MS).toISOString() : null,
+      ...(days ? { expiresAt: new Date(Date.now() + Number(days) * DAY_MS).toISOString() } : { neverExpires: true }),
     }, { onSuccess: () => { setName(""); setCanSave(false); setDays(DEFAULT_DAYS); } });
   };
   const closeRevoke = () => { setRevoking(null); revocation.reset(); };

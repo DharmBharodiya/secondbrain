@@ -63,8 +63,9 @@ it("expires in 90 days unless another choice is made, and offers Never last", as
     if (choice) await user.selectOptions(expiry(), choice);
     await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(createButton());
     await user.click(await screen.findByRole("button", { name: "I copied it" }));
-    const { expiresAt } = JSON.parse(sent("POST").at(-1)![1]!.body as string);
-    expect(expiresAt && Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(days);
+    const { expiresAt, neverExpires } = JSON.parse(sent("POST").at(-1)![1]!.body as string);
+    if (days) expect(Math.round((Date.parse(expiresAt) - Date.now()) / 86_400_000)).toBe(days);
+    expect({ hasDate: !!expiresAt, neverExpires }).toEqual({ hasDate: !!days, neverExpires: days ? undefined : true });
   }
 });
 it("asks for save access only when chosen", async () => {

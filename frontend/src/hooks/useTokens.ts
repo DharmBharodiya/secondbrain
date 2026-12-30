@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { TokenScope } from "../../../backend/src/shared/tokens";
+import type { NewToken } from "../../../backend/src/shared/tokens";
 import { CreateToken, GetTokens, RevokeToken } from "../services/TokenService";
 
 const tokensKey = (token: string) => ["tokens", token];
@@ -10,7 +10,7 @@ export const useTokens = (token: string) => useQuery({
 export const useCreateToken = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ token, ...fields }: { token: string; name: string; scopes: TokenScope[]; expiresAt: string | null }) => CreateToken(token, fields),
+    mutationFn: ({ token, ...fields }: NewToken & { token: string }) => CreateToken(token, fields),
     // Otherwise the new token would stay in memory for minutes after Settings is closed.
     gcTime: 0,
     onSuccess: (_created, { token }) => { void client.invalidateQueries({ queryKey: tokensKey(token) }); },
