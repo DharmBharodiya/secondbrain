@@ -8,7 +8,10 @@ import { AuthProvider } from "../src/Context/AuthProvider";
 import Dashboard from "../src/pages/Dashboard";
 import { ApiError, request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
+// Loaded up front: a first import inside a test would count against its timeout.
 import "../src/components/palette/CommandPalette";
+import "../src/components/ask/AskPanel";
+import "../src/components/Settings";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -38,6 +41,8 @@ beforeEach(async () => {
     if (path.startsWith("/content")) return { contents: [item("Library item")], nextCursor: null };
     if (path.startsWith("/star")) return { starredPosts: [], nextCursor: null };
     if (path === "/user") return { user: { username: "Owner" } };
+    if (path === "/ask") return { answer: "Warm [1].", confidence: "high", conversationId: "c1", citations: [] };
+    if (path === "/ask/conversations") return { conversations: [] };
     if (path === "/export") return { schemaVersion: 1, exportedAt: "2026-01-01T00:00:00Z" };
     return sharing;
   });
@@ -83,24 +88,29 @@ it("starts with recent items and every action, offering the board link only whil
   cleanup(); client.clear(); sharing = { enabled: false, path: "/brain/board" };
   await open(); expect(options()).toContain("Export my data"); expect(options()).not.toContain("Copy board link");
 });
-it("runs actions: views, settings, theme, capture, copy and export", async () => {
-  const writeText = vi.fn(async () => {});
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-  Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() });
-  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+const run = async (name: RegExp) => { await shortcut(); fireEvent.click(option(name)); await wait(); await wait(); };
+it("runs actions: views", async () => {
   await mount();
-  const run = async (name: RegExp) => { await shortcut(); fireEvent.click(option(name)); await wait(); await wait(); };
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bread" } }); await wait(400);
   await run(/Go to Inbox/); expect(palette()).toBeNull(); expect(calls("view=inbox")).not.toHaveLength(0);
   expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
   await run(/^Library/); expect(screen.getByRole("button", { name: "Open Library item" })).toBeTruthy();
   await run(/^Starred/); expect(screen.queryByRole("button", { name: "Open Library item" })).toBeNull();
+});
+it("runs actions: theme, copy and export", async () => {
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() });
+  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  await mount();
   await run(/Toggle theme/); expect(localStorage.getItem("theme")).toBe("dark");
   await run(/Copy board link/); expect(writeText).toHaveBeenCalledWith(window.location.origin + "/brain/board");
   expect(screen.getByText("Board link copied.")).toBeTruthy();
   fireEvent.click(option(/Export my data/)); await wait(); expect(download).toHaveBeenCalledOnce();
   expect(screen.getByText("Your archive has been exported.")).toBeTruthy();
-  await shortcut(); await run(/^Settings/); expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+});
+it("runs actions: settings and capture", async () => {
+  await mount(); await run(/^Settings/); expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
   await run(/New capture/); expect((screen.getByLabelText("Paste a link or write a note") as HTMLTextAreaElement).value).toBe("");
 });
 it("filters actions as you type, with loose matches below the items", async () => {

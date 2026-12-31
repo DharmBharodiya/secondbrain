@@ -9,6 +9,7 @@ import { AuthProvider } from "../src/Context/AuthProvider";
 import Dashboard from "../src/pages/Dashboard";
 import { ApiError, request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
+import { fill } from "./fill";
 import "../src/components/palette/CommandPalette";
 import "../src/components/ask/AskPanel";
 import "../src/components/Settings";
@@ -59,21 +60,24 @@ async function open() {
   await user.click(button("Ask Archive")); await screen.findByRole("textbox", { name: "Ask about your saved items" });
   return user;
 }
-async function openAndAsk(question = "How wet?") { const user = await open(); await user.type(box(), question + "{Enter}"); return user; }
+async function openAndAsk(question = "How wet?") { const user = await open(); await fill(user, box(), question); await user.keyboard("{Enter}"); return user; }
 const sources = () => within(screen.getByRole("list", { name: "Sources" })).getAllByRole("listitem");
 
-it("works by keyboard: type, Enter sends, Escape closes and focus returns; the conversation is still there afterwards", async () => {
+it("works by keyboard: type, Enter sends, and the focus stays in the box", async () => {
   const user = await open();
   expect(document.activeElement).toBe(box());
   await user.type(box(), "  How wet? {Enter}");
   await screen.findByText("75%"); expect(asked()).toEqual([{ question: "How wet?" }]);
   expect(box().value).toBe(""); expect(document.activeElement).toBe(box());
-  await user.type(box(), "And then?{Enter}"); await waitFor(() => expect(asked()[1]).toEqual({ question: "And then?", conversationId: "c1" }));
+});
+it("keeps the conversation after closing, until a new chat is started", async () => {
+  const user = await openAndAsk(); await screen.findByText("75%");
+  await fill(user, box(), "And then?"); await user.keyboard("{Enter}"); await waitFor(() => expect(asked()[1]).toEqual({ question: "And then?", conversationId: "c1" }));
   await waitFor(() => expect(screen.getAllByText("75%")).toHaveLength(2));
   await user.keyboard("{Escape}"); expect(panel()).toBeNull(); expect(document.activeElement).toBe(button("Ask Archive"));
   await user.click(button("Ask Archive")); expect(screen.getAllByText("75%")).toHaveLength(2);
   await user.click(button("New chat")); expect(screen.queryByText("75%")).toBeNull();
-  await user.type(box(), "Fresh{Enter}"); await waitFor(() => expect(asked()[2]).toEqual({ question: "Fresh" }));
+  await fill(user, box(), "Fresh"); await user.keyboard("{Enter}"); await waitFor(() => expect(asked()[2]).toEqual({ question: "Fresh" }));
 });
 it("announces a new answer without its markers, but not an old conversation", async () => {
   const user = await openAndAsk();
@@ -180,12 +184,12 @@ it("switches conversations, showing deleted items and continuing the opened one"
   expect(screen.getByText("Old question")).toBeTruthy(); expect(screen.getByText("Partly answered from your saves")).toBeTruthy();
   expect(sources()[0]!.textContent).toContain("Deleted item");
   await user.click(button("Source 1: Deleted item")); expect(sources()[0]!.dataset.highlighted).toBe("true"); expect(screen.queryByRole("dialog", { name: "Content details" })).toBeNull();
-  await user.type(box(), "More?{Enter}"); await waitFor(() => expect(asked()[1]).toEqual({ question: "More?", conversationId: "c2" }));
+  await fill(user, box(), "More?"); await user.keyboard("{Enter}"); await waitFor(() => expect(asked()[1]).toEqual({ question: "More?", conversationId: "c2" }));
 });
 it("offers a new chat when the conversation has expired", async () => {
   const user = await openAndAsk(); await screen.findByText("75%");
   reply = async ({ conversationId }) => { if (conversationId) throw new ApiError(404, "not_found", "Conversation not found."); return answer({ answer: "Fresh start [1].", conversationId: "c9" }); };
-  await user.type(box(), "Still there?{Enter}"); await user.click(await screen.findByRole("button", { name: "Ask in a new chat" }));
+  await fill(user, box(), "Still there?"); await user.keyboard("{Enter}"); await user.click(await screen.findByRole("button", { name: "Ask in a new chat" }));
   expect((await screen.findAllByText(/Fresh start/)).length).toBeGreaterThan(0); expect(screen.queryByText("75%")).toBeNull(); expect(asked().at(-1)).toEqual({ question: "Still there?" });
 });
 it("deletes a conversation only after the time to undo has passed", async () => {
@@ -217,7 +221,7 @@ it("asks from the command palette in a new chat, without interrupting a question
   const user = await openAndAsk(); await screen.findByText("75%"); await user.keyboard("{Escape}");
   const fromPalette = async (text: string) => {
     fireEvent.keyDown(document.activeElement!, { key: "k", ctrlKey: true });
-    await user.type(await screen.findByRole("combobox"), text); await user.click(await screen.findByRole("option", { name: `Ask Archive: ${text}` }));
+    await fill(user, await screen.findByRole("combobox"), text); await user.click(await screen.findByRole("option", { name: `Ask Archive: ${text}` }));
   };
   reply = () => new Promise(() => {});
   await fromPalette("oven heat"); await screen.findByText("Searching your archive...");

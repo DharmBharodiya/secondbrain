@@ -1,14 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
-import { cleanup, render, screen, waitFor, act } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.unstubAllGlobals(); });
 it("loads the next server page when the scroll sentinel intersects and keeps a button fallback", async () => {
   let intersect: IntersectionObserverCallback = () => {};
   vi.stubGlobal("IntersectionObserver", class {
@@ -45,8 +44,11 @@ it("debounces search for 300ms and sends the query to the server", async () => {
     return { enabled: false, path: null };
   });
   render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(Dashboard)))));
-  await userEvent.type(screen.getByRole("searchbox"), "needle");
+  // A fake clock, because a slow computer can take longer than 300 ms between two keys.
+  vi.useFakeTimers(); const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  for (const value of ["n", "need", "needle"]) { fireEvent.change(screen.getByRole("searchbox"), { target: { value } }); await wait(299); }
   expect(vi.mocked(request).mock.calls.some(([path]) => path.startsWith("/content/search"))).toBe(false);
-  await waitFor(() => expect(vi.mocked(request).mock.calls.some(([path]) => path.includes("q=needle"))).toBe(true));
+  await wait(1); await wait(50);
+  expect(vi.mocked(request).mock.calls.map(([path]) => path).filter(path => path.startsWith("/content/search")).map(path => new URLSearchParams(path.split("?")[1]).get("q"))).toEqual(["needle"]);
   client.clear();
 });

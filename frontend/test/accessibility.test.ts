@@ -8,6 +8,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import Dashboard from "../src/pages/Dashboard";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/components/ask/AskPanel";
+import "../src/components/Settings";
+import "../src/pages/CommentsPage";
 import ContentForm from "../src/components/ContentForm";
 import ContentCard from "../src/components/Dashboard/ContentCard";
 import ShareBoard from "../src/pages/Shareboard";

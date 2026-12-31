@@ -7,6 +7,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import App from "../src/App";
 import Footer from "../src/components/Footer";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/pages/PrivacyPage";
+import "../src/pages/SignupPage";
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 function mount(path: string, element = h(App)) {
   return render(h(QueryClientProvider, { client: new QueryClient() }, h(AuthProvider, null, h(MemoryRouter, { initialEntries: [path] }, element))));

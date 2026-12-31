@@ -9,6 +9,7 @@ import ContentCard from "../src/components/Dashboard/ContentCard";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 import { contentData } from "../src/api/contentCache";
+import { afterDelay } from "./delay";
 import type { ContentItem, ImageCheck } from "../src/api/types";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 
@@ -29,6 +30,7 @@ const mount = (element: React.ReactNode) => render(h(QueryClientProvider, { clie
 const form = (initialValue = "") => { const close = vi.fn(); mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: close, initialValue })); return close; };
 const field = () => screen.getByLabelText("Paste a link or write a note") as HTMLTextAreaElement;
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
+const enter = (value: string) => afterDelay(400, () => type(value));
 const paste = (element: Element, text: string) => fireEvent.paste(element, { clipboardData: { getData: () => text } });
 const kind = () => screen.getByLabelText("Detected kind").textContent;
 const calls = (path: string, method?: string) => vi.mocked(request).mock.calls.filter(call => call[0].startsWith(path) && (!method || call[0] === path && call[1]?.method === method));
@@ -37,7 +39,7 @@ const posted = async () => { await waitFor(() => expect(calls("/content", "POST"
 
 it("shows that it is checking, then the image and its type, and leaves the type to the server", async () => {
   let answer!: (value: ImageCheck) => void; check = () => new Promise(resolve => { answer = resolve; });
-  const close = form(); type(link); expect(await screen.findByText("Checking whether this is an image...")).toBeTruthy(); await waitFor(() => expect(calls("/content/check-image")).toHaveLength(1)); expect(kind()).toBe("Website");
+  const close = form(); await enter(link); expect(await screen.findByText("Checking whether this is an image...")).toBeTruthy(); await waitFor(() => expect(calls("/content/check-image")).toHaveLength(1)); expect(kind()).toBe("Website");
   await act(async () => answer(image));
   const preview = await screen.findByRole("img", { name: "Preview of the linked image" });
   expect(preview.getAttribute("src")).toBe(source); expect(preview.getAttribute("referrerpolicy")).toBe("no-referrer"); expect(kind()).toBe("Image"); expect(screen.queryByText(/Checking/)).toBeNull();
@@ -54,20 +56,20 @@ it("checks once, 400 ms after the last change, and not for known sites, notes or
 });
 it("says before saving why an image will be a link, and closes after saving", async () => {
   check = async () => ({ ...notImage, reason: "the image is larger than 10 MB" }); result = { message: "Saved as a link, because the image is larger than 10 MB.", reason: "the image is larger than 10 MB" };
-  const close = form(); type(link); expect(await screen.findByText("This will be saved as a link, because the image is larger than 10 MB.")).toBeTruthy(); expect(kind()).toBe("Website");
+  const close = form(); await enter(link); expect(await screen.findByText("This will be saved as a link, because the image is larger than 10 MB.")).toBeTruthy(); expect(kind()).toBe("Website");
   submit(); await waitFor(() => expect(close).toHaveBeenCalledWith(false));
 });
 it("stays open to say why, if the reason only came up while saving", async () => {
   result = { message: "Saved as a link, because the copy could not be stored.", reason: "the copy could not be stored" };
-  const close = form(); type(link); await screen.findByRole("img", { name: "Preview of the linked image" }); submit();
+  const close = form(); await enter(link); await screen.findByRole("img", { name: "Preview of the linked image" }); submit();
   expect(await screen.findByText("Saved as a link, because the copy could not be stored.")).toBeTruthy(); expect(close).not.toHaveBeenCalled();
 });
 it.each([["fails", async () => { throw new Error("offline"); }], ["never answers", () => new Promise(() => {})], ["finds an ordinary page", async () => notImage]])("saving works when the check %s", async (_name, answer) => {
-  check = answer; const close = form(); type(link); await waitFor(() => expect(calls("/content/check-image")).toHaveLength(1));
+  check = answer; const close = form(); await enter(link); await waitFor(() => expect(calls("/content/check-image")).toHaveLength(1));
   expect(kind()).toBe("Website"); expect(screen.queryByRole("alert")).toBeNull(); submit(); await waitFor(() => expect(close).toHaveBeenCalledWith(false));
 });
 it("notices the same image saved from another address", async () => {
-  check = async () => ({ ...image, matches: [item] }); form(); type(link);
+  check = async () => ({ ...image, matches: [item] }); form(); await enter(link);
   expect((await screen.findByRole("status", { name: "Already saved" })).textContent).toContain("You saved this on Mar 4, 2025");
 });
 it("uploads pasted image data as a file, and looks it up by its content", async () => {

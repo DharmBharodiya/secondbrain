@@ -7,9 +7,14 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import Dashboard from "../src/pages/Dashboard";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/components/trails/TrailsView";
+import "../src/components/trails/AddItems";
+import "../src/components/ui/Markdown";
 import { ApiError, request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
 import type { Trail, TrailStepInput } from "../../backend/src/shared/trails";
+import { afterDelay } from "./delay";
 import { fill } from "./fill";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 for (const name of ["IntersectionObserver", "ResizeObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
@@ -88,8 +93,9 @@ it("lists trails with their step count, visibility and date", async () => {
   trails.push({ id: "t2", title: "Talks", description: "", visibility: "public", steps: [{ contentId: "Oven", note: "" }] });
   await openList(); const rows = within(await screen.findByRole("region", { name: "Trails" })); await rows.findByText("Bread");
   expect(rows.getAllByRole("listitem").map(row => row.textContent)).toEqual(["BreadPrivate3 itemsUpdated: Jan 1, 2026", "TalksPublic1 itemUpdated: Jan 1, 2026"]);
-  expect(button("Trails").getAttribute("aria-pressed")).toBe("true"); expect(await violations()).toEqual([]);
+  expect(button("Trails").getAttribute("aria-pressed")).toBe("true");
 });
+it("has no serious axe violations in the list", async () => { await openList(); await screen.findByRole("button", { name: "Bread" }); expect(await violations()).toEqual([]); });
 it("is in the mobile menu, which closes when it is chosen", async () => {
   const user = mount(); await user.click(button("Open menu"));
   await user.click(within(await screen.findByRole("dialog", { name: "Navigation" })).getByRole("button", { name: "Trails" }));
@@ -110,12 +116,16 @@ it("offers a retry when the list or a trail fails to load", async () => {
   const failed = await screen.findByText(/Unable to load this trail/); broken = false; await user.click(within(failed).getByRole("button", { name: "Retry" })); expect(await screen.findByRole("textbox", { name: "Title" })).toBeTruthy();
 });
 
-it("saves the title and description as they change, but never an empty title", async () => {
-  const user = await openEditor(); expect(await violations()).toEqual([]);
+it("has no serious axe violations in the editor", async () => { await openEditor(); expect(await violations()).toEqual([]); });
+it("saves the description, but never an empty title", async () => {
+  const user = await openEditor();
   const description = screen.getByRole("textbox", { name: "Description (Markdown)" });
   await user.clear(screen.getByRole("textbox", { name: "Title" })); expect(screen.getByText(/A trail needs a title/)).toBeTruthy();
   await user.clear(description); await fill(user, description, "Hi **there**");
   await saved(); expect(trails[0]!.title).toBe("Bread"); expect(trails[0]!.description).toBe("Hi **there**");
+});
+it("saves the title as it changes", async () => {
+  const user = await openEditor(); await user.clear(screen.getByRole("textbox", { name: "Title" }));
   await fill(user, screen.getByRole("textbox", { name: "Title" }), "Sourdough"); await saved(); expect(trails[0]!.title).toBe("Sourdough");
 });
 it("previews Markdown without raw HTML, images or script links", async () => {
@@ -170,13 +180,17 @@ it("removes a step, and Undo brings it back with its note", async () => {
 it("adds several items found with different searches, but none twice", async () => {
   trails[0]!.steps = [{ contentId: "Oven", note: "Kept" }]; const user = await openEditor(); await user.click(button("Add items"));
   const dialog = within(await screen.findByRole("dialog", { name: "Add items" })); const search = await dialog.findByRole("searchbox", { name: "Search your archive for items" });
-  const oven = await dialog.findByRole<HTMLInputElement>("checkbox", { name: /Oven/ }); expect([oven.checked, oven.disabled]).toEqual([true, true]); expect(await violations()).toEqual([]);
-  await user.click(dialog.getByRole("checkbox", { name: /Starter/ })); await fill(user, search, "secr");
+  const oven = await dialog.findByRole<HTMLInputElement>("checkbox", { name: /Oven/ }); expect([oven.checked, oven.disabled]).toEqual([true, true]);
+  await user.click(dialog.getByRole("checkbox", { name: /Starter/ })); await afterDelay(300, () => fireEvent.change(search, { target: { value: "secr" } }));
   await user.click(await dialog.findByRole("checkbox", { name: /Secret/ })); await waitFor(() => expect(dialog.queryByRole("checkbox", { name: /Starter/ })).toBeNull()); expect(dialog.getByRole("status").textContent).toBe("2 items chosen");
   await user.click(search); await user.keyboard("{Enter}"); expect(dialog.getByRole("status")).toBeTruthy(); // Enter only searches.
   await user.click(dialog.getByRole("button", { name: "Add 2 items" })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(shown()).toEqual(["Step 1. Oven", "Step 2. Starter", "Step 3. Secret"]); await saved();
   expect(trails[0]!.steps).toEqual([{ contentId: "Oven", note: "Kept" }, { contentId: "Starter", note: "" }, { contentId: "Secret", note: "" }]);
+});
+it("has no serious axe violations while choosing items", async () => {
+  const user = await openEditor(); await user.click(button("Add items")); await within(await screen.findByRole("dialog", { name: "Add items" })).findByRole("checkbox", { name: /Oven/ });
+  expect(await violations()).toEqual([]);
 });
 it("keeps unsaved changes when saving fails, and saves them again on request", async () => {
   const user = await openEditor(); gate = (_path, method) => { if (method === "PUT") throw new ApiError(500, "internal", "Server error."); };

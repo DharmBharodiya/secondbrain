@@ -67,6 +67,9 @@ it("shows a strip after a save, announces it politely and leaves the page usable
   expect(cards(region)).toEqual(["Title a Both tagged bread", "Title b Similar topic"]);
   expect(document.querySelector('p[aria-live="polite"]')?.textContent).toBe("Echoes - 2 things you saved that feel related");
   expect(screen.queryByRole("dialog")).toBeNull(); expect(region.contains(document.activeElement)).toBe(false);
+});
+it("has no serious axe violations with the strip on screen", async () => {
+  echoes = () => ready("a", "b"); await capture(); await findStrip();
   expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations.filter(v => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
 it("asks every 3 seconds while pending, and stops when ready", async () => {
@@ -137,7 +140,9 @@ it("opens an echo's details, and reports one that was deleted", async () => {
   expect(within(region).queryByRole("alert")).toBeNull();
 });
 it("closes without dismissing anything", async () => {
-  const user = await capture(); await findStrip();
+});
+it("closes the strip without dismissing anything, and returns the focus", async () => {
+  echoes = () => ready("a", "b"); const user = await capture(); await findStrip();
   await user.click(screen.getByRole("button", { name: "Close echoes" }));
   expect(strip()).toBeNull(); expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add content" }));
   expect(vi.mocked(request).mock.calls.some(([path]) => path.endsWith("/dismiss"))).toBe(false);

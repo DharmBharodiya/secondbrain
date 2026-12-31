@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h } from "react";
-import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -8,10 +8,15 @@ import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import AskAnswer from "../src/components/ask/AskAnswer";
 import Dashboard from "../src/pages/Dashboard";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/components/palette/CommandPalette";
+import "../src/components/revisit/RevisitList";
+import "../src/components/Settings";
 import { useSetVisibility } from "../src/hooks/useContentQueries";
 import { ApiError, request } from "../src/api/client";
 import { contentData, contentItems, type ContentData } from "../src/api/contentCache";
 import { createQueryClient } from "../src/api/queryClient";
+import { afterDelay } from "./delay";
 import type { ContentItem } from "../src/api/types";
 import type { RevisitAction, RevisitToday } from "../../backend/src/shared/revisit";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
@@ -76,8 +81,9 @@ const violations = async () => (await axe.run(document.body, { rules: { "color-c
 it("shows today's cards with their reasons, and the number left in the sidebar", async () => {
   await openRevisit(); expect(cards()).toEqual(["Alpha", "Beta"]);
   expect(screen.getByText("Reason for Alpha")).toBeTruthy(); expect(button("Revisit (2 left today)").getAttribute("aria-pressed")).toBe("true");
-  expect(screen.queryByRole("group", { name: "Filter by intent" })).toBeNull(); expect(await violations()).toEqual([]);
+  expect(screen.queryByRole("group", { name: "Filter by intent" })).toBeNull();
 });
+it("has no serious axe violations", async () => { await openRevisit(); expect(await violations()).toEqual([]); });
 it.each([["Done", "done", "Marked as done."], ["Later", "later", "Coming back in 3 days."], ["Let go", "letgo", "Moved to Archived."]] as const)("%s removes the card at once, and Undo brings it back in its place", async (label, action, message) => {
   const pointer = await openRevisit(); let release = () => {}; gate = () => new Promise(resolve => { release = resolve; });
   await pointer.click(button(`${label}: Alpha`));
@@ -139,22 +145,33 @@ it("is in the mobile menu, which closes when it is chosen", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); await waitFor(() => expect(cards()).toEqual(["Alpha", "Beta"]));
   await pointer.click(button(/^Inbox/)); expect(screen.queryByRole("region", { name: "Revisit" })).toBeNull(); expect(button(/^Revisit/).getAttribute("aria-pressed")).toBe("false");
 });
-it("can be turned off and resized in Settings", async () => {
+const openSettings = async () => {
   const pointer = mount(); await waitFor(() => expect(badge()).toBe("2")); await pointer.click(button("settings"));
-  const toggle = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Show a daily Revisit list" }); const size = (value: string) => screen.getByRole<HTMLInputElement>("radio", { name: value });
-  await waitFor(() => expect(toggle.disabled).toBe(false)); expect(toggle.checked).toBe(true); expect(size("5").checked).toBe(true);
+  const toggle = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Show a daily Revisit list" });
+  await waitFor(() => expect(toggle.disabled).toBe(false)); return { pointer, toggle };
+};
+it("can be resized in Settings", async () => {
+  const { pointer, toggle } = await openSettings(); const size = (value: string) => screen.getByRole<HTMLInputElement>("radio", { name: value });
+  expect(toggle.checked).toBe(true); expect(size("5").checked).toBe(true);
   await pointer.click(size("7")); await waitFor(() => expect(user.revisitPerDay).toBe(7)); await waitFor(() => expect(toggle.disabled).toBe(false)); expect(size("7").checked).toBe(true);
   expect(await violations()).toEqual([]);
+});
+it("can be turned off in Settings, and leads back there", async () => {
+  const { pointer, toggle } = await openSettings();
   await pointer.click(toggle); await waitFor(() => expect(user.revisitEnabled).toBe(false)); await waitFor(() => expect(badge()).toBeUndefined());
   await pointer.click(button("Close Settings")); await pointer.click(button("Revisit")); await pointer.click(await screen.findByRole("button", { name: "Turn it on in Settings" }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: "Show a daily Revisit list" })));
 });
-it("keeps archived items out of the Library, marks them in search, and restores them from the Archived filter", async () => {
-  items[2].archivedAt = "2026-12-27T00:00:00Z"; const pointer = mount(); const names = () => screen.queryAllByRole("article").map(article => within(article).getByRole("button", { name: /^Open / }).getAttribute("aria-label"));
+const names = () => screen.queryAllByRole("article").map(article => within(article).getByRole("button", { name: /^Open / }).getAttribute("aria-label"));
+it("keeps archived items out of the Library, and marks them in search", async () => {
+  items[2].archivedAt = "2026-12-27T00:00:00Z"; mount(); const search = (value: string) => afterDelay(300, () => fireEvent.change(screen.getByRole("searchbox"), { target: { value } }));
   await waitFor(() => expect(names()).toEqual(["Open Alpha", "Open Beta"]));
-  await pointer.click(screen.getByRole("searchbox")); await pointer.paste("Gam"); await waitFor(() => expect(names()).toEqual(["Open Gamma"]));
+  await search("Gam"); await waitFor(() => expect(names()).toEqual(["Open Gamma"]));
   expect(within(screen.getByRole("article")).getByText("Archived")).toBeTruthy(); expect(screen.queryByRole("button", { name: "Archived" })).toBeNull();
-  await pointer.clear(screen.getByRole("searchbox")); await pointer.click(await screen.findByRole("button", { name: "Archived" }));
+  await search(""); expect(await screen.findByRole("button", { name: "Archived" })).toBeTruthy();
+});
+it("restores archived items from the Archived filter", async () => {
+  items[2].archivedAt = "2026-12-27T00:00:00Z"; const pointer = mount(); await pointer.click(await screen.findByRole("button", { name: "Archived" }));
   await waitFor(() => expect(names()).toEqual(["Open Gamma"])); expect(button("Archived").getAttribute("aria-pressed")).toBe("true");
   await pointer.click(button("Open Gamma")); const detail = within(await screen.findByRole("dialog", { name: "Content details" }));
   await pointer.click(detail.getByRole("button", { name: "Restore to Library" }));

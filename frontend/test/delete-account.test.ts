@@ -61,8 +61,6 @@ it("is the last Settings section, says what is deleted, and links to the export"
 });
 it("needs a password and the exact phrase, and cancelling sends nothing", async () => {
   const { user, dialog, password, phrase, submit } = await openDialog();
-  const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-  expect(result.violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id)).toEqual([]);
   expect(submit.disabled).toBe(true);
   await fill(user, password, "test-password"); expect(submit.disabled).toBe(true);
   await fill(user, phrase, "delete my"); expect(submit.disabled).toBe(true);
@@ -71,6 +69,10 @@ it("needs a password and the exact phrase, and cancelling sends nothing", async 
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog", { name: "Delete account" })).toBeNull();
   expect(deletions()).toEqual([]);
+});
+it("has no serious axe violations in the dialog", async () => {
+  await openDialog(); const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+  expect(result.violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id)).toEqual([]);
 });
 it("shows a wrong password in the dialog and keeps the user signed in", async () => {
   deletion = () => ({ status: 403, body: { error: { code: "wrong_password", message: "Password is incorrect." }, message: "Password is incorrect." } });
