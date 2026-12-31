@@ -53,7 +53,7 @@ it("has a picker beside the search bar instead of preset swatches", async () => 
   expect(within(row).getByRole("button", { name: "Filter by color" }).title).toBe("Filter by color");
   expect(row.querySelectorAll("[data-swatch]")).toHaveLength(1); expect(document.querySelectorAll("[data-swatch]")).toHaveLength(1); expect(screen.queryByRole("button", { name: "Orange" })).toBeNull();
 });
-it("applies a dragged color once it rests, and clears it from the popover or the chip", async () => {
+it("applies a dragged color once it rests, and clears it from the popover", async () => {
   await mount(); await click(button("Filter by color"));
   // Each arrow key changes the color, as each movement of the pointer does.
   const hue = screen.getByRole("slider", { name: "Hue" });
@@ -62,7 +62,9 @@ it("applies a dragged color once it rests, and clears it from the popover or the
   expect(colorsAsked()).toEqual([]); await wait(300); expect(colorsAsked()).toEqual([last]);
   expect(button(`Filter by color: ${last}, change`)).toBeTruthy(); expect(button(`Remove color filter: ${last}`)).toBeTruthy(); expect(address()).toBe(`?color=${encodeURIComponent(last)}`);
   await click(button("Clear")); expect(screen.queryByRole("dialog")).toBeNull(); expect(address()).toBe(""); expect(button("Open Note")).toBeTruthy(); expect(document.activeElement).toBe(button("Filter by color"));
-  await pick("#1e3a8a"); await click(button("Remove color filter: #1e3a8a")); expect(address()).toBe(""); expect(button("Filter by color")).toBeTruthy();
+});
+it("clears a color from its chip", async () => {
+  await mount(); await pick("#1e3a8a"); await click(button("Remove color filter: #1e3a8a")); expect(address()).toBe(""); expect(button("Filter by color")).toBeTruthy();
 });
 it("keeps a color chosen just before closing", async () => {
   await mount(); await click(button("Filter by color")); type("#ff7a01"); fireEvent.keyDown(hexField(), { key: "Escape" }); await wait();

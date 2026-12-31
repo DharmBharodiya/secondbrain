@@ -31,6 +31,8 @@ export const contentLimiter = rateLimit({
 export const enrichmentLimiter = rateLimit({ ...common, windowMs: 60 * 60 * 1000, limit: 20, keyGenerator: userKey });
 // Called while typing in the capture form, so this is more generous than writes.
 export const lookupLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 120, keyGenerator: userKey });
+// Also called while typing, but each call can download an image.
+export const imageCheckLimiter = rateLimit({ ...common, windowMs: 15 * 60 * 1000, limit: 60, keyGenerator: userKey });
 // The dashboard searches as the user types, and a search can call the embedding provider.
 export const searchLimiter = rateLimit({ ...common, windowMs: 60 * 1000, limit: SEARCHES_PER_MINUTE, keyGenerator: userKey, store: searches });
 // For the MCP tools. They use up the same allowances as the app, so more tokens do not mean more saves or searches.

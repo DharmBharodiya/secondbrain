@@ -6,6 +6,7 @@ Archive is a personal knowledge library for collecting links, images and quotes,
 
 - Save links, images and quotes with live previews.
 - Search by words and by meaning across titles, notes, tags and link previews.
+- Paste the address of an image to keep the image itself ([how it works](docs/IMAGE_LINKS.md)).
 - Browse and search by the colors of images and link previews ([how it works](docs/COLOR_SEARCH.md)).
 - Star items in your own collection.
 - Share a public board with comments; anyone can read, signed-in visitors can comment.

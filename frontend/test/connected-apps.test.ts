@@ -54,11 +54,14 @@ it("keeps no copy of the token once Settings is closed", async () => {
   await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(createButton()); await screen.findByLabelText("New access token");
   unmount(); await waitFor(() => expect(client.getMutationCache().getAll()).toEqual([]));
 });
-it("expires in 90 days unless another choice is made, and offers Never last", async () => {
-  const { user } = mount(); const expiry = () => screen.getByRole("combobox", { name: "Expires" }) as HTMLSelectElement;
-  expect([...expiry().options].map(option => option.text)).toEqual(["In 30 days", "In 90 days", "In 1 year", "Never"]);
-  // Each round starts from the default again, so Never does not carry over to the next token.
-  for (const [choice, days] of [[null, 90], ["In 30 days", 30], ["In 1 year", 365], ["Never", null], [null, 90]] as const) {
+const expiry = () => screen.getByRole("combobox", { name: "Expires" }) as HTMLSelectElement;
+it("offers Never last", () => {
+  mount(); expect([...expiry().options].map(option => option.text)).toEqual(["In 30 days", "In 90 days", "In 1 year", "Never"]);
+});
+// The second round starts from the default again, so no choice carries over to the next token.
+it.each([["In 30 days", 30], ["In 1 year", 365], ["Never", null]] as const)("expires in 90 days unless another choice is made: %s", async (chosen, chosenDays) => {
+  const { user } = mount();
+  for (const [choice, days] of [[chosen, chosenDays], [null, 90]] as const) {
     expect(expiry().selectedOptions[0]!.text).toBe("In 90 days");
     if (choice) await user.selectOptions(expiry(), choice);
     await fill(user, screen.getByRole("textbox", { name: "App name" }), "App"); await user.click(createButton());

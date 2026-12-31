@@ -14,7 +14,7 @@ The user creates an access token in Settings → **Connected apps** and gives it
 | `get_revisit_today` | read | none | Today's [Revisit](REVISIT.md) list with reasons |
 | `list_trails` | read | none | The user's [trails](TRAILS.md), last changed first, at most 100 |
 | `get_trail` | read | `id` | One trail with its steps and notes |
-| `save_link` | write | `url`, `intent?`, `why?`, `tags?`, `allowDuplicate?` | Saves a private item. If the user already has the link, returns the existing item with the status `duplicate` and adds nothing, unless `allowDuplicate` is true. |
+| `save_link` | write | `url`, `intent?`, `why?`, `tags?`, `allowDuplicate?` | Saves a private item. The address of an image is saved as [a copy of the image](IMAGE_LINKS.md), or as a link with the reason if that fails. If the user already has the link or the same image, returns the existing item with the status `duplicate` and adds nothing, unless `allowDuplicate` is true. |
 | `save_note` | write | `text` (up to 5,000 characters), `intent?`, `tags?` | Saves a private note, titled by its first line |
 
 No tool edits, deletes, publishes or shares anything. Saving follows the same rules as `POST /content`: the same validation, the same duplicate check as the capture form, and page details fetched later by the background worker through the [SSRF-safe fetcher](adr/006-ssrf-safe-fetching.md). Without an intent or a "why", an item goes to the Inbox.

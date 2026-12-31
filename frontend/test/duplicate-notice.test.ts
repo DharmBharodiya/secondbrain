@@ -8,6 +8,7 @@ import ContentForm from "../src/components/ContentForm";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 import { contentData } from "../src/api/contentCache";
+import { afterDelay } from "./delay";
 import type { ContentItem } from "../src/api/types";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 const url = "https://youtu.be/dQw4w9WgXcQ?si=share";
@@ -24,6 +25,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); client.clear(); localStorage.cl
 function mount(element: React.ReactNode) { return render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, element)))); }
 const field = () => screen.getByLabelText("Paste a link or write a note");
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
+const enter = (value: string) => afterDelay(400, () => type(value));
 const calls = (prefix: string) => vi.mocked(request).mock.calls.filter(([path]) => path.startsWith(prefix));
 const posts = () => vi.mocked(request).mock.calls.filter(([path, options]) => path === "/content" && options?.method === "POST");
 const form = (close = vi.fn(), open = vi.fn()) => { mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: close, onOpenExisting: open })); return { close, open }; };
@@ -41,11 +43,11 @@ it.each(["A note", `${url} great read`, `${url}\nMy thoughts`, "   "])("never lo
   expect(calls("/content/lookup")).toHaveLength(0);
 });
 it("removes the notice as soon as the field no longer holds that URL", async () => {
-  form(); type(url); await screen.findByText(/You saved this on/); type(url + " a note");
+  form(); await enter(url); await screen.findByText(/You saved this on/); type(url + " a note");
   expect(screen.queryByText(/You saved this on/)).toBeNull();
 });
 it("Save anyway creates the item with everything entered", async () => {
-  const { close, open } = form(); type(url);
+  const { close, open } = form(); await enter(url);
   fireEvent.change(screen.getByLabelText("Title (optional - we'll fill it in)"), { target: { value: "Second copy" } });
   fireEvent.click(await screen.findByRole("button", { name: "Save anyway" }));
   await waitFor(() => expect(close).toHaveBeenCalledWith(false));
@@ -53,7 +55,7 @@ it("Save anyway creates the item with everything entered", async () => {
   expect(body.get("link")).toBe(url); expect(body.get("title")).toBe("Second copy"); expect(open).not.toHaveBeenCalled();
 });
 it.each([["fails", async () => { throw new Error("offline"); }], ["never answers", () => new Promise(() => {})], ["finds nothing", async () => ({ matches: [] })]])("saving works when the lookup %s", async (_name, result) => {
-  lookup = result; const { close } = form(); type(url);
+  lookup = result; const { close } = form(); await enter(url);
   await waitFor(() => expect(calls("/content/lookup")).toHaveLength(1));
   expect(screen.queryByText(/You saved this/)).toBeNull(); expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /add to your archive/ }));
@@ -66,7 +68,7 @@ it("Open it closes the form and shows an item that is not in the loaded pages, f
   vi.mocked(request).mockImplementation(async path => path.startsWith("/content/lookup") ? lookup()
     : path.endsWith("/visibility") ? { sharing: "public" } : path.startsWith("/content") ? { contents: [], nextCursor: null } : path.startsWith("/star") ? { starredPosts: [], nextCursor: null } : { message: "ok" });
   mount(h(Dashboard)); fireEvent.click(screen.getByRole("button", { name: "Add content" }));
-  await screen.findByRole("dialog", { name: "Add content" }); type(saved.link);
+  await screen.findByRole("dialog", { name: "Add content" }); await enter(saved.link);
   fireEvent.click(await screen.findByRole("button", { name: "Open it" }));
   const details = await screen.findByRole("dialog", { name: "Content details" });
   expect(within(details).getByRole("heading", { name: "Saved earlier" })).toBeTruthy();

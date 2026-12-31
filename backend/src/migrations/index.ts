@@ -17,5 +17,6 @@ import { revisitMigration } from "./015-revisit.js";
 import { trailsMigration } from "./016-trails.js";
 import { personalTokensMigration } from "./017-personal-tokens.js";
 import { colorsMigration } from "./018-colors.js";
+import { imageLinksMigration } from "./019-image-links.js";
 
-export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration, revisitMigration, trailsMigration, personalTokensMigration, colorsMigration];
+export const migrations: Migration[] = [starsMigration, boardsMigration, indexesMigration, assetsMigration, taglineMigration, jobsMigration, canonicalUrlsMigration, enrichmentBackfillMigration, saveIntentInboxMigration, hybridSearchMigration, embeddingJobsMigration, accountDeletionsMigration, conversationsMigration, echoDismissalsMigration, revisitMigration, trailsMigration, personalTokensMigration, colorsMigration, imageLinksMigration];

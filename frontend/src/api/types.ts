@@ -15,9 +15,12 @@ export interface ContentItem {
   // Owner-only: absent on public boards.
   intent?: Intent | null; why?: string | null; lastOpenedAt?: string | null; openCount?: number; inInbox?: boolean; archivedAt?: string | null;
   palette?: { hex: string; weight: number }[]; // Largest first. Empty until the colors are known.
+  sourceUrl?: string | null; sourceKind?: "pasted-image" | null; imageWidth?: number | null; imageHeight?: number | null;
   matchReasons?: string[]; // Search results only.
 }
 export interface MessageResult { message: string }
+/** How a link would be saved. `reason` says why something that looks like an image will be a link. */
+export interface ImageCheck { isImage: boolean; url: string | null; reason: string | null; matches: ContentItem[] }
 export interface ContentPage { contents: ContentItem[]; nextCursor: string | null; starredIds?: string[]; mode?: "hybrid" | "lexical" }
 export interface UserSummary { _id: string; username: string; sharedQuote?: string; aiFeaturesEnabled?: boolean; revisitEnabled?: boolean; revisitPerDay?: RevisitSettings["revisitPerDay"]; timeZone?: string | null }
 export interface UserResult { user: UserSummary | null }

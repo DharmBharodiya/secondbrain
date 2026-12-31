@@ -10,6 +10,7 @@ import type { ContentItem, ContentType } from "../api/types";
 import { patchContent, invalidateContent, contentData, contentItems, mapContent, removeContent, contentKeys, type ContentData } from "../api/contentCache";
 import { forgetEchoesOf } from "../api/echoes";
 import { updateProfile } from "../api/profileCache";
+import { detectType } from "../lib/content";
 import {
   LoginService,
   SignupService,
@@ -19,6 +20,8 @@ import {
   DeleteContentService,
   FetchContentService,
   LookupContentService,
+  LookupImageService,
+  CheckImageService,
   InboxCountService,
   OpenContentService,
   TriageContentService,
@@ -176,10 +179,13 @@ export const useTriageContent = () => {
 };
 
 // Advisory only: a slow or failed lookup must never get in the way of saving.
-export const useContentLookup = (token: string | null | undefined, link: string) => {
+const useSettled = (link: string) => {
   const [settled, setSettled] = useState("");
   useEffect(() => { const timer = setTimeout(() => setSettled(link), 400); return () => clearTimeout(timer); }, [link]);
-  const enabled = !!token && !!link && settled === link;
+  return !!link && settled === link;
+};
+export const useContentLookup = (token: string | null | undefined, link: string) => {
+  const enabled = useSettled(link) && !!token;
   const { data } = useQuery({
     queryKey: ["contentLookup", token, link],
     queryFn: ({ signal }) => LookupContentService(token!, link, signal),
@@ -187,6 +193,27 @@ export const useContentLookup = (token: string | null | undefined, link: string)
   });
   return enabled ? data?.[0] : undefined;
 };
+
+// Asks the server how a link would be saved. Also advisory: the server decides again when the link is saved.
+export const useImageCheck = (token: string | null | undefined, link: string, type: "image" | undefined) => {
+  // The pages of the known sites are never images, so nothing is asked about them.
+  const enabled = useSettled(link) && !!token && (type === "image" || detectType(link) === "article");
+  const { data, isFetching } = useQuery({
+    queryKey: ["imageCheck", token, link, type ?? null],
+    queryFn: ({ signal }) => CheckImageService(token!, link, type, signal),
+    enabled, retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
+  });
+  return { check: enabled ? data : undefined, checking: enabled && isFetching };
+};
+// Pasted image data has no address, so it is recognized by its content.
+export const usePastedImageLookup = (token: string | null | undefined, file: File | null) => useQuery({
+  queryKey: ["contentLookup", token, { name: file?.name, size: file?.size, modified: file?.lastModified }],
+  queryFn: async ({ signal }) => {
+    const digest = await crypto.subtle.digest("SHA-256", await file!.arrayBuffer());
+    return LookupImageService(token!, [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join(""), signal);
+  },
+  enabled: !!token && !!file, retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
+}).data?.[0];
 
 // An item opened from a lookup may not be on any loaded page. Keeping it under a content key
 // lets the existing cache patches, removals and invalidation apply to it.

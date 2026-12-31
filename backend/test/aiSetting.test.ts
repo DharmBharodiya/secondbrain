@@ -7,7 +7,7 @@ import { sweepEnrichment } from "../src/jobs/enrichmentSweep.js";
 import { Worker } from "../src/jobs/queue.js";
 import { embedContent, embedLibrary, purgeEmbeddings } from "../src/modules/search/embeddings.js";
 import { encodeVector } from "../src/modules/search/vectors.js";
-vi.mock("../src/integrations/fetcher.js", () => ({ safeFetch: vi.fn() }));
+vi.mock("../src/integrations/fetcher.js", async original => ({ ...await original<object>(), safeFetch: vi.fn() }));
 const embed = vi.mocked(embeddings.embed);
 beforeEach(() => { embed.mockReset().mockImplementation(async texts => texts.map(() => new Float32Array([1, 0, 0]))); });
 const jobs = (type: string) => models.JobModel.find({ type }).sort({ runAt: 1 }).lean();

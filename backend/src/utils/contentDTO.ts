@@ -2,8 +2,9 @@ import type { Types } from "mongoose";
 import type { ContentMeta } from "../shared/contentSchema.js";
 import { isInInbox } from "./inbox.js";
 
-export const publicContentProjection = "_id title type link notes tags imageUrl sharing createdAt updatedAt canonicalUrl provider meta enrichment.status";
-export const contentProjection = publicContentProjection + " intent why triagedAt lastOpenedAt openCount archivedAt palette";
+// sourceUrl is read to keep it off public pages, and is not part of the public DTO.
+export const publicContentProjection = "_id title type link notes tags imageUrl sharing createdAt updatedAt canonicalUrl provider meta enrichment.status sourceUrl";
+export const contentProjection = publicContentProjection + " intent why triagedAt lastOpenedAt openCount archivedAt palette sourceKind imageWidth imageHeight";
 export interface PopulatedTag { _id: Types.ObjectId; title: string }
 interface ContentRecord {
   _id: Types.ObjectId; title?: string | null; type?: string | null;
@@ -14,6 +15,7 @@ interface ContentRecord {
   enrichment?: { status?: string | null };
   intent?: string | null; why?: string | null; triagedAt?: Date | null; lastOpenedAt?: Date | null; openCount?: number | null;
   archivedAt?: Date | null; palette?: { hex: string; weight: number }[] | null;
+  sourceUrl?: string | null; sourceKind?: "pasted-image" | null; imageWidth?: number | null; imageHeight?: number | null;
 }
 
 // The public board contract; absent legacy optional values have stable empty defaults.
@@ -30,17 +32,19 @@ export function toPublicContentDTO(content: ContentRecord) {
     imageUrl: content.imageUrl ?? "", sharing: content.sharing ?? "private",
     createdAt: content.createdAt?.toISOString() ?? null,
     updatedAt: (content.updatedAt ?? content.createdAt)?.toISOString() ?? null,
-    canonicalUrl: content.canonicalUrl ?? "", provider: content.provider ?? "", meta,
+    // Without a link, this is the source of a copied image, which only the owner sees.
+    canonicalUrl: content.sourceUrl && !content.link ? "" : content.canonicalUrl ?? "", provider: content.provider ?? "", meta,
     enrichment: { status: content.enrichment?.status ?? "skipped" },
   };
 }
 
-// Intent, why, open history, archiving and colors are private to the owner.
+// Intent, why, open history, archiving, colors and where an image came from are private to the owner.
 export function toContentDTO(content: ContentRecord) {
   return {
-    ...toPublicContentDTO(content), intent: content.intent ?? null, why: content.why ?? null,
+    ...toPublicContentDTO(content), canonicalUrl: content.canonicalUrl ?? "", intent: content.intent ?? null, why: content.why ?? null,
     lastOpenedAt: content.lastOpenedAt?.toISOString() ?? null, openCount: content.openCount ?? 0, inInbox: isInInbox(content),
     archivedAt: content.archivedAt?.toISOString() ?? null,
     palette: (content.palette ?? []).map(({ hex, weight }) => ({ hex, weight })),
+    sourceUrl: content.sourceUrl ?? null, sourceKind: content.sourceKind ?? null, imageWidth: content.imageWidth ?? null, imageHeight: content.imageHeight ?? null,
   };
 }

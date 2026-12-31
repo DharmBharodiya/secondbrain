@@ -1,10 +1,10 @@
 // Platform-only URL rules: no Node, database, network or UI dependencies.
 // This module can also be consumed by a browser client.
 export type DetectedType = "youtube" | "twitter" | "instagram" | "pinterest" | "spotify" | "article" | "default";
-export function displayTitle(item: { title?: string | null; meta?: { title?: string | null }; link?: string | null }) {
+export function displayTitle(item: { title?: string | null; meta?: { title?: string | null }; link?: string | null; sourceUrl?: string | null }) {
   const title = item.title?.trim() || item.meta?.title?.trim();
   if (title) return title;
-  try { return new URL(item.link ?? "").hostname || "Untitled"; } catch { return "Untitled"; }
+  try { return new URL(item.link || item.sourceUrl || "").hostname || "Untitled"; } catch { return "Untitled"; }
 }
 const hosts: Record<string, DetectedType> = {
   "youtube.com": "youtube", "www.youtube.com": "youtube", "m.youtube.com": "youtube", "youtu.be": "youtube", "www.youtu.be": "youtube", "www.youtube-nocookie.com": "youtube",

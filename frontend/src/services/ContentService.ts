@@ -1,6 +1,6 @@
 import { request } from "../api/client";
 import type { Intent } from "../lib/intents";
-import type { ArchiveExport, ContentItem, ContentPage, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
+import type { ArchiveExport, ContentItem, ContentPage, ImageCheck, PublicBoard, CommentItem, MessageResult, SharingResponse, BoardState } from "../api/types";
 export interface UpdateContentProps { title?: string; link?: string | null; type?: string; notes?: string | null; tags?: string[] | null; intent?: Intent | null; why?: string | null }
 export interface PageOptions { cursor?: string | null; type?: string; intent?: Intent | null; color?: string | null; view?: "inbox" | "recent" | "archived"; limit?: number; search?: string; starred?: boolean; signal?: AbortSignal }
 function pagePath(path: string, options: PageOptions) {
@@ -24,6 +24,12 @@ export async function FetchContentService(token: string, options: PageOptions = 
 export async function LookupContentService(token: string, url: string, signal?: AbortSignal) {
   return (await request<{ matches: ContentItem[] }>("/content/lookup?" + new URLSearchParams({ url }), { token, signal })).matches ?? [];
 }
+export async function LookupImageService(token: string, hash: string, signal?: AbortSignal) {
+  return (await request<{ matches: ContentItem[] }>("/content/lookup?" + new URLSearchParams({ hash }), { token, signal })).matches ?? [];
+}
+export function CheckImageService(token: string, link: string, type: "image" | undefined, signal?: AbortSignal) {
+  return request<ImageCheck>("/content/check-image", { token, method: "POST", body: JSON.stringify({ link, type }), signal });
+}
 export async function InboxCountService(token: string, signal?: AbortSignal) {
   return (await request<{ count: number }>("/content/inbox/count", { token, signal })).count ?? 0;
 }
@@ -34,7 +40,7 @@ export async function TriageContentService(token: string, contentId: string) {
   return (await request<MessageResult>(`/content/${contentId}/triage`, { token, method: "POST" })).message;
 }
 export function UploadContentService({ token, formData }: { token: string; formData: FormData }) {
-  return request<MessageResult & { contentId?: string }>("/content", { token, method: "POST", body: formData });
+  return request<MessageResult & { contentId?: string; reason?: string }>("/content", { token, method: "POST", body: formData });
 }
 export async function UpdateContentService(contentId: string, token: string, data: UpdateContentProps) {
   return (await request<MessageResult>("/content/" + contentId, { token, method: "PUT", body: JSON.stringify(data) })).message || "Content updated successfully";

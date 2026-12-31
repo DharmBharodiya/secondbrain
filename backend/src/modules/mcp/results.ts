@@ -34,7 +34,7 @@ export const toCited = (item: CitedItem): Cited => ({
 });
 function common(item: ContentDTO) {
   return {
-    id: item._id, title: displayTitle({ title: item.title, link: item.link, meta: { title: item.meta.title ?? null } }), type: item.type, url: item.link || null, siteName: item.meta.siteName ?? null, archived: !!item.archivedAt,
+    id: item._id, title: displayTitle({ title: item.title, link: item.link, sourceUrl: item.sourceUrl, meta: { title: item.meta.title ?? null } }), type: item.type, url: item.link || item.sourceUrl, siteName: item.meta.siteName ?? null, archived: !!item.archivedAt,
     intent: item.intent, why: item.why, tags: item.tags.map(tag => tag.title), savedAt: item.createdAt,
   };
 }

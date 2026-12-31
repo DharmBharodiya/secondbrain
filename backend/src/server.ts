@@ -37,11 +37,12 @@ export async function startServer() {
     const { sweepEnrichment, ensureEnrichmentSweep } = await import("./jobs/enrichmentSweep.js");
     const { embedContent, embedLibrary, purgeEmbeddings } = await import("./modules/search/embeddings.js");
     const { extractColors } = await import("./modules/colors/job.js");
+    const { convertImageLink } = await import("./modules/images/job.js");
     const { deleteAccount } = await import("./modules/account/deletion.js");
     const { retryAssetDeletion } = await import("./utils/assets.js");
     await ensureEnrichmentSweep();
     worker = new Worker({ "enrich-content": enrichContent, "sweep-enrichment": sweepEnrichment, "embed-content": payload => embedContent(payload),
-      "embed-library": embedLibrary, "purge-embeddings": purgeEmbeddings, "extract-colors": extractColors, "delete-account": deleteAccount,
+      "embed-library": embedLibrary, "purge-embeddings": purgeEmbeddings, "extract-colors": extractColors, "convert-image-link": convertImageLink, "delete-account": deleteAccount,
       "delete-asset": payload => retryAssetDeletion(payload) }, { onSettled: reconcileEnrichment });
   }
   const server = buildApp().listen(env.PORT);

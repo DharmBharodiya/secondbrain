@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import ContentForm from "../src/components/ContentForm";
+import { fill } from "./fill";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 import { contentData } from "../src/api/contentCache";
@@ -19,15 +20,16 @@ it.each([
   ["https://pin.it/abc", "Pinterest"], ["https://open.spotify.com/track/abc", "Spotify"], ["https://example.com/story", "Website"], ["A note", "Note"], ["https://example.com/story great read", "Note"], ["https://example.com/story\nMy thoughts", "Note"], ["https://constructor/story", "Website"], ["https://__proto__/story", "Website"],
 ])("detects %s as %s", async (value, kind) => {
   mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: vi.fn() }));
-  await userEvent.setup().type(screen.getByLabelText("Paste a link or write a note"), value);
+  await fill(userEvent.setup(), screen.getByLabelText("Paste a link or write a note"), value);
   expect(screen.getByLabelText("Detected kind").textContent).toBe(kind);
 });
 it.each(["https://example.com/story", "First line\nMore thoughts", "https://example.com/story\nMy thoughts"])("saves %s without a title and closes immediately after the save", async value => {
   const close = vi.fn(); mount(h(ContentForm, { handleClick: vi.fn(), contentFormOpenFunction: close }));
-  const user = userEvent.setup(); await user.type(screen.getByLabelText("Paste a link or write a note"), value);
+  const user = userEvent.setup(); await fill(user, screen.getByLabelText("Paste a link or write a note"), value);
   await user.click(screen.getByRole("button", { name: /add to your archive/ }));
   await waitFor(() => expect(close).toHaveBeenCalledWith(false));
-  const body = vi.mocked(request).mock.calls[0][1]!.body as FormData;
+  // Not simply the first request: the form also looks a link up if saving takes longer than 400 ms.
+  const body = vi.mocked(request).mock.calls.find(([path]) => path === "/content")![1]!.body as FormData;
   expect(body.get("title")).toBe(""); const isLink = value === "https://example.com/story";
   expect(body.get("link")).toBe(isLink ? value : ""); expect(body.get("text")).toBe(isLink ? null : value);
   expect((screen.getByText("More options").parentElement as HTMLDetailsElement).open).toBe(false);

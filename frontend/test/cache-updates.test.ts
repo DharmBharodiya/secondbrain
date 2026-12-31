@@ -1,8 +1,9 @@
 import { contentData, contentItems, type ContentData } from "../src/api/contentCache";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement as h, Fragment, type ReactNode } from "react";
-import { render, screen, cleanup, waitFor, within, act } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { afterDelay } from "./delay";
 import { fill } from "./fill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -74,8 +75,9 @@ it("editing the title updates the open detail without refreshing the page", asyn
   await user.click(within(detail).getByRole("button", { name: "Edit content" }));
   const input = screen.getByDisplayValue("Original title");
   await user.clear(input); await fill(user, input, "Updated title");
-  await user.click(screen.getByRole("button", { name: /update your neuron/ }));
-  expect(await within(detail).findByRole("heading", { name: "Updated title" }, { timeout: 2500 })).toBeTruthy();
+  // The form stays open for a second to show that it saved.
+  await afterDelay(1000, () => fireEvent.click(screen.getByRole("button", { name: /update your neuron/ })));
+  expect(await within(detail).findByRole("heading", { name: "Updated title" })).toBeTruthy();
 });
 function ProfileSettings() {
   const { data } = useFetchUser("synthetic-token");

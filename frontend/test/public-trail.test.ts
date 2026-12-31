@@ -7,6 +7,10 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import App from "../src/App";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/pages/PublicTrailPage";
+import "../src/pages/Shareboard";
+import "../src/components/ui/Markdown";
 import { ApiError, request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
 import type { ContentItem, PublicTrail } from "../src/api/types";
@@ -27,7 +31,7 @@ const visit = (path: string) => render(h(QueryClientProvider, { client }, h(Auth
 const violations = async () => (await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id);
 
 it("shows the title, description, owner and steps in order, without a session", async () => {
-  visit("/t/some-slug"); expect(await screen.findByRole("heading", { level: 1, name: "How I learned to bake" }, { timeout: 5000 })).toBeTruthy();
+  visit("/t/some-slug"); expect(await screen.findByRole("heading", { level: 1, name: "How I learned to bake" })).toBeTruthy();
   expect(vi.mocked(request).mock.calls.map(([path, options]) => [path, options?.token])).toEqual([["/public/trails/some-slug", null]]);
   expect(screen.getByText("Baker")).toBeTruthy(); expect(screen.getByText("one").tagName).toBe("STRONG"); expect(screen.getByRole("heading", { name: "Big" }).tagName).toBe("H3");
   const steps = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.closest("li")!); expect(steps).toHaveLength(2);
@@ -35,7 +39,10 @@ it("shows the title, description, owner and steps in order, without a session", 
   // The preview, then the note as Markdown with its raw HTML gone.
   const link = within(steps[0]!).getByRole("link", { name: "Visit resource" }), note = within(steps[0]!).getByText("here"); expect(note.tagName).toBe("EM");
   expect(link.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); expect(document.querySelector("article script, article img[src='x']")).toBeNull();
-  expect(screen.getByRole("link", { name: "Create your own archive" }).getAttribute("href")).toBe("/signup"); expect(await violations()).toEqual([]);
+  expect(screen.getByRole("link", { name: "Create your own archive" }).getAttribute("href")).toBe("/signup");
+});
+it("has no serious axe violations", async () => {
+  visit("/t/some-slug"); await screen.findByRole("heading", { level: 1, name: "How I learned to bake" }); await screen.findByText("one"); expect(await violations()).toEqual([]);
 });
 it.each([
   [403, "trail_private", "This trail is private"], [404, "not_found", "Trail not found"],

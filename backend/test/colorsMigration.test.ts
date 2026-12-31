@@ -20,8 +20,8 @@ async function seed() {
   await models.JobModel.create({ type: "extract-colors", payload: { contentId: ids[3] }, status: "running", dedupeKey: `colors:${ids[3]}` });
   return ids;
 }
-it("is the last migration, and a dry run reports counts without writing", async () => {
-  expect(migrations.at(-1)).toBe(migration); await seed(); const lines: string[] = [];
+it("is registered before later migrations, and a dry run reports counts without writing", async () => {
+  expect(migrations.slice(-2).map(({ id }) => id)).toEqual([migration.id, "019-image-links"]); await seed(); const lines: string[] = [];
   await runMigrations(db(), [migration], { action: "up", dryRun: true, logDatabase: false, log: line => lines.push(line) });
   expect(lines).toEqual(['018-colors up: {"indexesToCreate":1,"jobsToEnqueue":3,"thumbnails":1,"uploads":2}']);
   expect(await jobs()).toHaveLength(1); expect(await index()).toBeUndefined();

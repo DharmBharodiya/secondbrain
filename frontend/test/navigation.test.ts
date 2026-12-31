@@ -10,6 +10,8 @@ import ShareBoard from "../src/pages/Shareboard";
 import NotFound from "../src/pages/NotFound";
 import InfoPage from "../src/pages/InfoPage";
 import Dashboard from "../src/pages/Dashboard";
+// Loaded up front: a first import inside a test would count against its timeout.
+import "../src/components/ask/AskPanel";
 import { request } from "../src/api/client";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });

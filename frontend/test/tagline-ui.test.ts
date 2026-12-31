@@ -65,7 +65,7 @@ it("does not claim there is no tagline before the profile has loaded", () => {
   mount(h(Dashboard));
   expect(screen.queryByText("No tagline")).toBeNull();
 });
-it("opens Settings at the tagline field, returns focus on close, and saves the new tagline", async () => {
+it("opens Settings at the tagline field, and returns focus on close", async () => {
   const scrolled: Element[] = [];
   Element.prototype.scrollIntoView = function () { scrolled.push(this); };
   try {
@@ -77,10 +77,17 @@ it("opens Settings at the tagline field, returns focus on close, and saves the n
       await waitFor(() => expect(document.activeElement).toBe(input));
       expect(scrolled).toHaveLength(opening);
       expect(scrolled.at(-1)!.contains(input)).toBe(true);
-      if (opening === 2) break;
       await user.keyboard("{Escape}");
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit in Settings" })));
     }
+  } finally { Reflect.deleteProperty(Element.prototype, "scrollIntoView"); }
+});
+it("saves the new tagline, and starts at the top when Settings is opened the usual way", async () => {
+  const scrolled: Element[] = [];
+  Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+  try {
+    mount(h(Dashboard)); const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit in Settings" })); await screen.findByLabelText("Board tagline (optional)");
     vi.mocked(request).mockImplementation(async path => path === "/user" ? { user: { username: "Owner", sharedQuote: "Film cameras" } } : { message: "Saved." });
     await fill(user, screen.getByLabelText("Board tagline (optional)"), "Film cameras");
     await user.click(screen.getByRole("button", { name: "Update Quote" }));
@@ -92,7 +99,7 @@ it("opens Settings at the tagline field, returns focus on close, and saves the n
     await user.click(screen.getAllByRole("button", { name: /settings/i }).find(button => button.textContent !== "Edit in Settings")!);
     await screen.findByLabelText("Board tagline (optional)");
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(scrolled).toHaveLength(2);
+    expect(scrolled).toHaveLength(1);
   } finally { Reflect.deleteProperty(Element.prototype, "scrollIntoView"); }
 });
 it.each([["Signup", () => h(SignupPage), "Sign Up"], ["Settings", () => h(Settings, { username: "Owner" }), "Update Quote"]] as const)("%s shows the safe password-match error", async (_name, element, button) => {

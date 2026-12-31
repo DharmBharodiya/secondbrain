@@ -6,7 +6,7 @@ export type OwnedFilter = Record<string, unknown> & { userId: Types.ObjectId };
 export async function substringFilter(query: string) {
   const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   const tags = await TagModel.find({ title: regex }).select("_id").lean();
-  return { $or: [{ title: regex }, { notes: regex }, { link: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] };
+  return { $or: [{ title: regex }, { notes: regex }, { link: regex }, { sourceUrl: regex }, { "meta.title": regex }, { "meta.description": regex }, { "meta.siteName": regex }, { tags: { $in: tags.map(tag => tag._id) } }] };
 }
 // Quotes and a leading minus are operators in $text; people typing a search do not expect that.
 const plainWords = (query: string) => query.replace(/["\\]/g, " ").replace(/(^|\s)-+/g, "$1");

@@ -8,7 +8,8 @@ import { intents, WHY_MAX } from "../../shared/intents.js";
 import type { TokenScope } from "../../shared/tokens.js";
 import { readContentPage } from "../../utils/contentPage.js";
 import { inboxFilter } from "../../utils/inbox.js";
-import { captureSchema, contentSchema, describeCapture, findSavedLinks, lookupSchema, saveContent } from "../../utils/saveContent.js";
+import { captureSchema, contentSchema, describeCapture, findSaved, lookupSchema, saveCapture } from "../../utils/saveContent.js";
+import { checkImageLink, type ImageCheck } from "../images/link.js";
 import { readRevisitToday } from "../revisit/service.js";
 import { searchContent } from "../search/service.js";
 import { listTrails, readTrail } from "../trails/service.js";
@@ -91,10 +92,12 @@ export function buildMcpServer({ userId, scopes }: Caller) {
     if (!item) throw new ToolError("There is no item with this ID in the user's archive.");
     return { item, starred: starredIds.length > 0 };
   };
-  const save = async (capture: z.infer<typeof captureSchema>) => {
-    const described = describeCapture(capture);
+  const useAllowance = async () => {
     if (!await takeSave(userId.toString())) throw new ToolError("Nothing was saved. The user has reached the limit of 60 saves per hour.");
-    return toItem((await readItem(await saveContent(userId, capture, described))).item);
+  };
+  const save = async (capture: z.infer<typeof captureSchema>, found: ImageCheck) => {
+    const { contentId, reason } = await saveCapture(userId, capture, found);
+    return { item: toItem((await readItem(contentId)).item), reason };
   };
 
   server.registerTool("search_archive", {
@@ -160,23 +163,34 @@ export function buildMcpServer({ userId, scopes }: Caller) {
 
   const saveLink = server.registerTool("save_link", {
     title: "Save a link", annotations: { ...adds, idempotentHint: true, openWorldHint: true }, inputSchema: inputs.link, outputSchema: outputs.link,
-    description: "Save a link to the user's archive as a private item. Archive then fetches the page's title and description by itself, within a few minutes. If the user already saved this link, nothing is added and the existing item is returned with the status \"duplicate\". Without an intent or a reason, the item goes to the Inbox.",
+    description: "Save a link to the user's archive as a private item. Archive then fetches the page's title and description by itself, within a few minutes. If the address is that of an image, a copy of the image is saved instead. If the user already saved this link or image, nothing is added and the existing item is returned with the status \"duplicate\". Without an intent or a reason, the item goes to the Inbox.",
   }, guarded("save_link", "write", async ({ url, intent, why, tags, allowDuplicate }) => {
     const link = lookupSchema.parse(url), capture = captureSchema.parse({ link, intent, why, tags });
-    const existing = allowDuplicate ? undefined : (await findSavedLinks(userId, link))[0];
-    if (existing) {
+    const duplicate = async (same: Parameters<typeof findSaved>[1]) => {
+      const [existing] = allowDuplicate ? [] : await findSaved(userId, same);
+      if (!existing) return null;
       const item = toItem(existing);
       return result("The user already saved this link, so nothing was added. This is the existing item.", describe(item), { status: "duplicate", item });
-    }
-    const item = await save(capture);
-    return result("Saved as a private item.", describe(item), { status: "saved", item });
+    };
+    const known = await duplicate({ url: link });
+    if (known) return known;
+    await useAllowance();
+    const found = await checkImageLink(capture);
+    // The same image can be saved already from another address.
+    const copy = found.image && await duplicate({ hash: found.image.hash });
+    if (copy) return copy;
+    const { item, reason } = await save(capture, found);
+    return result(reason ? `Saved as a private link, because ${reason}.` : "Saved as a private item.", describe(item), { status: "saved", item });
   }));
 
   const saveNote = server.registerTool("save_note", {
     title: "Save a note", annotations: { ...adds, idempotentHint: false, openWorldHint: false }, inputSchema: inputs.note, outputSchema: outputs.note,
     description: "Save a text note to the user's archive as a private item. Without an intent, it goes to the Inbox.",
   }, guarded("save_note", "write", async ({ text, intent, tags }) => {
-    const item = await save(captureSchema.parse({ text, intent, tags }));
+    const capture = captureSchema.parse({ text, intent, tags });
+    describeCapture(capture); // Refuses an empty note before it counts as a save.
+    await useAllowance();
+    const { item } = await save(capture, { image: null, problem: null });
     return result("Saved as a private item.", describe(item), { status: "saved", item });
   }));
   // Left out of the list of tools, and refused by the SDK before they run.

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { BoardState, CommentItem, ContentItem, ContentPage, PublicBoard, PublicTrail, UserResult } from "../src/api/types";
+import type { BoardState, CommentItem, ContentItem, ContentPage, ImageCheck, PublicBoard, PublicTrail, UserResult } from "../src/api/types";
 import type { AskConversationSummary, AskResponse, CitedItem } from "../../backend/src/shared/ask";
 import type { EchoesResponse } from "../../backend/src/shared/echoes";
 import type { RevisitActionResult, RevisitToday } from "../../backend/src/shared/revisit";
@@ -12,7 +12,7 @@ const item = (id: string, values: Partial<ContentItem>): ContentItem => ({
 });
 // Only kinds that are drawn without loading a third-party embed.
 export const items: ContentItem[] = [
-  item("1", { title: "A note about light", notes: "Morning light is softer.", intent: "learn", why: "for my photography course", tags: [{ _id: "t1", title: "photo" }], inInbox: true,
+  item("1", { title: "A note about light", notes: "Morning light is softer.", intent: "learn", why: "for my photography course", tags: [{ _id: "t1", title: "photo" }], inInbox: true, sourceUrl: "https://example.com/light.jpg",
     // Includes colors that are hard to tell from a white, black or gray background.
     palette: [{ hex: "#ffffff", weight: 0.4 }, { hex: "#ff7a00", weight: 0.3 }, { hex: "#111111", weight: 0.2 }, { hex: "#e2e8f0", weight: 0.05 }] }),
   item("2", { title: "An article", type: "article", link: "https://example.com/article", sharing: "public", matchReasons: ["title"], meta: { siteName: "Example", description: "A short description.", author: "Someone" } }),
@@ -53,10 +53,14 @@ const tokens: TokenSummary[] = [
 ];
 const createdToken: CreatedToken = { token: `arc_${"x".repeat(43)}`, details: { ...tokens[0]!, id: "k3", name: "Claude Desktop" } };
 
+const imageCheck: ImageCheck = { isImage: true, url: "/media/orange-logo-96.webp", reason: null, matches: [] };
+
 const responses: Record<string, unknown> = {
   "GET /user": user,
   "GET /content": page,
   "GET /content/search": { searchResults: items, nextCursor: null, starredIds: ["1"], mode: "lexical" },
+  "GET /content/lookup": { matches: [] },
+  "POST /content/check-image": imageCheck,
   "GET /content/inbox/count": { count: 4 },
   "GET /star": { starredPosts: [{ contentId: items[0] }], nextCursor: null },
   "GET /brain/share": board,
