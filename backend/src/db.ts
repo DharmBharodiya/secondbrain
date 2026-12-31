@@ -6,6 +6,7 @@ import { DEFAULT_REVISIT_SIZE, revisitActions, revisitReasons, revisitSizes } fr
 import { TRAIL_DESCRIPTION_MAX, TRAIL_NOTE_MAX, TRAIL_STEPS_MAX, TRAIL_TITLE_MAX, trailVisibilities } from "./shared/trails.js";
 import { colorBuckets } from "./shared/colors.js";
 import { TOKEN_NAME_MAX } from "./shared/tokens.js";
+import { colorIndex } from "./modules/colors/colorIndex.js";
 import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
@@ -136,6 +137,7 @@ const ContentSchema = new Schema({
   paletteSource: { type: String, enum: ["thumbnail", "upload", null], default: null },
 }, { timestamps: true, minimize: false });
 ContentSchema.index(contentTextIndex.key, { name: contentTextIndex.name, weights: contentTextIndex.weights });
+ContentSchema.index(colorIndex.key, { name: colorIndex.name });
 
 // Derived data, kept out of content documents and responses. Rebuilt from content at any time.
 const EmbeddingSchema = new Schema({
