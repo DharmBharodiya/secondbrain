@@ -1,3 +1,4 @@
+import { request as httpRequest } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import { api, createUser, models, spendRateLimit } from "./helpers.js";
@@ -19,6 +20,19 @@ const post = (authorization: string | undefined, body: object | string) => {
   const call = api.post("/api/v1/mcp").set("Accept", accept).set("Content-Type", "application/json");
   return (authorization === undefined ? call : call.set("Authorization", authorization)).send(body);
 };
+// Except in the JSON parser, a refused body is not read to its end: the server answers and closes the connection. If the client is
+// still sending, the connection is reset and the answer can be lost. So this never sends more than the server has to read before it
+// answers: only the headers when they declare a length, or else a body without a length that never ends.
+const refusal = (authorization: string | undefined, body: { declared: number } | { sent: number }) => new Promise<{ status: number | undefined; body: Structured }>((resolve, reject) => {
+  const call = httpRequest(api.post("/api/v1/mcp").url, { method: "POST", agent: false, headers: {
+    Accept: accept, "Content-Type": "text/plain", ...(authorization ? { Authorization: authorization } : {}), ...("declared" in body ? { "Content-Length": body.declared } : { "Transfer-Encoding": "chunked" }),
+  } }, response => {
+    let text = "";
+    response.setEncoding("utf8").on("data", chunk => { text += chunk; }).on("error", reject)
+      .on("end", () => { resolve({ status: response.statusCode, body: JSON.parse(text) }); call.destroy(); });
+  }).on("error", reject);
+  if ("declared" in body) call.flushHeaders(); else call.write("x".repeat(body.sent));
+});
 const listTools = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
 // Older clients get the reply as an event stream, so both forms are read.
 const reply = (response: { text: string }) => JSON.parse(/^data: (.*)$/m.exec(response.text)?.[1] ?? response.text);
@@ -90,11 +104,15 @@ describe("requests", () => {
     expect((await post(`Bearer ${pat}`, [listTools, { ...listTools, id: 2 }]).expect(400)).body.error.message).toContain("Batches");
   });
   it("checks the token before reading the body, and limits the body's size", async () => {
-    const { pat } = await connected(), large = { ...listTools, params: { padding: "x".repeat(110 * 1024) } };
-    await post(undefined, large).expect(401); await post(undefined, "{").expect(401);
-    expect((await post(`Bearer ${pat}`, large).expect(413)).body.error.code).toBe("payload_too_large");
-    // Another content type skips the JSON parser, so the adapter has to apply the limit.
-    expect((await post(`Bearer ${pat}`, "x".repeat(110 * 1024)).set("Content-Type", "text/plain")).status).toBeGreaterThanOrEqual(400);
+    const { pat } = await connected(), over = 100 * 1024 + 1;
+    expect(await refusal(undefined, { declared: over })).toMatchObject({ status: 401, body: { error: { code: "invalid_token" } } });
+    await post(undefined, "{").expect(401);
+    // The JSON parser reads all of the body before it answers, so this one can be sent whole.
+    expect((await post(`Bearer ${pat}`, { ...listTools, params: { padding: "x".repeat(over) } }).expect(413)).body.error.code).toBe("payload_too_large");
+    // Another content type skips the JSON parser, so the adapter has to apply the limit, to the declared length and to what arrives.
+    for (const body of [{ declared: over }, { sent: over }]) {
+      expect(await refusal(`Bearer ${pat}`, body)).toMatchObject({ status: 413, body: { error: { message: expect.stringContaining("Payload Too Large") } } });
+    }
     await post(`Bearer ${pat}`, "{").expect(400);
   });
   it("allows 60 requests per minute for each token", async () => {

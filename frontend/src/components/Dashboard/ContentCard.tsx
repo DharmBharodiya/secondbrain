@@ -3,12 +3,13 @@ import ContentPreview from "../../features/content/ContentPreview";
 import { useContext, useState } from "react";
 import { Trash, Edit2Icon } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import IntentEditor from "./IntentEditor";
 import ArchivedBadge from "../ui/ArchivedBadge";
 import RelatedItems from "../echoes/RelatedItems";
 import AddToTrail from "../trails/AddToTrail";
+import PaletteChips from "../colors/PaletteChips";
 import { useDeleteContent, useSetVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { useRestoreContent } from "../../hooks/useRevisit";
 import { displayTitle } from "../../lib/content";
@@ -19,7 +20,8 @@ const ContentCard = ({
   content,
   setcardopen,
   onOpenItem,
-}: { content: ContentItem; setcardopen: (value: boolean) => void; onOpenItem: (id: string) => Promise<void> }) => {
+  onPickColor,
+}: { content: ContentItem; setcardopen: (value: boolean) => void; onOpenItem: (id: string) => Promise<void>; onPickColor: (hex: string) => void }) => {
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -30,6 +32,7 @@ const ContentCard = ({
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
+  const { search } = useLocation();
 
 
 
@@ -41,7 +44,7 @@ const ContentCard = ({
     try {
       await deleteContentMutation.mutateAsync({ token, contentId: content._id });
       setcardopen(false);
-      navigate("/dashboard");
+      navigate({ pathname: "/dashboard", search }); // The search part holds the color filter.
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to delete content.");
     }
@@ -106,6 +109,7 @@ const ContentCard = ({
             <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
             <IntentEditor key={content._id} content={content} />
             <AddToTrail key={`trail:${content._id}`} item={content} />
+            {!!content.palette?.length && <PaletteChips palette={content.palette} onPick={onPickColor} />}
             {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
             {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
             {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}

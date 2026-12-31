@@ -13,6 +13,15 @@ export async function enqueue(type: string, payload: Payload, options: { runAt?:
     throw error;
   }
 }
+// A running job may already have read the old state, so it gets a follow-up job.
+export async function enqueueLatest(type: string, payload: Payload, key: string) {
+  for (const dedupeKey of [key, `${key}:next`]) {
+    const now = new Date();
+    if (await enqueue(type, payload, { dedupeKey })) return;
+    const waiting = await JobModel.findOneAndUpdate({ dedupeKey, status: "queued" }, { $min: { runAt: now } }).lean();
+    if (waiting) return;
+  }
+}
 
 interface Options {
   now?: () => Date; random?: () => number; leaseMs?: number; pollMs?: number;

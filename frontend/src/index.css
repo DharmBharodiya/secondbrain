@@ -113,19 +113,23 @@
 .dashboard-theme { grid-column: 5; }
 .dashboard-menu { grid-column: 6; }
 .dashboard-search { display: flex; align-items: center; width: 100%; min-width: 0; }
-.dashboard-search-input { width: 100%; flex: 1; min-width: 0; }
+.dashboard-search-input { width: 100%; height: 44px; flex: 1; min-width: 0; }
+.dashboard-color { width: 44px; height: 44px; }
 .dashboard-search-button { width: 44px; height: 44px; flex-shrink: 0; margin-right: 0; }
 .dashboard-share-feedback { order: 1; width: 100%; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .dashboard-title { order: 2; max-width: 100%; overflow-wrap: anywhere; }
 /* Moves the list and its Load more button together, so they always follow DOM order. */
 .dashboard-list { order: 3; min-width: 0; }
 .dashboard-intents, .dashboard-collection { min-width: 0; }
+/* Messages go across the columns of the list instead of being split between them. */
+.dashboard-collection > :not(article) { column-span: all; }
 @media (min-width: 48rem) {
   .dashboard-header { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 40px; }
   .dashboard-topbar { display: contents; }
   .dashboard-mobile-navigation { display: none; }
   .dashboard-header .dashboard-search { order: 0; width: auto; flex: 1; }
-  .dashboard-search-input { width: auto; flex: 1; }
+  .dashboard-search-input { width: auto; height: 40px; flex: 1; }
+  .dashboard-color { width: 40px; height: 40px; }
   .dashboard-search-button { width: auto; height: auto; margin-right: 8px; }
   .dashboard-topbar .dashboard-add, .dashboard-topbar .dashboard-share {
     width: auto; height: auto; min-width: 0; min-height: 0;
@@ -144,6 +148,8 @@
   outline: 3px solid #c2410c;
   outline-offset: 3px;
 }
+/* react-colorful removes the outline of its two sliders. */
+.color-popover .react-colorful__interactive:focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
 @media (hover: none) {
   .card-actions { opacity: 1; }
 }

@@ -69,23 +69,23 @@ export const useFetchStarredContent = (token: string, type?: string, poll = true
   refetchInterval,
 }); };
 
-export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null, archived = false) => {
+export const useFetchUserContent = (token: string, type?: string, poll = true, intent: Intent | null = null, archived = false, color: string | null = null) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : []), ...(archived ? [{ view: "archived" }] : [])],
+  queryKey: ["userContent", token, ...(type && type !== "all" ? [type] : []), ...(intent ? [{ intent }] : []), ...(archived ? [{ view: "archived" }] : []), ...(color ? [{ color }] : [])],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, ...(archived ? { view: "archived" } : {}), signal }),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, type, intent, color, ...(archived ? { view: "archived" } : {}), signal }),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token,
   refetchInterval,
 }); };
-export const useSearchContent = (token: string, search: string, type?: string, starred = false, poll = true, intent: Intent | null = null) => {
+export const useSearchContent = (token: string, search: string, type?: string, starred = false, poll = true, intent: Intent | null = null, color: string | null = null) => {
   const refetchInterval = useMemo(() => createEnrichmentInterval<ContentData>(contentItems, poll), [poll]);
   return useInfiniteQuery({
-  queryKey: ["contentSearch", token, { search, type, starred, ...(intent ? { intent } : {}) }],
+  queryKey: ["contentSearch", token, { search, type, starred, ...(intent ? { intent } : {}), ...(color ? { color } : {}) }],
   initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, intent, signal } satisfies PageOptions),
+  queryFn: ({ pageParam, signal }) => FetchContentService(token, { cursor: pageParam, search, type, starred, intent, color, signal } satisfies PageOptions),
   getNextPageParam: page => page.nextCursor ?? undefined,
   select: contentItems,
   enabled: !!token && !!search,
@@ -114,10 +114,10 @@ export const useRecentContent = (token: string) => useQuery({
 });
 
 // Changing the query aborts the request for the previous one.
-export const usePaletteSearch = (token: string, search: string) => useQuery({
-  queryKey: ["contentSearch", token, { palette: search }],
-  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { search, limit: 8, signal })], pageParams: [null] }),
-  enabled: !!token && !!search, refetchOnWindowFocus: false,
+export const usePaletteSearch = (token: string, search: string, color: string | null = null) => useQuery({
+  queryKey: ["contentSearch", token, { palette: search, ...(color ? { color } : {}) }],
+  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { search, color, limit: 8, signal })], pageParams: [null] }),
+  enabled: !!token && !!(search || color), refetchOnWindowFocus: false,
 });
 
 export const useInboxCount = (token: string) => useQuery({

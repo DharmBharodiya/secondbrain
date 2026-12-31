@@ -11,8 +11,8 @@ const named = async () => (await db().collection("personal_tokens").indexes()).f
 const expected = [{ name: "personal_tokens_hash", key: { tokenHash: 1 }, unique: true }, { name: "personal_tokens_owner", key: { userId: 1 } }];
 beforeEach(async () => { await migration.down(db()); await db().collection("migrations").deleteMany({}); });
 
-it("is the last migration, and a dry run reports counts without writing", async () => {
-  expect(migrations.at(-1)).toBe(migration);
+it("is registered after 016, and a dry run reports counts without writing", async () => {
+  expect(migrations[16]).toBe(migration); expect(migrations[15]!.id).toBe("016-trails");
   const lines: string[] = [];
   await runMigrations(db(), [migration], { action: "up", dryRun: true, logDatabase: false, log: line => lines.push(line) });
   expect(lines).toEqual(['017-personal-tokens up: {"indexesToCreate":2}']); expect(await named()).toEqual([]);

@@ -31,7 +31,7 @@ const PrivacyPage = () => {
           <dt className="font-semibold">{name}</dt><dd>{receives}</dd>
         </div>)}
       </dl>
-      <p className="mt-3">When you save a link, our server visits that page to fetch its title and description. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
+      <p className="mt-3">When you save a link, our server visits that page to fetch its title, description and preview image. It works out the main colors of that image, or of one you upload, so that you can search by color, and does not send them to anyone. Previews from sites such as YouTube, X, Instagram, Pinterest and Spotify load from those sites, which can then see your IP address.</p>
 
       <h2 className="mt-8 mb-2 text-xl font-semibold">Apps you connect</h2>
       <p>You can let an AI assistant, such as Claude Code, use your archive by giving it an access token from Settings. No app has access until you do.</p>

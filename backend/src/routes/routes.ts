@@ -26,6 +26,8 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { noPalette } from "../modules/colors/job.js";
+import { colorSchema, readColorPage } from "../modules/colors/query.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
@@ -53,11 +55,13 @@ router.get("/export", AuthMiddleware, exportLimiter, async (req: CustomRequest, 
   const profile = await UserModel.findById(userId).select("username sharedQuote aiFeaturesEnabled -_id " + revisitSettingsProjection).lean();
   if (!profile) return res.status(401).json({ message: "User no longer exists." });
   const rows = await ContentModel.find({ userId }).sort({ createdAt: -1, _id: -1 })
-    .select(contentProjection + " revisitDoneAt revisitSnoozeCount nextRevisitAt lastRevisitShownAt").populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
+    .select(contentProjection + " revisitDoneAt revisitSnoozeCount nextRevisitAt lastRevisitShownAt colorBuckets paletteStatus paletteSource").populate<{ tags: PopulatedTag[] }>("tags", "_id title").lean();
   const contents = rows.map(row => ({
     ...toContentDTO(row), triagedAt: row.triagedAt?.toISOString() ?? null,
     revisitDoneAt: row.revisitDoneAt?.toISOString() ?? null, revisitSnoozeCount: row.revisitSnoozeCount ?? null,
     nextRevisitAt: row.nextRevisitAt?.toISOString() ?? null, lastRevisitShownAt: row.lastRevisitShownAt?.toISOString() ?? null,
+    palette: (row.palette ?? []).map(({ hex, lab, weight }) => ({ hex, lab, weight })), colorBuckets: row.colorBuckets ?? [],
+    paletteStatus: row.paletteStatus ?? "none", paletteSource: row.paletteSource ?? null,
   }));
   const ownedIds = new Set(contents.map(item => item._id));
   const stars = await StarModel.find({ userId }).select("contentId -_id").lean();
@@ -373,15 +377,22 @@ router.get(
   "/content",
   AuthMiddleware,
   async (req: CustomRequest, res: Response) => {
-    const { limit, boundary } = pagination(req.query);
+    const { limit, boundary, after } = pagination(req.query);
+    const color = colorSchema.optional().parse(req.query.color);
     const type = contentSchema.shape.type.optional().parse(req.query.type);
     const intent = intentSchema.optional().parse(req.query.intent);
     const view = z.enum(["inbox", "recent", "archived"]).optional().parse(req.query.view);
     if (view === "recent") return res.json(await readRecentlyOpened(new mongoose.Types.ObjectId(req.userId), limit));
-    res.json(await readContentPage({
+    const filter = {
       userId: new mongoose.Types.ObjectId(req.userId), archivedAt: view === "archived" ? { $ne: null } : null,
-      ...boundary, ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view === "inbox" ? inboxFilter() : {}),
-    }, limit));
+      ...(type ? { type } : {}), ...(intent ? { intent } : {}), ...(view === "inbox" ? inboxFilter() : {}),
+    };
+    if (color) {
+      // A cursor from a list without a color has no place in this ranking.
+      const cursor = after && { ...after, score: z.number("Invalid cursor").parse(after.score) };
+      return res.json(await readColorPage(filter, color, limit, cursor));
+    }
+    res.json(await readContentPage({ ...filter, ...boundary }, limit));
   },
 );
 
@@ -444,9 +455,10 @@ router.put(
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
       if (why !== undefined) updateData.why = why;
-      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link").lean() : null;
+      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link imageUrl").lean() : null;
       const linkChanged = !!previous && link !== undefined && link !== previous.link;
-      if (linkChanged) Object.assign(updateData, enrichmentFields(link));
+      // The old thumbnail goes with the old link, and its colors with it. An uploaded image stays.
+      if (linkChanged) Object.assign(updateData, enrichmentFields(link), previous.imageUrl ? {} : noPalette);
 
       const result = await ContentModel.updateOne(
         {
@@ -673,10 +685,11 @@ router.get(
       const { limit } = pagination(req.query);
       const type = contentSchema.shape.type.optional().parse(req.query.type);
       const intent = intentSchema.optional().parse(req.query.intent);
+      const color = colorSchema.optional().parse(req.query.color);
       const starred = z.enum(["true", "false"]).default("false").parse(req.query.starred) === "true";
       // Results are one ranked page, so there is nothing after it. Cursors only come from older clients.
       if (req.query.cursor) return res.json({ searchResults: [], nextCursor: null, starredIds: [], mode: "lexical" });
-      const { results, starredIds, mode } = await searchContent(new mongoose.Types.ObjectId(req.userId), querySearch, { type, intent, starred }, limit);
+      const { results, starredIds, mode } = await searchContent(new mongoose.Types.ObjectId(req.userId), querySearch, { type, intent, starred, color }, limit);
       res.json({ searchResults: results, nextCursor: null, starredIds, mode });
     } catch (e) {
       next(e);

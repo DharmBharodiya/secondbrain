@@ -45,6 +45,10 @@ jobs:
         working-directory: backend
         # Offline, with the same vectors. Also fails if the threshold is no longer the one its rule selects.
         run: npm run eval:echoes -- --check
+      - name: Check color extraction on generated images
+        working-directory: backend
+        # Offline: makes its own images. Also shows that sharp's native library loads on Linux.
+        run: npm run eval:colors -- --check
       - name: Install frontend
         working-directory: frontend
         run: npm ci

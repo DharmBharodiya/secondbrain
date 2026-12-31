@@ -3,7 +3,7 @@ import type { ContentMeta } from "../shared/contentSchema.js";
 import { isInInbox } from "./inbox.js";
 
 export const publicContentProjection = "_id title type link notes tags imageUrl sharing createdAt updatedAt canonicalUrl provider meta enrichment.status";
-export const contentProjection = publicContentProjection + " intent why triagedAt lastOpenedAt openCount archivedAt";
+export const contentProjection = publicContentProjection + " intent why triagedAt lastOpenedAt openCount archivedAt palette";
 export interface PopulatedTag { _id: Types.ObjectId; title: string }
 interface ContentRecord {
   _id: Types.ObjectId; title?: string | null; type?: string | null;
@@ -13,7 +13,7 @@ interface ContentRecord {
   meta?: { title?: string | null; description?: string | null; siteName?: string | null; author?: string | null; thumbnailUrl?: string | null; publishedAt?: Date | null };
   enrichment?: { status?: string | null };
   intent?: string | null; why?: string | null; triagedAt?: Date | null; lastOpenedAt?: Date | null; openCount?: number | null;
-  archivedAt?: Date | null;
+  archivedAt?: Date | null; palette?: { hex: string; weight: number }[] | null;
 }
 
 // The public board contract; absent legacy optional values have stable empty defaults.
@@ -35,11 +35,12 @@ export function toPublicContentDTO(content: ContentRecord) {
   };
 }
 
-// Intent, why, open history and archiving are private to the owner.
+// Intent, why, open history, archiving and colors are private to the owner.
 export function toContentDTO(content: ContentRecord) {
   return {
     ...toPublicContentDTO(content), intent: content.intent ?? null, why: content.why ?? null,
     lastOpenedAt: content.lastOpenedAt?.toISOString() ?? null, openCount: content.openCount ?? 0, inInbox: isInInbox(content),
     archivedAt: content.archivedAt?.toISOString() ?? null,
+    palette: (content.palette ?? []).map(({ hex, weight }) => ({ hex, weight })),
   };
 }

@@ -6,6 +6,7 @@ import { EmbeddingError } from "../../integrations/llm.js";
 import { getLogger } from "../../logger.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../../utils/contentDTO.js";
 import type { SearchResult } from "../../shared/contentSchema.js";
+import { rankByColor } from "../colors/query.js";
 import { aiEnabledFor } from "./aiSetting.js";
 import { lexicalSearch, type OwnedFilter } from "./lexical.js";
 import { LruCache } from "./lruCache.js";
@@ -16,7 +17,7 @@ import { vectorIndex, type VectorIndex, type VectorMatch } from "./vectorIndex.j
 export const SEARCH_LIMIT = 50;
 // Shorter queries are mostly words still being typed, and say too little to match by meaning.
 export const MIN_SEMANTIC_QUERY = 3;
-export interface SearchFilters { type?: string | undefined; intent?: string | undefined; starred?: boolean }
+export interface SearchFilters { type?: string | undefined; intent?: string | undefined; starred?: boolean; color?: string | undefined }
 export type EmbedQuery = (query: string) => Promise<Float32Array>;
 interface Dependencies { index: VectorIndex; embedQuery: EmbedQuery; minScore: number; fusion: Fusion; now?: () => number; mayUseAi?: (userId: mongoose.Types.ObjectId) => Promise<boolean> }
 
@@ -55,11 +56,13 @@ export function createSearchService({ index, embedQuery, minScore, fusion, now =
     }
   }
 
-  return async function search(userId: mongoose.Types.ObjectId, query: string, { type, intent, starred }: SearchFilters = {}, limit = SEARCH_LIMIT) {
+  return async function search(userId: mongoose.Types.ObjectId, query: string, { type, intent, starred, color }: SearchFilters = {}, limit = SEARCH_LIMIT) {
     const filter: OwnedFilter = { userId, ...(type ? { type } : {}), ...(intent ? { intent } : {}) };
     if (starred) filter._id = { $in: (await StarModel.find({ userId }).select("contentId").lean()).map(star => star.contentId) };
+    // The words decide the order here, so the color only says which items may match.
+    if (color) filter._id = { $in: (await rankByColor(filter, color)).map(item => item._id) };
     const [lexical, semantic] = await Promise.all([
-      lexicalSearch(filter, query, SEARCH_LIMIT), semanticSearch(filter, !!(type || intent || starred), query),
+      lexicalSearch(filter, query, SEARCH_LIMIT), semanticSearch(filter, !!(type || intent || starred || color), query),
     ]);
     // Without a vector stage there is nothing to weigh words against, so all of them count in full.
     const scores = fuseRanks(semantic?.map(match => match.contentId) ?? [], lexical, semantic ? fusion : equalFusion);

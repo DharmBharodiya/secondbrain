@@ -4,7 +4,9 @@ import { env } from "./config/env.js";
 import { intents, WHY_MAX } from "./shared/intents.js";
 import { DEFAULT_REVISIT_SIZE, revisitActions, revisitReasons, revisitSizes } from "./shared/revisit.js";
 import { TRAIL_DESCRIPTION_MAX, TRAIL_NOTE_MAX, TRAIL_STEPS_MAX, TRAIL_TITLE_MAX, trailVisibilities } from "./shared/trails.js";
+import { colorBuckets } from "./shared/colors.js";
 import { TOKEN_NAME_MAX } from "./shared/tokens.js";
+import { colorIndex } from "./modules/colors/colorIndex.js";
 import { contentTextIndex } from "./modules/search/textIndex.js";
 
 export function connectDb(uri = env.MONGODB_URI) {
@@ -127,8 +129,15 @@ const ContentSchema = new Schema({
   lastRevisitShownAt: { type: Date, default: null },
   // Set by "Let go". Archived items stay out of the Library, the Inbox and Echoes, but can still be searched.
   archivedAt: { type: Date, default: null },
+  // The colors of the item's image, largest first, set by the extract-colors job. See docs/COLOR_SEARCH.md.
+  palette: [new Schema({ hex: { type: String, required: true }, lab: { type: [Number], required: true }, weight: { type: Number, required: true } }, { _id: false })],
+  colorBuckets: [{ type: String, enum: colorBuckets }],
+  // "none" means there is no image to read.
+  paletteStatus: { type: String, enum: ["pending", "done", "failed", "none"], default: "none" },
+  paletteSource: { type: String, enum: ["thumbnail", "upload", null], default: null },
 }, { timestamps: true, minimize: false });
 ContentSchema.index(contentTextIndex.key, { name: contentTextIndex.name, weights: contentTextIndex.weights });
+ContentSchema.index(colorIndex.key, { name: colorIndex.name });
 
 // Derived data, kept out of content documents and responses. Rebuilt from content at any time.
 const EmbeddingSchema = new Schema({

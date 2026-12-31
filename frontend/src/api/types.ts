@@ -14,6 +14,7 @@ export interface ContentItem {
   enrichment?: { status: "pending" | "done" | "failed" | "skipped" };
   // Owner-only: absent on public boards.
   intent?: Intent | null; why?: string | null; lastOpenedAt?: string | null; openCount?: number; inInbox?: boolean; archivedAt?: string | null;
+  palette?: { hex: string; weight: number }[]; // Largest first. Empty until the colors are known.
   matchReasons?: string[]; // Search results only.
 }
 export interface MessageResult { message: string }
