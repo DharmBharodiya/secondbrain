@@ -108,7 +108,7 @@ The images are generated, not real photographs, and the merge distance was not t
 
 ## Limits
 
-- Small but striking details are lost: under 2% of the image is dropped, and under 10% cannot be searched. Clicking such a color in an item's details finds other items with it, but not that item.
+- Small but striking details are lost: under 2% of the image is dropped, and under 10% cannot be searched. An item's details show such a color smaller, marked "Too small to search", and it cannot be clicked.
 - A large background, such as a white page, usually comes first.
 - Large gradients and busy photos can use up all five groups on shades.
 - Neon and wide-gamut colors are reduced to sRGB.

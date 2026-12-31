@@ -7,6 +7,9 @@ export type ColorBucket = keyof typeof colorSwatches;
 export const colorBuckets = Object.keys(colorSwatches) as ColorBucket[];
 export const isColorBucket = (value: string): value is ColorBucket => Object.hasOwn(colorSwatches, value);
 
+/** Colors with less of the image than this are stored, but do not count in a search. */
+export const MIN_MATCH_WEIGHT = 0.1;
+
 /** A bucket name or a #rgb or #rrggbb color, in one spelling. Null if it is neither. */
 export function parseColor(value: string): string | null {
   const color = value.trim().toLowerCase();

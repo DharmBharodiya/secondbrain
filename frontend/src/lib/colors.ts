@@ -1,5 +1,5 @@
-import { colorBuckets, colorSwatches, isColorBucket, parseColor } from "../../../backend/src/shared/colors";
-export { colorBuckets, colorSwatches };
+import { colorBuckets, colorSwatches, isColorBucket, MIN_MATCH_WEIGHT, parseColor } from "../../../backend/src/shared/colors";
+export { colorBuckets, colorSwatches, MIN_MATCH_WEIGHT };
 
 /** Finds "color:orange" or "color:#ff7a00" in a search. `unknown` means it is there, but not (yet) a color. */
 export function readColorQuery(text: string): { words: string; color: string | null; unknown: boolean } {

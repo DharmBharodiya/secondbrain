@@ -84,7 +84,7 @@ const scenes: Scene[] = [
   ["command palette", desktop, "/dashboard", openPalette, dialog],
   ["command palette, results", phone, "/dashboard", async page => { await openPalette(page); await page.getByRole("combobox").fill("light"); await expect(page.getByRole("option", { name: /An article/ })).toBeVisible(); }, dialog],
   ["Inbox", tallPhone, "/dashboard", async page => { await loaded(page); await openMenu(page); await button(page, /^Inbox/).click(); await expect(button(page, "Mark as seen: An article")).toBeVisible(); }],
-  ["item details", tallDesktop, "/dashboard", async page => { await openDetails(page); await expect(page.getByRole("group", { name: "Colors in the image" }).getByRole("button")).toHaveCount(4); }, dialog],
+  ["item details", tallDesktop, "/dashboard", async page => { await openDetails(page); const colors = page.getByRole("group", { name: "Colors in the image" }); await expect(colors.getByRole("button")).toHaveCount(3); await expect(colors.getByTitle("Too small to search")).toBeVisible(); }, dialog],
   ["item details, phone", tallPhone, "/dashboard", openDetails, dialog],
   ["edit item", tallPhone, "/dashboard", async page => { await openDetails(page); await button(page, "Edit content").click(); await expect(button(page, /update your neuron/)).toBeVisible(); }, `${dialog}:last-of-type`],
   ["add item", tallPhone, "/dashboard", async page => { await loaded(page); await button(page, "Add content").click(); await expect(button(page, /add to your archive/)).toBeVisible(); }, dialog],

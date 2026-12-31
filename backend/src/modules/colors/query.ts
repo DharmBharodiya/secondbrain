@@ -1,10 +1,10 @@
 import type { Types } from "mongoose";
 import * as z from "zod";
 import { ContentModel, StarModel } from "../../db.js";
-import { isColorBucket, parseColor, type ColorBucket } from "../../shared/colors.js";
+import { isColorBucket, MIN_MATCH_WEIGHT, parseColor, type ColorBucket } from "../../shared/colors.js";
 import { contentProjection, toContentDTO, type PopulatedTag } from "../../utils/contentDTO.js";
 import { encodeCursor, type Cursor } from "../../utils/pagination.js";
-import { bucketOf, MIN_MATCH_WEIGHT } from "./buckets.js";
+import { bucketOf } from "./buckets.js";
 import { deltaE2000, hexToLab, rgbToLab, type Lab } from "./lab.js";
 
 /** The furthest a palette color may be from the wanted one, as a CIEDE2000 distance. See docs/COLOR_SEARCH.md for how it was chosen. */

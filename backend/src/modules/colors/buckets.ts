@@ -1,9 +1,7 @@
-import { colorBuckets, type ColorBucket } from "../../shared/colors.js";
+import { colorBuckets, MIN_MATCH_WEIGHT, type ColorBucket } from "../../shared/colors.js";
 import { chromaOf, hueOf, type Lab } from "./lab.js";
 
 export interface PaletteColor { hex: string; lab: Lab; weight: number }
-/** Colors with less of the image than this are stored, but do not count in a search. */
-export const MIN_MATCH_WEIGHT = 0.1;
 
 // Every color has exactly one bucket. The rules and their reasons are in docs/COLOR_SEARCH.md; keep them in step.
 // Changing them does not change stored colorBuckets: items then need their colors extracted again.

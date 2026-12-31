@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
+import PaletteChips from "../src/components/colors/PaletteChips";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
@@ -66,6 +67,15 @@ it("shows an item's colors in proportion, and filters the Library by the one cli
   const { violations } = await (async () => { vi.useRealTimers(); const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } }); vi.useFakeTimers(); return result; })();
   expect(violations.filter(found => found.impact === "serious" || found.impact === "critical").map(found => found.id)).toEqual([]);
   await click(chips[1]!); expect(screen.queryByTestId("content-detail")).toBeNull(); expect(button("Remove color filter: #1e3a8a")).toBeTruthy(); expect(colorsAsked().at(-1)).toBe("#1e3a8a");
+});
+it("makes only the colors that search can find clickable", async () => {
+  const onPick = vi.fn();
+  render(h(PaletteChips, { onPick, palette: [{ hex: "#ffffff", weight: 0.8 }, { hex: "#ff7a00", weight: 0.1 }, { hex: "#2563eb", weight: 0.0999 }, { hex: "#111111", weight: 0.02 }] }));
+  expect(screen.getAllByRole("button").map(chip => chip.title)).toEqual(["#ffffff", "#ff7a00"]);
+  const small = screen.getAllByTitle("Too small to search");
+  expect(small.map(chip => chip.getAttribute("aria-label"))).toEqual(["#2563eb, 9% of this image. Too small to search", "#111111, 2% of this image. Too small to search"]);
+  for (const chip of small) { expect(chip.tagName).toBe("SPAN"); expect(chip.tabIndex).toBe(-1); expect(chip.className).toContain("h-5"); fireEvent.click(chip); }
+  expect(onPick).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole("button", { name: /#ff7a00/ })); expect(onPick).toHaveBeenCalledExactlyOnceWith("#ff7a00");
 });
 it("shows nothing about colors for an item without a palette", async () => {
   await mount(); await click(button("Open Note")); expect(screen.getByTestId("content-detail")).toBeTruthy(); expect(screen.queryByRole("group", { name: "Colors in the image" })).toBeNull();
