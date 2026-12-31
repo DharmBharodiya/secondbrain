@@ -110,4 +110,4 @@ Archive uses the **free tier** (unpaid quota). Under the [Gemini API terms](http
 
 ## Evaluation
 
-`npm run eval:embed` sends only the synthetic items and queries in `backend/eval/`. `npm run eval:search` and `npm run eval:echoes` send nothing. `npm run eval:ask` sends the synthetic items and questions in `backend/eval/ask/`, and the synthetic items that match them.
+`npm run eval:embed` sends only the synthetic items and queries in `backend/eval/`. `npm run eval:search`, `npm run eval:echoes` and `npm run eval:colors` send nothing. `npm run eval:ask` sends the synthetic items and questions in `backend/eval/ask/`, and the synthetic items that match them.

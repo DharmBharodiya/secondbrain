@@ -6,6 +6,7 @@ Archive is a personal knowledge library for collecting links, images and quotes,
 
 - Save links, images and quotes with live previews.
 - Search by words and by meaning across titles, notes, tags and link previews.
+- Browse and search by the colors of images and link previews ([how it works](docs/COLOR_SEARCH.md)).
 - Star items in your own collection.
 - Share a public board with comments; anyone can read, signed-in visitors can comment.
 - Ask AI about your saved items.
@@ -97,6 +98,8 @@ npm.cmd --prefix backend run eval:search
 ```
 
 `eval:echoes` is also offline. It checks the similarity threshold for related items on half of the same items and rewrites [docs/ECHOES_EVAL.md](docs/ECHOES_EVAL.md); CI runs it with `--check`. After an intended change, use `eval:echoes -- --update-baseline`. The other half was scored once, with `--half-b`.
+
+`eval:colors` checks color extraction on images it makes itself, and rewrites the results in [docs/COLOR_SEARCH.md](docs/COLOR_SEARCH.md); CI runs it with `--check`.
 
 ## Project structure
 
