@@ -17,17 +17,16 @@ export const imageFile = (bytes: Buffer, source: Partial<Pick<ImageFile, "source
   ({ sourceUrl: null, sourceKind: null, ...source, bytes, hash: createHash("sha256").update(bytes).digest("hex") });
 
 const refuse = (problem: ImageProblem) => new FetchError(problem, "The address is not an image that can be copied.");
-/** The supported type behind a Content-Type header, or an error that says what is wrong with it. */
-function supportedType(contentType: string) {
+/** Refuses a Content-Type header that is not a supported image, and says what is wrong with it. */
+function checkType(contentType: string) {
   if (!contentType.startsWith("image/")) throw refuse("not_image");
   if (contentType.startsWith("image/svg")) throw refuse("svg");
-  const type = linkedImageType(contentType);
-  if (!type) throw refuse("unsupported_image");
-  return type;
+  if (!linkedImageType(contentType)) throw refuse("unsupported_image");
 }
-async function checkBytes(bytes: Uint8Array, type: string) {
+/** The file has to be a supported image itself. Which one may differ from its label: sites often send a WebP as image/jpeg. */
+async function checkBytes(bytes: Uint8Array) {
   const detected = await fileTypeFromBuffer(bytes).catch(() => undefined);
-  if (detected?.mime !== type) throw refuse("mismatch");
+  if (!detected || !linkedImageType(detected.mime)) throw refuse("mismatch");
 }
 
 /**
@@ -37,10 +36,11 @@ async function checkBytes(bytes: Uint8Array, type: string) {
 export async function downloadImage(link: string, wait: boolean): Promise<ImageFile> {
   const sourceUrl = unwrapImageUrl(link);
   const { contentType, size } = await safeProbe(sourceUrl, wait);
-  supportedType(contentType);
+  checkType(contentType);
   if (size !== null && size > IMAGE_MAX_BYTES) throw refuse("too_large");
   const file = await safeFetchLinkedImage(sourceUrl, wait);
-  await checkBytes(file.body, supportedType(file.contentType));
+  checkType(file.contentType);
+  await checkBytes(file.body);
   return imageFile(file.body, { sourceUrl });
 }
 
@@ -68,6 +68,6 @@ export async function readDataImage(text: unknown): Promise<ImageCheck | null> {
   if (typeof text !== "string" || !isDataImage(text)) return null;
   const decoded = decodeDataImage(text);
   if ("problem" in decoded) return { image: null, problem: decoded.problem };
-  try { await checkBytes(decoded.bytes, decoded.type); } catch { return { image: null, problem: "mismatch" }; }
+  try { await checkBytes(decoded.bytes); } catch { return { image: null, problem: "mismatch" }; }
   return { image: imageFile(Buffer.from(decoded.bytes.buffer), { sourceKind: "pasted-image" }), problem: null };
 }

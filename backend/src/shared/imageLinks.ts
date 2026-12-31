@@ -13,7 +13,7 @@ export const imageProblems = {
   not_image: "the address does not lead to an image",
   svg: "SVG images can't be copied",
   unsupported_image: "only JPEG, PNG, WebP, GIF and AVIF images can be copied",
-  mismatch: "the file is not the kind of image it claims to be",
+  mismatch: "the file is not a JPEG, PNG, WebP, GIF or AVIF image",
   too_large: "the image is larger than 10 MB",
   unreadable: "the pasted image is incomplete or damaged",
   blocked_url: "Archive is not allowed to open this address",

@@ -97,9 +97,11 @@ it("requests nothing for known sites, notes and links with another chosen type",
 it.each<[string, string, Uint8Array | string, Record<string, string>, string]>([
   ["is an SVG", "image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg'/>", {}, "SVG images can't be copied"],
   ["has an unsupported type", "image/bmp", "BM", {}, "only JPEG, PNG, WebP, GIF and AVIF"],
-  ["is labelled as another type", "image/jpeg", png, {}, "not the kind of image it claims to be"],
-  ["is a web page labelled as an image", "image/png", "<html><script>1</script></html>", {}, "not the kind of image it claims to be"],
-  ["is an SVG labelled as an image", "image/png", "<svg xmlns='http://www.w3.org/2000/svg'/>", {}, "not the kind of image it claims to be"],
+  ["is a web page labelled as an image", "image/png", "<html><script>1</script></html>", {}, "the file is not a JPEG, PNG, WebP, GIF or AVIF image"],
+  ["is an SVG labelled as an image", "image/png", "<svg xmlns='http://www.w3.org/2000/svg'/>", {}, "the file is not a JPEG, PNG, WebP, GIF or AVIF image"],
+  ["is an SVG with an XML header labelled as an image", "image/webp", "<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg'/>", {}, "the file is not a JPEG, PNG, WebP, GIF or AVIF image"],
+  ["is of an unsupported kind labelled as an image", "image/jpeg", Buffer.concat([Buffer.from("BM"), Buffer.alloc(100)]), {}, "the file is not a JPEG, PNG, WebP, GIF or AVIF image"],
+  ["is nothing known", "image/gif", Buffer.alloc(64, 7), {}, "the file is not a JPEG, PNG, WebP, GIF or AVIF image"],
   ["says it is too large", "image/png", png, { "content-length": String(IMAGE_MAX_BYTES + 1) }, "larger than 10 MB"],
   ["turns out to be too large", "image/png", Buffer.concat([png, Buffer.alloc(IMAGE_MAX_BYTES)]), {}, "larger than 10 MB"],
 ])("saves a link and says why when the image %s", async (_name, type, body, headers, reason) => {
@@ -107,6 +109,13 @@ it.each<[string, string, Uint8Array | string, Record<string, string>, string]>([
   const saved = await save(token, { link });
   expect(saved.reason).toContain(reason); expect(saved.message).toBe(`Saved as a link, because ${saved.reason}.`);
   expect(await read(saved.contentId)).toMatchObject({ type: "article", link, imageUrl: "", sourceUrl: null, canonicalUrl: link }); expect(UploadFile).not.toHaveBeenCalled();
+});
+it.each(Object.entries(files))("saves an image that is really %s when it is labelled as another supported type", async (type, bytes) => {
+  serve(type === "image/jpeg" ? "image/png" : "image/jpeg", bytes); const { token } = await createUser();
+  const { contentId, reason } = await save(token, { link: link + ".jpg" }); expect(reason).toBeUndefined();
+  expect(await read(contentId)).toMatchObject({ type: "image", link: null, sourceUrl: link + ".jpg", imageHash: hashOf(bytes) });
+  // The upload gets the unchanged file and no label, so the storage names it after its content too.
+  expect(vi.mocked(UploadFile).mock.calls).toEqual([[bytes]]);
 });
 it("does not download a file that is said to be too large", async () => {
   serve("image/png", png, { "content-length": String(IMAGE_MAX_BYTES + 1) }); await save((await createUser()).token, { link });
@@ -169,9 +178,13 @@ it.each(["link", "text"])("saves image data sent as %s without requesting anythi
   expect(item).toMatchObject({ type: "image", title: "", link: null, notes: null, sourceUrl: null, sourceKind: "pasted-image", canonicalUrl: "", imageHash: hashOf(png), imageWidth: 8 });
   expect(fetchMock).not.toHaveBeenCalled(); expect(JSON.stringify(item)).not.toContain("base64");
 });
-it("refuses image data that is not what it says, and keeps other text as a note", async () => {
+it("saves image data that is labelled as another supported type", async () => {
+  const { token } = await createUser(), { contentId } = await save(token, { link: data(png, "image/jpeg") });
+  expect(await read(contentId)).toMatchObject({ type: "image", sourceKind: "pasted-image", imageHash: hashOf(png) });
+});
+it("refuses image data that is not an image, and keeps other text as a note", async () => {
   const { token } = await createUser();
-  for (const [value, reason] of [[data(png, "image/jpeg"), "claims to be"], [data(Buffer.from("<svg/>"), "image/svg+xml"), "SVG"], [data(Buffer.from("hello")), "claims to be"]] as const) {
+  for (const [value, reason] of [[data(Buffer.from("<svg/>")), "is not a JPEG"], [data(Buffer.from("<svg/>"), "image/svg+xml"), "SVG"], [data(Buffer.from("<html>")), "is not a JPEG"]] as const) {
     const { body } = await api.post("/api/v1/content").set("Authorization", token).send({ link: value }).expect(400); expect(JSON.stringify(body)).toContain(reason);
   }
   expect(await models.ContentModel.countDocuments()).toBe(0);
