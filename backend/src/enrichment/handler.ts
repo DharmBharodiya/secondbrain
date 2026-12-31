@@ -6,6 +6,7 @@ import { getLogger } from "../logger.js";
 import { safeFetch } from "../integrations/fetcher.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
 import { scheduleEmbedding } from "../modules/search/embeddings.js";
+import { paletteAfterEnrichment, scheduleColors } from "../modules/colors/job.js";
 import { fromHtml, fromOEmbed } from "./metadata.js";
 
 export function enrichmentFields(link: string | null | undefined) {
@@ -33,7 +34,7 @@ export async function reconcileEnrichment(type: string, payload: Payload) {
 }
 export async function enrichContent(payload: Payload) {
   if (typeof payload.contentId !== "string" || !mongoose.isObjectIdOrHexString(payload.contentId)) throw new Error("Invalid enrichment job");
-  const content = await ContentModel.findById(payload.contentId).select("link").lean();
+  const content = await ContentModel.findById(payload.contentId).select("link imageUrl meta.thumbnailUrl paletteStatus").lean();
   if (!content?.link) return;
   const input = { _id: content._id, link: content.link };
   try {
@@ -64,8 +65,10 @@ export async function enrichContent(payload: Payload) {
       meta = fromHtml(result.text, result.url);
     }
     // Fence the result against link edits or deletion while the request was in flight.
-    const result = await ContentModel.updateOne(input, { $set: { meta, canonicalUrl, provider, enrichment: { status: "done", fetchedAt: new Date() } } });
+    const colors = paletteAfterEnrichment(content, meta.thumbnailUrl);
+    const result = await ContentModel.updateOne(input, { $set: { ...colors, meta, canonicalUrl, provider, enrichment: { status: "done", fetchedAt: new Date() } } });
     if (!result.matchedCount && await ContentModel.exists({ _id: content._id, link: { $nin: [null, ""] } })) throw new Error("Enrichment input changed");
+    if (colors.paletteStatus === "pending") await scheduleColors(payload.contentId);
     await scheduleEmbedding(payload.contentId);
   } catch (error) {
     // No request was made for this item, so its status is unchanged while it waits.

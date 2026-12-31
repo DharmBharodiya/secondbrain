@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { embeddings } from "../../config/embeddings.js";
 import { ContentModel, EmbeddingModel, JobModel, UserModel } from "../../db.js";
 import { EmbeddingError, type EmbeddingFailure } from "../../integrations/llm.js";
-import { enqueue, type Payload } from "../../jobs/queue.js";
+import { enqueue, enqueueLatest, type Payload } from "../../jobs/queue.js";
 import { RetryLaterError } from "../../jobs/retryLater.js";
 import { getLogger } from "../../logger.js";
 import type { PopulatedTag } from "../../utils/contentDTO.js";
@@ -11,15 +11,6 @@ import { documentText, inputHash } from "./documentText.js";
 import { vectorIndex } from "./vectorIndex.js";
 import { encodeVector } from "./vectors.js";
 
-// A running job may already have read the old state, so it gets a follow-up job.
-async function enqueueLatest(type: string, payload: Payload, key: string) {
-  for (const dedupeKey of [key, `${key}:next`]) {
-    const now = new Date();
-    if (await enqueue(type, payload, { dedupeKey })) return;
-    const waiting = await JobModel.findOneAndUpdate({ dedupeKey, status: "queued" }, { $min: { runAt: now } }).lean();
-    if (waiting) return;
-  }
-}
 // Best effort: search still works on words, so a scheduling problem never fails the caller.
 export async function scheduleEmbedding(contentId: string) {
   try {

@@ -29,7 +29,17 @@ function backOff(host: string, retryAfter: string | null) {
   cooldowns.set(host, now + delay);
   return new RetryLaterError(delay, true);
 }
-export async function safeFetch(input: string): Promise<{ url: string; text: string; contentType: string }> {
+interface Allowed { accept: string; type: (contentType: string) => boolean; maxBytes: number }
+const documents: Allowed = { accept: "text/html, application/json", type: value => ["text/html", "application/json"].includes(value), maxBytes: 2 * 1024 * 1024 };
+// Only the extract-colors job asks for images. See modules/colors/job.ts.
+const images: Allowed = { accept: "image/avif, image/webp, image/png, image/jpeg, image/gif", type: value => value.startsWith("image/"), maxBytes: 5 * 1024 * 1024 };
+export async function safeFetch(input: string) {
+  const { url, contentType, body } = await fetchPublic(input, documents);
+  return { url, contentType, text: body.toString("utf8") };
+}
+export const safeFetchImage = (input: string) => fetchPublic(input, images);
+
+async function fetchPublic(input: string, allowed: Allowed): Promise<{ url: string; body: Buffer; contentType: string }> {
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 5000);
   const aborted = new Promise<never>((_resolve, reject) => {
@@ -58,7 +68,7 @@ export async function safeFetch(input: string): Promise<{ url: string; text: str
         try {
           const response = await bounded(fetch(url.href, {
             redirect: "manual", signal: controller.signal, dispatcher,
-            headers: { "User-Agent": "ArchiveBot/1.0 (+https://secondbrain-mocha.vercel.app)", Accept: "text/html, application/json" },
+            headers: { "User-Agent": "ArchiveBot/1.0 (+https://secondbrain-mocha.vercel.app)", Accept: allowed.accept },
           } as RequestInit & { dispatcher: Agent }));
           if ([301, 302, 303, 307, 308].includes(response.status)) {
             void response.body?.cancel().catch(() => {});
@@ -73,10 +83,10 @@ export async function safeFetch(input: string): Promise<{ url: string; text: str
           }
           if (!response.ok) { void response.body?.cancel().catch(() => {}); throw new FetchError("http_error", "Enrichment provider request failed."); }
           const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-          if (!["text/html", "application/json"].includes(contentType)) {
+          if (!allowed.type(contentType)) {
             void response.body?.cancel().catch(() => {}); throw new FetchError("content_type", "Unsupported enrichment content type.");
           }
-          const limit = 2 * 1024 * 1024;
+          const limit = allowed.maxBytes;
           if (Number(response.headers.get("content-length")) > limit) {
             void response.body?.cancel().catch(() => {}); throw new FetchError("too_large", "Enrichment response is too large.");
           }
@@ -95,7 +105,7 @@ export async function safeFetch(input: string): Promise<{ url: string; text: str
             // A hostile stream may never settle its cancel promise; cleanup must not extend the deadline.
             if (reader) { void reader.cancel().catch(() => {}); reader.releaseLock(); }
           }
-          return { url: url.href, contentType, text: Buffer.concat(chunks).toString("utf8") };
+          return { url: url.href, contentType, body: Buffer.concat(chunks) };
         } finally { await dispatcher.destroy(); }
       } finally { inFlight.delete(host); }
     }

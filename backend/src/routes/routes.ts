@@ -26,6 +26,7 @@ import { signToken } from "../utils/tokens.js";
 import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { noPalette } from "../modules/colors/job.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiFeaturesOn } from "../modules/search/aiSetting.js";
 import { DELETE_CONFIRMATION, requestAccountDeletion } from "../modules/account/deletion.js";
@@ -444,9 +445,10 @@ router.put(
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
       if (why !== undefined) updateData.why = why;
-      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link").lean() : null;
+      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link imageUrl").lean() : null;
       const linkChanged = !!previous && link !== undefined && link !== previous.link;
-      if (linkChanged) Object.assign(updateData, enrichmentFields(link));
+      // The old thumbnail goes with the old link, and its colors with it. An uploaded image stays.
+      if (linkChanged) Object.assign(updateData, enrichmentFields(link), previous.imageUrl ? {} : noPalette);
 
       const result = await ContentModel.updateOne(
         {

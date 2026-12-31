@@ -11,7 +11,7 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
 | Apps the user connects | Whatever the app asks for with the access token the user gave it. Details below. |
 
-The server also fetches saved links for their metadata, and the browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
+The server also fetches saved links for their metadata, and the preview image each page names, to work out its [colors](COLOR_SEARCH.md). It reads uploaded images from Cloudinary for the same purpose. The colors are worked out on the server, sent to nobody, and stored on the item; the image is not kept. The browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
 
 ## Connected apps
 

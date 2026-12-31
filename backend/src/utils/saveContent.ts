@@ -2,6 +2,7 @@ import type { Types } from "mongoose";
 import * as z from "zod";
 import { ContentModel } from "../db.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
+import { scheduleColors } from "../modules/colors/job.js";
 import { scheduleEmbedding } from "../modules/search/embeddings.js";
 import { intents, WHY_MAX } from "../shared/intents.js";
 import { canonicalizeUrl, detectType } from "../shared/urls.js";
@@ -60,13 +61,14 @@ export async function saveContent(userId: Types.ObjectId, capture: Capture, { ty
     tags: tagIds,
     tagNames: tagsArray,
     imageUrl: uploaded?.secure_url || "",
-    ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type } : {}),
+    ...(uploaded ? { imagePublicId: uploaded.public_id, imageResourceType: uploaded.resource_type, paletteStatus: "pending" } : {}),
     sharing: sharing,
     intent, why, triagedAt: intent || why ? new Date() : null,
     ...enrichmentFields(link),
   });
   // Keep optional background scheduling failures outside upload compensation.
   await scheduleEnrichment(content._id.toString());
+  if (uploaded) await scheduleColors(content._id.toString());
   // Linked items are embedded once their metadata has arrived.
   if (!link) await scheduleEmbedding(content._id.toString());
   return content._id;

@@ -10,7 +10,9 @@ Saved URLs are untrusted. Metadata fetching must not reach private services, loc
 
 A five-second deadline covers DNS, HTTP and streaming; abort above 2 MiB. Allow HTML/JSON only. Send `ArchiveBot/1.0 (+https://secondbrain-mocha.vercel.app)` without authentication/cookies. Cleanup never waits for an untrusted stream cancellation promise.
 
-Use oEmbed first, then HTML Open Graph/Twitter/title/description parsing. Do not execute embed markup or discover arbitrary endpoints. Instagram is skipped; thumbnail URLs are metadata only, not backend downloads.
+Use oEmbed first, then HTML Open Graph/Twitter/title/description parsing. Do not execute embed markup or discover arbitrary endpoints. Instagram is skipped.
+
+Images are fetched for one purpose only: the `extract-colors` job reads the thumbnail that enrichment found, or the user's own upload, to work out its [colors](../COLOR_SEARCH.md). `safeFetchImage` applies every rule above, with `image/*` as the only content type and a 5 MiB limit. The image is decoded in memory and not stored. SVG is refused before decoding.
 
 Endpoint documentation checked 2026-12-18; tests never call these providers:
 
