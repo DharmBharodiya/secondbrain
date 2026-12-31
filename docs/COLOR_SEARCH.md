@@ -1,6 +1,6 @@
 # Search by color
 
-Items with an image can be found by its colors: in the Library's filter bar, by clicking a color in an item's details, with `color:orange` or `color:#ff7a00` in the command palette, and with `color=` in the API. Everything is computed on the server with fixed rules. No AI is used, and nothing is sent to anyone.
+Items with an image can be found by its colors: with the color picker beside the Library's search bar, by clicking a color in an item's details, with `color:orange` or `color:#ff7a00` in the command palette, and with `color=` in the API. Everything is computed on the server with fixed rules. No AI is used, and nothing is sent to anyone.
 
 ## Extracting colors
 

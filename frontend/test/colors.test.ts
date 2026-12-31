@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createElement as h } from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createElement as h, useEffect } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { AuthProvider } from "../src/Context/AuthProvider";
 import PaletteChips from "../src/components/colors/PaletteChips";
 import Dashboard from "../src/pages/Dashboard";
 import { request } from "../src/api/client";
 import { createQueryClient } from "../src/api/queryClient";
-import { colorBuckets, readColorQuery } from "../src/lib/colors";
+import { readColorQuery } from "../src/lib/colors";
 import "../src/components/palette/CommandPalette";
 vi.mock("../src/api/client", async original => ({ ...await original<typeof import("../src/api/client")>(), request: vi.fn() }));
 vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -35,38 +36,92 @@ beforeEach(() => {
   });
 });
 afterEach(() => { cleanup(); client.clear(); localStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); });
-async function mount() { render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, null, h(Dashboard))))); await wait(); }
+let go: (steps: number) => Promise<void>;
+let search = "";
+function Address() { const navigate = useNavigate(), location = useLocation(); useEffect(() => { search = location.search; go = async steps => { act(() => { void navigate(steps); }); await wait(); }; }); return null; }
+const address = () => search;
+async function mount(path = "/dashboard") { render(h(QueryClientProvider, { client }, h(AuthProvider, null, h(MemoryRouter, { initialEntries: [path] }, h(Address), h(Dashboard))))); await wait(); }
 const colorsAsked = () => vi.mocked(request).mock.calls.flatMap(([path]) => new URL(path, "https://api.example").searchParams.getAll("color"));
-const filter = () => within(screen.getByRole("group", { name: "Filter by color" }));
+const hexField = () => screen.getByRole("textbox", { name: "Hex color" });
+const type = (value: string) => fireEvent.change(hexField(), { target: { value } });
+const pick = async (hex: string) => { await click(button(/^Filter by color/)); type(hex); await wait(350); fireEvent.keyDown(hexField(), { key: "Escape" }); await wait(); };
 const click = async (element: HTMLElement) => { fireEvent.click(element); await wait(); };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
-it("offers twelve named swatches, and shows the chosen one as a removable chip", async () => {
-  await mount();
-  expect(filter().getAllByRole("button").map(swatch => swatch.getAttribute("aria-label")!.toLowerCase())).toEqual(colorBuckets); expect(colorBuckets).toHaveLength(12);
-  await click(filter().getByRole("button", { name: "Orange" }));
-  expect(colorsAsked()).toEqual(["orange"]); expect(filter().getByRole("button", { name: "Orange" }).getAttribute("aria-pressed")).toBe("true"); expect(screen.queryByRole("button", { name: "Open Note" })).toBeNull();
-  await click(button("Remove color filter: Orange")); expect(button("Open Note")).toBeTruthy();
-  await click(filter().getByRole("button", { name: "Teal" })); expect(screen.getByText(/Nothing with this color/)).toBeTruthy();
-  await click(filter().getByRole("button", { name: "Teal" })); expect(screen.queryByRole("button", { name: /Remove color filter/ })).toBeNull();
+it("has a picker beside the search bar instead of preset swatches", async () => {
+  await mount(); const row = screen.getByRole("searchbox").closest('[data-header-row="search"]') as HTMLElement;
+  expect(within(row).getByRole("button", { name: "Filter by color" }).title).toBe("Filter by color");
+  expect(row.querySelectorAll("[data-swatch]")).toHaveLength(1); expect(document.querySelectorAll("[data-swatch]")).toHaveLength(1); expect(screen.queryByRole("button", { name: "Orange" })).toBeNull();
 });
-it("waits until the custom picker rests before asking for its color", async () => {
-  await mount(); const picker = screen.getByLabelText("Custom color");
-  for (const value of ["#112233", "#445566", "#ff7a01"]) { fireEvent.change(picker, { target: { value } }); await wait(); }
-  expect(colorsAsked()).toEqual([]); await wait(300); expect(colorsAsked()).toEqual(["#ff7a01"]); expect(button("Remove color filter: #ff7a01")).toBeTruthy();
+it("applies a dragged color once it rests, and clears it from the popover or the chip", async () => {
+  await mount(); await click(button("Filter by color"));
+  // Each arrow key changes the color, as each movement of the pointer does.
+  const hue = screen.getByRole("slider", { name: "Hue" });
+  for (let i = 0; i < 4; i++) { fireEvent.keyDown(hue, { key: "ArrowRight", keyCode: 39, which: 39 }); await wait(100); }
+  const last = (hexField() as HTMLInputElement).value; expect(last).toMatch(/^#[0-9a-f]{6}$/);
+  expect(colorsAsked()).toEqual([]); await wait(300); expect(colorsAsked()).toEqual([last]);
+  expect(button(`Filter by color: ${last}, change`)).toBeTruthy(); expect(button(`Remove color filter: ${last}`)).toBeTruthy(); expect(address()).toBe(`?color=${encodeURIComponent(last)}`);
+  await click(button("Clear")); expect(screen.queryByRole("dialog")).toBeNull(); expect(address()).toBe(""); expect(button("Open Note")).toBeTruthy(); expect(document.activeElement).toBe(button("Filter by color"));
+  await pick("#1e3a8a"); await click(button("Remove color filter: #1e3a8a")); expect(address()).toBe(""); expect(button("Filter by color")).toBeTruthy();
+});
+it("keeps a color chosen just before closing", async () => {
+  await mount(); await click(button("Filter by color")); type("#ff7a01"); fireEvent.keyDown(hexField(), { key: "Escape" }); await wait();
+  expect(screen.queryByRole("dialog")).toBeNull(); expect(address()).toBe("?color=%23ff7a01"); await wait(400); expect(colorsAsked()).toEqual(["#ff7a01"]);
+});
+it.each(["{Enter}", " "])("opens with the key %j, and gives focus back after Escape", async key => {
+  await mount(); vi.useRealTimers(); const user = userEvent.setup();
+  button("Filter by color").focus(); await user.keyboard(key);
+  const dialog = await screen.findByRole("dialog", { name: "Filter by color" }); await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  await user.keyboard("{Escape}"); expect(screen.queryByRole("dialog")).toBeNull(); await waitFor(() => expect(document.activeElement).toBe(button("Filter by color"))); expect(address()).toBe("");
+});
+it("closes when something else is clicked", async () => {
+  await mount(); vi.useRealTimers(); const user = userEvent.setup();
+  await user.click(button("Filter by color")); expect(await screen.findByRole("dialog")).toBeTruthy();
+  await user.click(screen.getByRole("heading", { name: /Dashboard$/ })); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+it("checks the typed hex color", async () => {
+  await mount(); await click(button("Filter by color"));
+  for (const text of ["#ff7a0", "#gg7a00", "orange", "#ff7a0011"]) {
+    type(text); await wait(350); fireEvent.keyDown(hexField(), { key: "Enter" });
+    expect(screen.getByText("Use a color like #ff7a00.")).toBeTruthy(); expect(hexField().getAttribute("aria-invalid")).toBe("true");
+  }
+  expect(colorsAsked()).toEqual([]); expect(address()).toBe("");
+  type("FF7A00"); expect(screen.queryByText(/Use a color like/)).toBeNull(); expect(hexField().getAttribute("aria-invalid")).toBe("false"); await wait(350); expect(address()).toBe("?color=%23ff7a00");
+  // Three digits may be the start of six, so they wait for Enter.
+  type("#0f0"); await wait(350); expect(address()).toBe("?color=%23ff7a00"); fireEvent.keyDown(hexField(), { key: "Enter" }); await wait(); expect(address()).toBe("?color=%2300ff00");
+});
+it("reads the color from the address, follows back and forward, and counts one visit to the picker as one step", async () => {
+  await mount("/dashboard?color=orange&other=1"); expect(colorsAsked()).toEqual(["orange"]); expect(button("Filter by color: Orange, change")).toBeTruthy();
+  await click(button("Filter by color: Orange, change")); type("#112233"); await wait(350); type("#445566"); await wait(350);
+  fireEvent.keyDown(hexField(), { key: "Escape" }); await wait(); expect(address()).toBe("?color=%23445566&other=1");
+  await go(-1); expect(address()).toBe("?color=orange&other=1"); expect(button("Remove color filter: Orange")).toBeTruthy(); await wait(400); expect(address()).toBe("?color=orange&other=1");
+  await go(1); expect(button("Filter by color: #445566, change")).toBeTruthy();
+});
+it("ignores a color in the address that is not one", async () => {
+  await mount("/dashboard?color=beige"); expect(colorsAsked()).toEqual([]); expect(button("Filter by color")).toBeTruthy(); expect(button("Open Note")).toBeTruthy();
+});
+it("opens the Library when a color is chosen in another view", async () => {
+  await mount(); await click(screen.getAllByRole("button", { name: /^starred/ })[0]!); vi.mocked(request).mockClear();
+  await pick("#ff7a00"); expect(colorsAsked()).toEqual(["#ff7a00"]); expect(button("Remove color filter: #ff7a00")).toBeTruthy(); expect(button("Open Poster")).toBeTruthy();
 });
 it("keeps the filter while searching", async () => {
-  await mount(); await click(filter().getByRole("button", { name: "Orange" }));
+  await mount(); await pick("#ff7a00");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "post" } }); await wait(350);
-  expect(vi.mocked(request).mock.calls.at(-1)![0]).toMatch(/^\/content\/search\?.*color=orange/);
+  expect(vi.mocked(request).mock.calls.at(-1)![0]).toMatch(/^\/content\/search\?.*color=%23ff7a00/);
+});
+it("keeps the filter after an item is deleted", async () => {
+  await mount("/dashboard?color=orange"); await click(button("Open Poster")); vi.spyOn(window, "confirm").mockReturnValue(true);
+  await click(within(screen.getByTestId("content-detail")).getByRole("button", { name: /delete/i }));
+  expect(vi.mocked(request).mock.calls.some(([, options]) => (options as { method?: string } | undefined)?.method === "DELETE")).toBe(true);
+  expect(screen.queryByTestId("content-detail")).toBeNull(); expect(address()).toBe("?color=orange");
 });
 it("shows an item's colors in proportion, and filters the Library by the one clicked", async () => {
-  await mount(); await click(filter().getByRole("button", { name: "Orange" })); await click(button("Open Poster"));
+  await mount("/dashboard?color=orange"); await click(button("Open Poster"));
   const chips = within(screen.getByRole("group", { name: "Colors in the image" })).getAllByRole("button");
   expect(chips.map(chip => [chip.getAttribute("aria-label"), chip.style.flexGrow])).toEqual([["Find items with the color #ff7a00, 75% of this image", "75"], ["Find items with the color #1e3a8a, 25% of this image", "25"]]);
   const { violations } = await (async () => { vi.useRealTimers(); const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } }); vi.useFakeTimers(); return result; })();
   expect(violations.filter(found => found.impact === "serious" || found.impact === "critical").map(found => found.id)).toEqual([]);
-  await click(chips[1]!); expect(screen.queryByTestId("content-detail")).toBeNull(); expect(button("Remove color filter: #1e3a8a")).toBeTruthy(); expect(colorsAsked().at(-1)).toBe("#1e3a8a");
+  await click(chips[1]!); expect(screen.queryByTestId("content-detail")).toBeNull(); expect(button("Remove color filter: #1e3a8a")).toBeTruthy(); expect(colorsAsked().at(-1)).toBe("#1e3a8a"); expect(address()).toBe("?color=%231e3a8a");
 });
 it("makes only the colors that search can find clickable", async () => {
   const onPick = vi.fn();

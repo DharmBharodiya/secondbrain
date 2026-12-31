@@ -3,7 +3,7 @@ import ContentPreview from "../../features/content/ContentPreview";
 import { useContext, useState } from "react";
 import { Trash, Edit2Icon } from "lucide-react";
 import { AuthContext } from "../../Context/AuthContext";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import EditContent from "../EditContent";
 import IntentEditor from "./IntentEditor";
 import ArchivedBadge from "../ui/ArchivedBadge";
@@ -32,6 +32,7 @@ const ContentCard = ({
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
+  const { search } = useLocation();
 
 
 
@@ -43,7 +44,7 @@ const ContentCard = ({
     try {
       await deleteContentMutation.mutateAsync({ token, contentId: content._id });
       setcardopen(false);
-      navigate("/dashboard");
+      navigate({ pathname: "/dashboard", search }); // The search part holds the color filter.
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to delete content.");
     }

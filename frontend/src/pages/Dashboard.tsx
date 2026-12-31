@@ -6,6 +6,7 @@ import { captureUrl, displayTitle } from "../lib/content";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
+import { useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthContext } from "../Context/AuthContext";
 import {
@@ -37,9 +38,11 @@ import EchoStrip from "../components/echoes/EchoStrip";
 import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
-import ColorFilter from "../components/colors/ColorFilter";
+import ColorChip from "../components/colors/ColorChip";
+import ColorPicker from "../components/colors/ColorPicker";
 import IntentLabel from "../components/ui/IntentLabel";
 import ArchivedBadge from "../components/ui/ArchivedBadge";
+import { parseColor } from "../lib/colors";
 import { intentDetails, type Intent } from "../lib/intents";
 import { contentKeys } from "../api/contentCache";
 import { isRateLimited, rateLimitedMessage } from "../api/queryClient";
@@ -72,7 +75,13 @@ const Dashboard = () => {
   const askControl = useRef<AskControl>(null);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const [archivedFilter, setArchivedFilter] = useState(false);
-  const [colorFilter, setColorFilter] = useState<string | null>(null);
+  // Kept in the address, so that refresh, back and forward keep it too.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const colorFilter = parseColor(searchParams.get("color") ?? "");
+  const setColorFilter = (next: string | null, replace = false) => {
+    if (next === colorFilter) return;
+    setSearchParams(params => { if (next) params.set("color", next); else params.delete("color"); return params; }, { replace });
+  };
   const { folders, setFolders } = useContext(FolderContent);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -127,13 +136,18 @@ const Dashboard = () => {
   const openById = async (id: string) => openDetail(await GetContentItem(token, id), true);
 
   // Going to a view shows all of it, so close what covers it and drop the search that would replace it.
-  const goTo = (view: DashboardView) => {
+  const goTo = (view: DashboardView, color: string | null = null) => {
     setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setAskOpen(false);
     setSearch(""); setDebouncedSearch("");
     setInboxOpened(view === "inbox"); setStarredOpened(view === "starred"); setRevisitOpened(false); setTrailsOpened(false);
-    if (view === "library") { setFolders("all"); setIntentFilter(null); setArchivedFilter(false); setColorFilter(null); }
+    if (view === "library") { setFolders("all"); setIntentFilter(null); setArchivedFilter(false); setColorFilter(color); }
   };
-  const showColor = (hex: string) => { goTo("library"); setColorFilter(hex); };
+  const showColor = (hex: string) => goTo("library", hex);
+  // The other views have no color filter, so choosing a color there opens the Library.
+  const pickColor = (next: string | null, replace: boolean) => {
+    setInboxOpened(false); setStarredOpened(false); setRevisitOpened(false); setTrailsOpened(false);
+    setColorFilter(next, replace);
+  };
 
   const { revisitEnabled, revisitPerDay } = UserDetails?.user ?? {};
   const username = UserDetails?.user?.username ?? "";
@@ -228,6 +242,7 @@ const Dashboard = () => {
             </div>
             <div data-header-row="search" className="dashboard-search">
               <Input label="Search your archive" type="search" placeholder="Search..." className="dashboard-search-input font-garamond text-2xl md:text-4xl px-4 text-gray-600 dark:text-gray-400 placeholder:text-gray-500 font-bold outline-0 min-w-0" value={search} onChange={e => setSearch(e.target.value)} />
+              <ColorPicker value={showInbox || showRevisit || showTrails ? null : color} onChange={pickColor} />
               <button aria-label="Search" className="dashboard-search-button bg-accent-fill rounded-full p-2 mr-2 text-on-accent"><SearchIcon /></button>
               <PaletteLauncher ref={palette} onAsk={question => askControl.current?.ask(question)} onOpenItem={item => openDetail(item, true)} onNavigate={goTo}
                 onCapture={text => { setCaptureValue(text); setContentFormOpen(true); }} onSettings={() => openSettings()} />
@@ -259,8 +274,8 @@ const Dashboard = () => {
             {/* Search covers archived items already, so the filter would have no effect there. */}
             {!debouncedSearch && <button type="button" aria-pressed={archivedFilter} onClick={() => setArchivedFilter(!archivedFilter)}
               className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm ${archivedFilter ? "border-orange-700 bg-orange-700 text-white" : "border-gray-400 bg-white text-black hover:border-orange-700"}`}><Archive size={16} aria-hidden="true" />Archived</button>}
+            {color && <ColorChip color={color} onRemove={() => setColorFilter(null)} />}
           </div>}
-          {!starredOpened && <ColorFilter value={colorFilter} onChange={setColorFilter} />}
           <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
             {searchLimited && !searchUserContent.length ? null
               : collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>

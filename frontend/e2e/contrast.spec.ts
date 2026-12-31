@@ -32,15 +32,30 @@ const openDetails = async (page: Page) => { await loaded(page); await button(pag
 const openTrails = async (page: Page) => { await loaded(page); await openMenu(page); await button(page, "Trails").click(); await expect(button(page, "Learning to see light")).toBeVisible(); };
 const openTrail = (title: string) => async (page: Page) => { await openTrails(page); await button(page, title).click(); await expect(page.getByRole("list", { name: "Steps in order" }).getByRole("listitem")).toHaveCount(3); };
 
+/** The picker is directly beside the search field, as high as it is, and round. The field gives way when there is little room. */
+const searchRow = async (page: Page, name: string) => {
+  const field = (await page.getByRole("searchbox").boundingBox())!, picker = (await button(page, name).boundingBox())!, next = (await button(page, "Search").boundingBox())!;
+  expect([picker.y, picker.height, picker.width]).toEqual([field.y, field.height, field.height]); expect(picker.x).toBeCloseTo(field.x + field.width, 0);
+  expect(next.y + next.height / 2).toBeCloseTo(picker.y + picker.height / 2, 0); expect(next.x + next.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+};
+const openPicker = async (page: Page) => { await loaded(page); await button(page, "Filter by color").click(); await expect(page.getByRole("slider", { name: "Hue" })).toBeVisible(); };
+
 const scenes: Scene[] = [
-  ["dashboard, phone", tallPhone, "/dashboard", loaded],
-  ["dashboard, desktop", tallDesktop, "/dashboard", async page => { await loaded(page); await button(page, "folders").click(); await button(page, "images").click(); }],
-  ["color filter, phone", tallPhone, "/dashboard", async page => {
-    await loaded(page); await button(page, "White").click(); await expect(button(page, "Remove color filter: White")).toBeVisible();
+  ["dashboard, phone", tallPhone, "/dashboard", async page => { await loaded(page); await searchRow(page, "Filter by color"); }],
+  ["dashboard, desktop", tallDesktop, "/dashboard", async page => { await loaded(page); await button(page, "folders").click(); await button(page, "images").click(); await searchRow(page, "Filter by color"); }],
+  // The button without a color is in the two dashboard scenes.
+  ["color filter, phone", tallPhone, "/dashboard?color=white", async page => {
+    await loaded(page); await expect(button(page, "Remove color filter: White")).toBeVisible(); await searchRow(page, "Filter by color: White, change");
   }],
-  ["color filter, desktop, custom color from an item", tallDesktop, "/dashboard", async page => {
-    await openDetails(page); await button(page, /^Find items with the color #ff7a00/).click(); await expect(button(page, "Remove color filter: #ff7a00")).toBeVisible();
+  ["color filter, desktop, color from an item", tallDesktop, "/dashboard", async page => {
+    await openDetails(page); await button(page, /^Find items with the color #ff7a00/).click(); await expect(button(page, "Remove color filter: #ff7a00")).toBeVisible(); await searchRow(page, "Filter by color: #ff7a00, change");
   }],
+  ["color picker, phone", phone, "/dashboard", openPicker, dialog],
+  ["color picker, desktop, with a color and an error", desktop, "/dashboard", async page => {
+    await openPicker(page); const field = page.getByRole("textbox", { name: "Hex color" });
+    await field.fill("#ff7a00"); await expect(button(page, "Clear")).toBeVisible(); await expect(page).toHaveURL(/\?color=%23ff7a00$/);
+    await field.fill("#ff7a0"); await field.press("Enter"); await expect(page.getByText("Use a color like #ff7a00.")).toBeVisible();
+  }, dialog],
   ["mobile menu", phone, "/dashboard", async page => { await loaded(page); await openMenu(page); for (const badge of ["inbox-badge", "revisit-badge"]) await expect(page.getByRole("dialog").getByTestId(badge)).toBeVisible(); }, dialog],
   ["mobile menu, folder chosen", phone, "/dashboard", async page => {
     await loaded(page); await openMenu(page); await button(page, "folders").click(); await button(page, "images").click();
@@ -104,9 +119,9 @@ const scenes: Scene[] = [
 // Measures one-digit badges and the star, which axe skips by default. axe-core reads "checks", but its types leave it out.
 const axeOptions = { checks: { "color-contrast": { options: { ignoreLength: true, ignoreUnicode: false } } } } as RunOptions;
 
-/** axe only measures text. Icons need 3:1, and so do the borders that show where a color swatch ends. */
+/** axe only measures text. Icons need 3:1, and so do the borders that show where a color swatch or its text field ends. */
 async function faintShapes(page: Page, scope: string) {
-  return page.locator(scope).locator("svg, [data-swatch], input[type=color]").evaluateAll(icons => {
+  return page.locator(scope).locator("svg, [data-swatch], .color-popover input").evaluateAll(icons => {
     const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
     // Paints the colors on top of each other, which also converts oklch() and transparency.
     const paint = (colors: string[]) => {
@@ -131,7 +146,7 @@ for (const theme of themes) test.describe(theme, () => {
   for (const [name, viewport, path, prepare, scope = "body"] of scenes) test(name, async ({ page }) => {
     const unexpected = await mockApi(page);
     await page.setViewportSize(viewport);
-    await page.addInitScript(({ theme, token }) => { localStorage.setItem("theme", theme); if (token) localStorage.setItem("token", token); }, { theme, token: path === "/dashboard" ? "synthetic" : "" });
+    await page.addInitScript(({ theme, token }) => { localStorage.setItem("theme", theme); if (token) localStorage.setItem("token", token); }, { theme, token: path.startsWith("/dashboard") ? "synthetic" : "" });
     await page.goto(path);
     await prepare(page);
     await page.evaluate(() => document.fonts.ready);
@@ -145,7 +160,7 @@ for (const theme of themes) test.describe(theme, () => {
     expect.soft([...violations.flatMap(({ nodes }) => nodes), ...invisible].map(describe)).toEqual([]);
     expect.soft(passes.flatMap(({ nodes }) => nodes).length, "axe measured some text").toBeGreaterThan(0);
     for (const node of unsure.filter(node => !invisible.includes(node))) test.info().annotations.push({ type: "not measured", description: describe(node) });
-    if (path === "/dashboard" || scope === dialog) expect.soft(await faintShapes(page, scope)).toEqual([]);
+    if (path.startsWith("/dashboard") || scope === dialog) expect.soft(await faintShapes(page, scope)).toEqual([]);
     expect(unexpected).toEqual([]);
   });
 });
