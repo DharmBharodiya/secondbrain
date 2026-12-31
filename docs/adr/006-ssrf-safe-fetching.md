@@ -12,7 +12,9 @@ A five-second deadline covers DNS, HTTP and streaming; abort above 2 MiB. Allow 
 
 Use oEmbed first, then HTML Open Graph/Twitter/title/description parsing. Do not execute embed markup or discover arbitrary endpoints. Instagram is skipped.
 
-Images are fetched for one purpose only: the `extract-colors` job reads the thumbnail that enrichment found, or the user's own upload, to work out its [colors](../COLOR_SEARCH.md). `safeFetchImage` applies every rule above, with `image/*` as the only content type and a 5 MiB limit. The image is decoded in memory and not stored. SVG is refused before decoding.
+Images are fetched for two purposes. First, the `extract-colors` job reads the thumbnail that enrichment found, or the user's own upload, to work out its [colors](../COLOR_SEARCH.md). `safeFetchImage` applies every rule above, with `image/*` as the only content type and a 5 MiB limit. The image is decoded in memory and not stored. SVG is refused before decoding.
+
+Second, when a user saves the [address of an image](../IMAGE_LINKS.md), `safeProbe` asks for its type with `HEAD` (or a `GET` for the first 4 KB) and `safeFetchLinkedImage` downloads it, up to 10 MB, to store a copy. Every rule above applies to each request. The content must match the declared type, and SVG is refused.
 
 Endpoint documentation checked 2026-12-18; tests never call these providers:
 

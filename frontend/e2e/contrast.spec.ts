@@ -29,6 +29,7 @@ const openRevisit = async (page: Page) => {
   await expect(button(page, "Let go: A note about light")).toBeVisible();
 };
 const openDetails = async (page: Page) => { await loaded(page); await button(page, "Open A note about light").click(); await expect(page.getByTestId("content-detail")).toBeVisible(); };
+const pasteLink = async (page: Page) => { await loaded(page); await button(page, "Add content").click(); await page.getByLabel("Paste a link or write a note").fill("https://example.com/light.jpg"); };
 const openTrails = async (page: Page) => { await loaded(page); await openMenu(page); await button(page, "Trails").click(); await expect(button(page, "Learning to see light")).toBeVisible(); };
 const openTrail = (title: string) => async (page: Page) => { await openTrails(page); await button(page, title).click(); await expect(page.getByRole("list", { name: "Steps in order" }).getByRole("listitem")).toHaveCount(3); };
 
@@ -106,10 +107,22 @@ const scenes: Scene[] = [
   ["command palette", desktop, "/dashboard", openPalette, dialog],
   ["command palette, results", phone, "/dashboard", async page => { await openPalette(page); await page.getByRole("combobox").fill("light"); await expect(page.getByRole("option", { name: /An article/ })).toBeVisible(); }, dialog],
   ["Inbox", tallPhone, "/dashboard", async page => { await loaded(page); await openMenu(page); await button(page, /^Inbox/).click(); await expect(button(page, "Mark as seen: An article")).toBeVisible(); }],
-  ["item details", tallDesktop, "/dashboard", async page => { await openDetails(page); const colors = page.getByRole("group", { name: "Colors in the image" }); await expect(colors.getByRole("button")).toHaveCount(3); await expect(colors.getByTitle("Too small to search")).toBeVisible(); }, dialog],
+  ["item details", tallDesktop, "/dashboard", async page => { await openDetails(page); const colors = page.getByRole("group", { name: "Colors in the image" }); await expect(colors.getByRole("button")).toHaveCount(3); await expect(page.getByRole("link", { name: "example.com", exact: true })).toBeVisible(); await expect(colors.getByTitle("Too small to search")).toBeVisible(); }, dialog],
   ["item details, phone", tallPhone, "/dashboard", openDetails, dialog],
   ["edit item", tallPhone, "/dashboard", async page => { await openDetails(page); await button(page, "Edit content").click(); await expect(button(page, /update your neuron/)).toBeVisible(); }, `${dialog}:last-of-type`],
   ["add item", tallPhone, "/dashboard", async page => { await loaded(page); await button(page, "Add content").click(); await expect(button(page, /add to your archive/)).toBeVisible(); }, dialog],
+  ["add item, image link", tallPhone, "/dashboard", async page => {
+    await pasteLink(page); await expect(page.getByLabel("Detected kind")).toHaveText("Image");
+    const preview = page.getByRole("img", { name: "Preview of the linked image" }); await expect.poll(() => preview.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }, dialog],
+  ["add item, image that cannot be copied", tallPhone, "/dashboard", async page => {
+    await page.route("**/content/check-image", route => route.fulfill({ json: { isImage: false, url: null, reason: "the image is larger than 10 MB", matches: [] } }));
+    await pasteLink(page); await expect(page.getByText("This will be saved as a link, because the image is larger than 10 MB.")).toBeVisible();
+  }, dialog],
+  ["add item, checking an image", tallPhone, "/dashboard", async page => {
+    await page.route("**/content/check-image", () => { /* Never answers. */ });
+    await pasteLink(page); await expect(page.getByText("Checking whether this is an image...")).toBeVisible();
+  }, dialog],
   ["home", desktop, "/", heading(/Your second brain/)],
   ["home, scrolled", desktop, "/", async page => { await heading(/Your second brain/)(page); await page.mouse.wheel(0, 900); await expect(page.locator(".fixed.backdrop-blur-sm")).toBeVisible(); }, ".fixed.backdrop-blur-sm"],
   ["home, phone menu", phone, "/", async page => { await openMenu(page); }, dialog],

@@ -5,13 +5,15 @@ The public version of this page is [`PrivacyPage.tsx`](../frontend/src/pages/Pri
 | Provider | Receives |
 | --- | --- |
 | Google Gemini | Item text, search queries and Ask questions of users who have AI features on. Details below. |
-| Cloudinary | Uploaded images. Anyone with an image's direct URL can open it, even if the item is private. |
+| Cloudinary | Uploaded images, and copies of images saved by their address or pasted. Anyone with an image's direct URL can open it, even if the item is private. |
 | MongoDB Atlas | The database: usernames, password hashes, taglines, settings, items, stars, comments, boards, vectors, Ask conversations, pairs of items marked as not related, trails, hashes and details of access tokens, and jobs. |
 | Render | Runs the API, so all API traffic passes through it, including IP addresses, and it holds the server's logs. |
 | Vercel | Serves the frontend, so it sees IP addresses and page requests. API traffic goes from the browser to Render, not through Vercel. |
 | Apps the user connects | Whatever the app asks for with the access token the user gave it. Details below. |
 
-The server also fetches saved links for their metadata, and the preview image each page names, to work out its [colors](COLOR_SEARCH.md). It reads uploaded images from Cloudinary for the same purpose. The colors are worked out on the server, sent to nobody, and stored on the item; the image is not kept. The browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
+The server also fetches saved links for their metadata, and the preview image each page names, to work out its [colors](COLOR_SEARCH.md). It reads uploaded images from Cloudinary for the same purpose. The colors are worked out on the server, sent to nobody, and stored on the item; the image is not kept. When a user pastes the [address of an image](IMAGE_LINKS.md), the server downloads the image and stores a copy on Cloudinary, together with its original address, size and a hash of the file. The site sees a request from the server. Before saving, the browser also loads a preview from that site, which then sees the user's IP address but not that it came from Archive. Migration 019 does the same, without the preview, for links to images saved earlier. The copy is deleted with the item or the account.
+
+The browser loads previews directly from sites such as YouTube, X, Instagram, Pinterest and Spotify.
 
 ## Connected apps
 
@@ -19,7 +21,7 @@ A user can create an access token in Settings and give it to an AI assistant, wh
 
 **An app with a token can receive** everything the user saved, private items included: titles, links, types, notes, tags, intents, "why", page descriptions, dates, whether an item is starred, archived, public or has an image, the Revisit list, and trails with their notes. Archive answers what the app asks for; it does not send anything by itself. The app passes what it reads to its own AI provider, whose terms then apply, whatever the user's AI features setting says.
 
-**It never receives** the username, password, user ID, comments, Ask conversations, other users' data, tokens, or the address of an uploaded image.
+**It never receives** the username, password, user ID, comments, Ask conversations, other users' data, tokens, or the address of an uploaded image or of Archive's copy. For an image saved by its address, it receives the original address.
 
 **With "Read and save"** it can also add private items. No app can edit, delete, publish or share.
 
@@ -48,7 +50,7 @@ Settings → **Delete account** (`DELETE /user`) asks for the current password a
 **In the background**, a `delete-account` job starts after one minute, so requests already under way can finish. It normally completes within a few minutes; large libraries and other queued jobs can make it longer. It deletes:
 
 - their items, with everyone's stars on them, and the items' vectors and jobs
-- their uploaded images on Cloudinary
+- their uploaded and copied images on Cloudinary
 - tags that no remaining item uses. A sweep every ten minutes also removes unused tags, checking up to 200 each time
 - their own stars, their comments on any board, everyone's comments on their board, their board link, their Ask conversations, the pairs they marked as not related, their Revisit lists, their trails, their access tokens, and jobs that name them
 - their entries in the backup collections of migrations 001 and 004

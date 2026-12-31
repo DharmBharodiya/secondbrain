@@ -4,7 +4,7 @@ Items with an image can be found by its colors: with the color picker beside the
 
 ## Extracting colors
 
-The background job `extract-colors` ([job.ts](../backend/src/modules/colors/job.ts)) runs after an image upload, and after enrichment finds a new thumbnail. Migration [018](MIGRATIONS.md) queues it for older items.
+The background job `extract-colors` ([job.ts](../backend/src/modules/colors/job.ts)) runs after an image is uploaded or [copied from its address](IMAGE_LINKS.md), and after enrichment finds a new thumbnail. Migration [018](MIGRATIONS.md) queues it for older items.
 
 1. **Which image:** the one the app shows for the item, which is the owner's upload or else the thumbnail from enrichment. No other address is fetched. Uploads are read as the 600-pixel Cloudinary copy that the lists also use.
 2. **Fetching:** through [the SSRF-safe fetcher](adr/006-ssrf-safe-fetching.md), with the same rules per host. `image/*` only, 5 MiB and five seconds at most.
