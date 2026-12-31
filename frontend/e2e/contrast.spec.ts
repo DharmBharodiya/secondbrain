@@ -35,6 +35,12 @@ const openTrail = (title: string) => async (page: Page) => { await openTrails(pa
 const scenes: Scene[] = [
   ["dashboard, phone", tallPhone, "/dashboard", loaded],
   ["dashboard, desktop", tallDesktop, "/dashboard", async page => { await loaded(page); await button(page, "folders").click(); await button(page, "images").click(); }],
+  ["color filter, phone", tallPhone, "/dashboard", async page => {
+    await loaded(page); await button(page, "White").click(); await expect(button(page, "Remove color filter: White")).toBeVisible();
+  }],
+  ["color filter, desktop, custom color from an item", tallDesktop, "/dashboard", async page => {
+    await openDetails(page); await button(page, /^Find items with the color #ff7a00/).click(); await expect(button(page, "Remove color filter: #ff7a00")).toBeVisible();
+  }],
   ["mobile menu", phone, "/dashboard", async page => { await loaded(page); await openMenu(page); for (const badge of ["inbox-badge", "revisit-badge"]) await expect(page.getByRole("dialog").getByTestId(badge)).toBeVisible(); }, dialog],
   ["mobile menu, folder chosen", phone, "/dashboard", async page => {
     await loaded(page); await openMenu(page); await button(page, "folders").click(); await button(page, "images").click();
@@ -78,7 +84,8 @@ const scenes: Scene[] = [
   ["command palette", desktop, "/dashboard", openPalette, dialog],
   ["command palette, results", phone, "/dashboard", async page => { await openPalette(page); await page.getByRole("combobox").fill("light"); await expect(page.getByRole("option", { name: /An article/ })).toBeVisible(); }, dialog],
   ["Inbox", tallPhone, "/dashboard", async page => { await loaded(page); await openMenu(page); await button(page, /^Inbox/).click(); await expect(button(page, "Mark as seen: An article")).toBeVisible(); }],
-  ["item details", tallDesktop, "/dashboard", openDetails, dialog],
+  ["item details", tallDesktop, "/dashboard", async page => { await openDetails(page); await expect(page.getByRole("group", { name: "Colors in the image" }).getByRole("button")).toHaveCount(4); }, dialog],
+  ["item details, phone", tallPhone, "/dashboard", openDetails, dialog],
   ["edit item", tallPhone, "/dashboard", async page => { await openDetails(page); await button(page, "Edit content").click(); await expect(button(page, /update your neuron/)).toBeVisible(); }, `${dialog}:last-of-type`],
   ["add item", tallPhone, "/dashboard", async page => { await loaded(page); await button(page, "Add content").click(); await expect(button(page, /add to your archive/)).toBeVisible(); }, dialog],
   ["home", desktop, "/", heading(/Your second brain/)],
@@ -97,9 +104,9 @@ const scenes: Scene[] = [
 // Measures one-digit badges and the star, which axe skips by default. axe-core reads "checks", but its types leave it out.
 const axeOptions = { checks: { "color-contrast": { options: { ignoreLength: true, ignoreUnicode: false } } } } as RunOptions;
 
-/** axe only measures text. Icons need 3:1. */
-async function faintIcons(page: Page, scope: string) {
-  return page.locator(scope).locator("svg").evaluateAll(icons => {
+/** axe only measures text. Icons need 3:1, and so do the borders that show where a color swatch ends. */
+async function faintShapes(page: Page, scope: string) {
+  return page.locator(scope).locator("svg, [data-swatch], input[type=color]").evaluateAll(icons => {
     const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
     // Paints the colors on top of each other, which also converts oklch() and transparency.
     const paint = (colors: string[]) => {
@@ -111,7 +118,7 @@ async function faintIcons(page: Page, scope: string) {
     return icons.filter(icon => icon.checkVisibility()).flatMap(icon => {
       const behind: string[] = [];
       for (let element = icon.parentElement; element; element = element.parentElement) behind.unshift(getComputedStyle(element).backgroundColor);
-      const a = paint(behind), b = paint([...behind, getComputedStyle(icon).color]);
+      const a = paint(behind), b = paint([...behind, icon instanceof SVGElement ? getComputedStyle(icon).color : getComputedStyle(icon).borderTopColor]);
       const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       return ratio < 3 ? [`${icon.getAttribute("class")}: ${ratio.toFixed(2)}`] : [];
     });
@@ -138,7 +145,7 @@ for (const theme of themes) test.describe(theme, () => {
     expect.soft([...violations.flatMap(({ nodes }) => nodes), ...invisible].map(describe)).toEqual([]);
     expect.soft(passes.flatMap(({ nodes }) => nodes).length, "axe measured some text").toBeGreaterThan(0);
     for (const node of unsure.filter(node => !invisible.includes(node))) test.info().annotations.push({ type: "not measured", description: describe(node) });
-    if (path === "/dashboard" || scope === dialog) expect.soft(await faintIcons(page, scope)).toEqual([]);
+    if (path === "/dashboard" || scope === dialog) expect.soft(await faintShapes(page, scope)).toEqual([]);
     expect(unexpected).toEqual([]);
   });
 });

@@ -10,3 +10,8 @@ export function readColorQuery(text: string): { words: string; color: string | n
 }
 export const colorName = (color: string) => isColorBucket(color) ? color[0].toUpperCase() + color.slice(1) : color;
 export const colorHex = (color: string) => isColorBucket(color) ? colorSwatches[color] : color;
+/** Black or white, whichever is easier to see on the color. Always at least 4.5:1. */
+export function inkOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
+}

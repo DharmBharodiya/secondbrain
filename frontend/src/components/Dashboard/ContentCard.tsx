@@ -9,6 +9,7 @@ import IntentEditor from "./IntentEditor";
 import ArchivedBadge from "../ui/ArchivedBadge";
 import RelatedItems from "../echoes/RelatedItems";
 import AddToTrail from "../trails/AddToTrail";
+import PaletteChips from "../colors/PaletteChips";
 import { useDeleteContent, useSetVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { useRestoreContent } from "../../hooks/useRevisit";
 import { displayTitle } from "../../lib/content";
@@ -19,7 +20,8 @@ const ContentCard = ({
   content,
   setcardopen,
   onOpenItem,
-}: { content: ContentItem; setcardopen: (value: boolean) => void; onOpenItem: (id: string) => Promise<void> }) => {
+  onPickColor,
+}: { content: ContentItem; setcardopen: (value: boolean) => void; onOpenItem: (id: string) => Promise<void>; onPickColor: (hex: string) => void }) => {
   const { token, setEditData } = useContext(AuthContext);
   // const [message, setMessage] = useState("");
   const [contentFormOpen, setContentFormOpen] = useState(false);
@@ -106,6 +108,7 @@ const ContentCard = ({
             <h1 className="text-md whitespace-pre-wrap">{content.notes}</h1>
             <IntentEditor key={content._id} content={content} />
             <AddToTrail key={`trail:${content._id}`} item={content} />
+            {!!content.palette?.length && <PaletteChips palette={content.palette} onPick={onPickColor} />}
             {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
             {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
             {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}

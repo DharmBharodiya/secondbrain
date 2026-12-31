@@ -37,6 +37,7 @@ import EchoStrip from "../components/echoes/EchoStrip";
 import type { DashboardView } from "../components/palette/useCommands";
 import InboxList from "../components/Dashboard/InboxList";
 import IntentChips from "../components/ui/IntentChips";
+import ColorFilter from "../components/colors/ColorFilter";
 import IntentLabel from "../components/ui/IntentLabel";
 import ArchivedBadge from "../components/ui/ArchivedBadge";
 import { intentDetails, type Intent } from "../lib/intents";
@@ -71,6 +72,7 @@ const Dashboard = () => {
   const askControl = useRef<AskControl>(null);
   const [intentFilter, setIntentFilter] = useState<Intent | null>(null);
   const [archivedFilter, setArchivedFilter] = useState(false);
+  const [colorFilter, setColorFilter] = useState<string | null>(null);
   const { folders, setFolders } = useContext(FolderContent);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -88,12 +90,13 @@ const Dashboard = () => {
   const showTrails = trailsOpened && !debouncedSearch;
   // The filters are hidden with starred items, so an earlier choice must not apply to them.
   const intent = starredOpened ? null : intentFilter;
-  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !showInbox && !showRevisit && !showTrails && !debouncedSearch, intent, archivedFilter);
+  const color = starredOpened ? null : colorFilter;
+  const contentQuery = useFetchUserContent(token, folders ?? undefined, !starredOpened && !showInbox && !showRevisit && !showTrails && !debouncedSearch, intent, archivedFilter, color);
   const inboxQuery = useInboxContent(token, showInbox);
   const userContent = useMemo(() => contentQuery.data ?? [], [contentQuery.data]);
   const starQuery = useFetchStarredContent(token, folders ?? undefined, starredOpened && !debouncedSearch);
   const starredContent = useMemo(() => starQuery.data ?? [], [starQuery.data]);
-  const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened, true, intent);
+  const searchQuery = useSearchContent(token, debouncedSearch, folders ?? undefined, starredOpened, true, intent, color);
   const activeQuery = debouncedSearch ? searchQuery : showInbox ? inboxQuery : starredOpened ? starQuery : contentQuery;
   // A rate-limited search has no results of its own, so the last ones shown stay on screen.
   const searchLimited = !!debouncedSearch && isRateLimited(searchQuery.error);
@@ -114,7 +117,7 @@ const Dashboard = () => {
   const retryContent = () => { void activeQuery.refetch(); };
 
   const markOpened = useMarkOpened();
-  const openDetail = (item: ContentItem, mayLeaveList = showInbox || !!intent || archivedFilter) => {
+  const openDetail = (item: ContentItem, mayLeaveList = showInbox || !!intent || archivedFilter || !!color) => {
     // Opening or editing can remove an item from these lists, so the dialog keeps its own copy.
     setOpenedItem(mayLeaveList ? item : undefined);
     setSelectedContentId(item._id); setContentCardOpen(true);
@@ -128,8 +131,9 @@ const Dashboard = () => {
     setSettings(false); context.setSettingsOpened(false); setContentCardOpen(false); setAskOpen(false);
     setSearch(""); setDebouncedSearch("");
     setInboxOpened(view === "inbox"); setStarredOpened(view === "starred"); setRevisitOpened(false); setTrailsOpened(false);
-    if (view === "library") { setFolders("all"); setIntentFilter(null); setArchivedFilter(false); }
+    if (view === "library") { setFolders("all"); setIntentFilter(null); setArchivedFilter(false); setColorFilter(null); }
   };
+  const showColor = (hex: string) => { goTo("library"); setColorFilter(hex); };
 
   const { revisitEnabled, revisitPerDay } = UserDetails?.user ?? {};
   const username = UserDetails?.user?.username ?? "";
@@ -243,7 +247,7 @@ const Dashboard = () => {
             {shareMessage && <p role="status">{shareMessage}</p>}
           </div>
           <Modal open={contentCardOpen && !!selectedContent} onOpenChange={setContentCardOpen} title="Content details">
-            {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} onOpenItem={openById} />}
+            {selectedContent && <ContentCard setcardopen={setContentCardOpen} content={selectedContent} onOpenItem={openById} onPickColor={showColor} />}
           </Modal>
           <div className="dashboard-list flex w-full flex-col items-center">
           {showRevisit ? <Suspense fallback={<Loading message="Loading today's list..." />}><RevisitList onOpenItem={openById} onSettings={() => openSettings("revisit")} onBack={() => setRevisitOpened(false)} /></Suspense>
@@ -256,6 +260,7 @@ const Dashboard = () => {
             {!debouncedSearch && <button type="button" aria-pressed={archivedFilter} onClick={() => setArchivedFilter(!archivedFilter)}
               className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm ${archivedFilter ? "border-orange-700 bg-orange-700 text-white" : "border-gray-400 bg-white text-black hover:border-orange-700"}`}><Archive size={16} aria-hidden="true" />Archived</button>}
           </div>}
+          {!starredOpened && <ColorFilter value={colorFilter} onChange={setColorFilter} />}
           <div className="dashboard-collection w-[90%] columns-1 md:columns-2 lg:columns-4 rounded-lg gap-2 z-10">
             {searchLimited && !searchUserContent.length ? null
               : collectionError && !searchUserContent.length ? <div role="alert">Unable to load your collection. <button onClick={retryContent}>Retry</button></div>
@@ -269,7 +274,7 @@ const Dashboard = () => {
                   <StarComponent contentId={content._id} />
                   {content.link && <a href={content.link} target="_blank" rel="noopener noreferrer" aria-label={"Visit " + displayTitle(content)} className="text-accent-ink underline">Visit resource <ArrowUpRight className="w-4 inline" /></a>}
                 </div>
-              </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : archivedFilter && !starredOpened ? "Nothing archived here" : intent ? `Nothing saved as "${intentDetails[intent].label}" yet` : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
+              </article>) : <p className="font-advercase text-xl">{search.trim() ? "No search results. Try another search." : color ? "Nothing with this color. Items without an image have no colors." : archivedFilter && !starredOpened ? "Nothing archived here" : intent ? `Nothing saved as "${intentDetails[intent].label}" yet` : folders !== "all" ? "No " + folders + " posts yet" : "No links yet. Start building your archive"}</p>}
           </div></>}
           {!showRevisit && !showTrails && <div ref={loadMoreRef} className="py-4">
             {isFetchNextPageError && <p role="alert">Unable to load more items. Try again.</p>}

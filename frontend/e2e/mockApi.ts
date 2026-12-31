@@ -12,7 +12,9 @@ const item = (id: string, values: Partial<ContentItem>): ContentItem => ({
 });
 // Only kinds that are drawn without loading a third-party embed.
 export const items: ContentItem[] = [
-  item("1", { title: "A note about light", notes: "Morning light is softer.", intent: "learn", why: "for my photography course", tags: [{ _id: "t1", title: "photo" }], inInbox: true }),
+  item("1", { title: "A note about light", notes: "Morning light is softer.", intent: "learn", why: "for my photography course", tags: [{ _id: "t1", title: "photo" }], inInbox: true,
+    // Includes colors that are hard to tell from a white, black or gray background.
+    palette: [{ hex: "#ffffff", weight: 0.4 }, { hex: "#ff7a00", weight: 0.3 }, { hex: "#111111", weight: 0.2 }, { hex: "#e2e8f0", weight: 0.05 }] }),
   item("2", { title: "An article", type: "article", link: "https://example.com/article", sharing: "public", matchReasons: ["title"], meta: { siteName: "Example", description: "A short description.", author: "Someone" } }),
   item("3", { title: "Less, but better", type: "quote", archivedAt: createdAt }),
 ];
