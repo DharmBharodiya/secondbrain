@@ -13,6 +13,7 @@ import PaletteChips from "../colors/PaletteChips";
 import { useDeleteContent, useSetVisibility, useRefreshPreview } from "../../hooks/useContentQueries";
 import { useRestoreContent } from "../../hooks/useRevisit";
 import { displayTitle } from "../../lib/content";
+import { httpURL } from "../../features/content/providers/url";
 
 import type { ContentItem, Tag } from "../../api/types";
 
@@ -76,6 +77,7 @@ const ContentCard = ({
   };
 
   const { theme } = useContext(AuthContext);
+  const source = httpURL(content.sourceUrl ?? "");
   return (
     <div data-testid="content-detail"
       className={`${theme === "dark" ? "text-black" : "text-black"} w-full px-4 py-4 rounded-2xl bg-white grid grid-cols-1 md:grid-cols-2`}
@@ -113,6 +115,7 @@ const ContentCard = ({
             {content.meta?.description && <p className="mt-3">{content.meta.description}</p>}
             {content.meta?.author && <p className="mt-2 text-sm">By {content.meta.author}</p>}
             {content.meta?.siteName && <p className="text-sm">{content.meta.siteName}</p>}
+            {source && <p className="mt-2 break-all text-sm">Source: <a href={source.href} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">{source.hostname}</a></p>}
             {content.link && <button type="button" className="mt-3 rounded-md border border-orange-600 px-3 py-2 text-sm text-orange-700"
               disabled={!token || refresh.isPending || content.enrichment?.status === "pending"}
               onClick={async () => { if (!token) return; setError(""); try { await refresh.mutateAsync({ token, contentId: content._id }); } catch (error) { setError(error instanceof Error ? error.message : "Unable to refresh preview."); } }}>

@@ -61,7 +61,8 @@ export function looksLikeImageUrl(input: string) {
   return isGoogleImageLink(input) || /\.(?:jpe?g|png|webp|gif|avif)$/i.test(webUrl(unwrapImageUrl(input))?.pathname ?? "");
 }
 
-export const isDataImage = (text: string) => /^\s*data:image\//i.test(text);
+/** Whether the whole text is one image as a data: address. A note that only starts with one contains spaces. */
+export const isDataImage = (text: string) => /^\s*data:image\/[^,\s]{1,200},[^ ]*\s*$/i.test(text);
 export type DataImage = { type: LinkedImageType; bytes: Uint8Array<ArrayBuffer> } | { problem: ImageProblem };
 /** Decodes a data: address without fetching anything. The size is worked out from the text's length before it is decoded. */
 export function decodeDataImage(text: string): DataImage {

@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import Loading from "../components/Loading";
 import Modal from "../components/ui/Modal";
 import { Input } from "../components/ui/Fields";
-import { captureUrl, displayTitle } from "../lib/content";
+import { captureUrl, displayTitle, isDataImage } from "../lib/content";
 import ContentPreview from "../features/content/ContentPreview";
 import { formatContentDate } from "../lib/dates";
 import { useContext, useEffect, useState, useRef, useMemo } from "react";
@@ -162,7 +162,8 @@ const Dashboard = () => {
       const editable = (node: EventTarget | null) => node instanceof HTMLElement && node.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
       if (editable(target) || editable(event.target)) return;
       if (target && target !== document.body && !dashboardRoot.current?.contains(target)) return;
-      const value = captureUrl(event.clipboardData?.getData("text/plain") ?? "");
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      const value = captureUrl(text) || (isDataImage(text) ? text : "");
       if (!value) return;
       event.preventDefault(); setCaptureValue(value); setContentFormOpen(true);
     };
