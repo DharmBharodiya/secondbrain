@@ -1,12 +1,8 @@
 import { fileTypeFromBuffer } from "file-type";
 import sharp from "sharp";
-import { colorBuckets, type ColorBucket } from "../../shared/colors.js";
-import { bucketOf } from "./buckets.js";
+import type { PaletteColor } from "./buckets.js";
 import { deltaE2000, hexToLab, labToHex, rgbToLab, type Lab } from "./lab.js";
 
-export interface PaletteColor { hex: string; lab: Lab; weight: number }
-/** Colors with less of the image than this are stored, but do not count in a search. */
-export const MIN_MATCH_WEIGHT = 0.1;
 const MAX_COLORS = 5, SIZE = 64, SEED = 20261230, MAX_ROUNDS = 30;
 // Clusters closer than this look like shades of one color, such as noise or JPEG artifacts on a plain background.
 const MERGE_DISTANCE = 8;
@@ -108,10 +104,4 @@ export async function extractPalette(bytes: Uint8Array): Promise<PaletteColor[]>
     // From the hex color, so that the two always agree.
     return { hex, lab: hexToLab(hex).map(value => round(value, 2)) as Lab, weight: round(count / points.length, 4) };
   }).filter(({ weight }) => weight >= MIN_WEIGHT).sort((a, b) => b.weight - a.weight || a.hex.localeCompare(b.hex));
-}
-
-/** The buckets an item is found under, in the order the app shows them. */
-export function bucketsOf(palette: PaletteColor[]): ColorBucket[] {
-  const found = new Set(palette.filter(({ weight }) => weight >= MIN_MATCH_WEIGHT).map(({ lab }) => bucketOf(lab)));
-  return colorBuckets.filter(bucket => found.has(bucket));
 }

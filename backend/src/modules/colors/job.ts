@@ -5,6 +5,7 @@ import { enqueueLatest, type Payload } from "../../jobs/queue.js";
 import { RetryLaterError } from "../../jobs/retryLater.js";
 import { getLogger } from "../../logger.js";
 import { smallImageUrl } from "../../shared/images.js";
+import { bucketsOf } from "./buckets.js";
 
 interface ImageFields { imageUrl?: string | null; meta?: { thumbnailUrl?: string | null } | null }
 /** The image the app shows for the item: the owner's upload, or the thumbnail enrichment found. No other address is ever fetched. */
@@ -44,7 +45,7 @@ export async function extractColors(payload: Payload) {
   const image = imageOf(content);
   if (!image) { await save(noPalette); return; }
   // Loaded here so that the API still starts and serves everything else if sharp's native library is missing.
-  const { bucketsOf, extractPalette, UnusableImageError } = await import("./palette.js");
+  const { extractPalette, UnusableImageError } = await import("./palette.js");
   try {
     const { body } = await safeFetchImage(image.url);
     const palette = await extractPalette(body);

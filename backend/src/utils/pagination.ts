@@ -1,7 +1,11 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 
-const cursorSchema = z.object({ v: z.literal(1), at: z.iso.datetime(), id: z.string().regex(/^[a-f\d]{24}$/i) });
+const cursorSchema = z.object({ v: z.literal(1), at: z.iso.datetime(), id: z.string().regex(/^[a-f\d]{24}$/i), score: z.number().optional() });
+/** The last item of a page. Only pages that are ranked, rather than by date, have a score. */
+export interface Cursor { createdAt: Date; _id: mongoose.Types.ObjectId; score: number }
+export const encodeCursor = ({ createdAt, _id, score }: Omit<Cursor, "score"> & { score?: number }) =>
+  Buffer.from(JSON.stringify({ v: 1, at: createdAt.toISOString(), id: _id.toString(), score })).toString("base64url");
 export function pagination(query: Record<string, unknown>) {
   const { limit, cursor } = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -17,12 +21,12 @@ export function pagination(query: Record<string, unknown>) {
     { createdAt: { $lt: new Date(decoded.at) } },
     { createdAt: new Date(decoded.at), _id: { $lt: new mongoose.Types.ObjectId(decoded.id) } },
   ] } : {};
-  return { limit, boundary };
+  return { limit, boundary, ...(decoded ? { after: { createdAt: new Date(decoded.at), _id: new mongoose.Types.ObjectId(decoded.id), score: decoded.score } } : {}) };
 }
 export function page<T extends { _id: mongoose.Types.ObjectId; createdAt?: Date }>(items: T[], limit: number) {
   const contents = items.slice(0, limit);
   const last = contents.at(-1);
   const nextCursor = items.length > limit && last?.createdAt
-    ? Buffer.from(JSON.stringify({ v: 1, at: last.createdAt.toISOString(), id: last._id.toString() })).toString("base64url") : null;
+    ? encodeCursor({ createdAt: last.createdAt, _id: last._id }) : null;
   return { contents, nextCursor };
 }

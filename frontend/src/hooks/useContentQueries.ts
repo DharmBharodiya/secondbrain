@@ -114,10 +114,10 @@ export const useRecentContent = (token: string) => useQuery({
 });
 
 // Changing the query aborts the request for the previous one.
-export const usePaletteSearch = (token: string, search: string) => useQuery({
-  queryKey: ["contentSearch", token, { palette: search }],
-  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { search, limit: 8, signal })], pageParams: [null] }),
-  enabled: !!token && !!search, refetchOnWindowFocus: false,
+export const usePaletteSearch = (token: string, search: string, color: string | null = null) => useQuery({
+  queryKey: ["contentSearch", token, { palette: search, ...(color ? { color } : {}) }],
+  queryFn: async ({ signal }): Promise<ContentData> => ({ pages: [await FetchContentService(token, { search, color, limit: 8, signal })], pageParams: [null] }),
+  enabled: !!token && !!(search || color), refetchOnWindowFocus: false,
 });
 
 export const useInboxCount = (token: string) => useQuery({
