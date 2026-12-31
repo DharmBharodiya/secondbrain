@@ -121,6 +121,8 @@
 /* Moves the list and its Load more button together, so they always follow DOM order. */
 .dashboard-list { order: 3; min-width: 0; }
 .dashboard-intents, .dashboard-collection { min-width: 0; }
+/* Messages go across the columns of the list instead of being split between them. */
+.dashboard-collection > :not(article) { column-span: all; }
 @media (min-width: 48rem) {
   .dashboard-header { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 40px; }
   .dashboard-topbar { display: contents; }

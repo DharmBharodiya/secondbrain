@@ -76,7 +76,7 @@ export default function ColorPicker({ value, onChange }: { value: string | null;
             className="h-10 w-0 min-w-0 flex-1 rounded-md border border-gray-500 bg-transparent px-2 font-mono placeholder:text-gray-500 dark:placeholder:text-gray-400" />
           {value && <button type="button" onClick={clear} className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-gray-500 px-2"><X size={16} aria-hidden="true" />Clear</button>}
         </div>
-        <p id={errorId} role="status" className={`mt-1 min-h-4 text-xs ${theme === "dark" ? "text-red-300" : "text-red-700"}`}>{invalid && "Use a color like #ff7a00."}</p>
+        <p id={errorId} role="status" className={`mt-2.5 min-h-4 text-xs ${theme === "dark" ? "text-red-300" : "text-red-700"}`}>{invalid && "Use a color like #ff7a00."}</p>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;

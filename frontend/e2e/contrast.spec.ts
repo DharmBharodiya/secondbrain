@@ -50,6 +50,13 @@ const scenes: Scene[] = [
   ["color filter, desktop, color from an item", tallDesktop, "/dashboard", async page => {
     await openDetails(page); await button(page, /^Find items with the color #ff7a00/).click(); await expect(button(page, "Remove color filter: #ff7a00")).toBeVisible(); await searchRow(page, "Filter by color: #ff7a00, change");
   }],
+  ["color filter, desktop, nothing found", desktop, "/dashboard", async page => {
+    await page.route(/\/content\?.*color=/, route => route.fulfill({ json: { contents: [], nextCursor: null } }));
+    await loaded(page); await openPicker(page); await page.getByRole("textbox", { name: "Hex color" }).fill("#ff7a00"); await page.keyboard.press("Escape");
+    // Text that flows through the columns of the list has one box in each of them.
+    const message = page.getByText("Nothing with this color. Items without an image have no colors."); await expect(message).toBeVisible();
+    expect(await message.evaluate(element => element.getClientRects().length)).toBe(1);
+  }],
   ["color picker, phone", phone, "/dashboard", openPicker, dialog],
   ["color picker, desktop, with a color and an error", desktop, "/dashboard", async page => {
     await openPicker(page); const field = page.getByRole("textbox", { name: "Hex color" });
