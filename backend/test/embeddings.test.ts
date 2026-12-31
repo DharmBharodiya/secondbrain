@@ -8,7 +8,7 @@ import { Worker } from "../src/jobs/queue.js";
 import { DOCUMENT_TEXT_MAX, documentText } from "../src/modules/search/documentText.js";
 import { embedContent, scheduleEmbedding } from "../src/modules/search/embeddings.js";
 import { decodeVector } from "../src/modules/search/vectors.js";
-vi.mock("../src/integrations/fetcher.js", () => ({ safeFetch: vi.fn() }));
+vi.mock("../src/integrations/fetcher.js", async original => ({ ...await original<object>(), safeFetch: vi.fn() }));
 const embed = vi.mocked(embeddings.embed);
 const run = (contentId: unknown) => embedContent({ contentId: String(contentId) }, { spacingMs: 0 });
 const jobs = () => models.JobModel.find({ type: "embed-content" }).sort({ _id: 1 }).lean();

@@ -17,7 +17,7 @@ export function wordReasons(item: ReturnType<typeof toContentDTO>, query: string
   const fields: [MatchReason, boolean][] = [
     ["title", found(item.title, item.meta.title)], ["tag", found(...item.tags.map(tag => tag.title))],
     ["why", found(item.why)], ["notes", found(item.notes)],
-    ["description", found(item.meta.description)], ["site", found(item.meta.siteName)], ["link", found(item.link)],
+    ["description", found(item.meta.description)], ["site", found(item.meta.siteName)], ["link", found(item.link, item.sourceUrl)],
   ];
   const reasons = fields.flatMap(([reason, matched]) => matched ? [reason] : []);
   return reasons.length ? reasons : ["words"];

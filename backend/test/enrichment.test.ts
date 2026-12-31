@@ -3,7 +3,7 @@ import { api, createUser, models } from "./helpers.js";
 import { safeFetch } from "../src/integrations/fetcher.js";
 import { enrichContent, reconcileEnrichment } from "../src/enrichment/handler.js";
 import { Worker } from "../src/jobs/queue.js";
-vi.mock("../src/integrations/fetcher.js", () => ({ safeFetch: vi.fn() }));
+vi.mock("../src/integrations/fetcher.js", async original => ({ ...await original<object>(), safeFetch: vi.fn() }));
 vi.mock("node:dns/promises", () => ({ lookup: vi.fn(async () => { throw new Error("Real DNS forbidden in tests"); }) }));
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Real fetch forbidden in tests"); }));

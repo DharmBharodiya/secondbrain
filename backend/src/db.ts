@@ -108,6 +108,13 @@ const ContentSchema = new Schema({
   imageUrl: String,
   imagePublicId: String,
   imageResourceType: String,
+  imageWidth: { type: Number, default: null },
+  imageHeight: { type: Number, default: null },
+  // SHA-256 of the image as it was saved, to notice the same image again. Internal. Images from before this have none.
+  imageHash: String,
+  // The address an image was copied from. Pasted image data has no address, only the kind.
+  sourceUrl: { type: String, default: null },
+  sourceKind: { type: String, enum: ["pasted-image", null], default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
   sharing: {

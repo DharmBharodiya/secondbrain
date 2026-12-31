@@ -19,7 +19,6 @@ import * as z from "zod";
 import upload, { imageMimeTypes } from "../middlewares/UploadFile.js";
 import multer from "multer";
 import { fileTypeFromBuffer } from "file-type";
-import { UploadFile } from "../utils/UploadFile.js";
 import { deleteAsset } from "../utils/assets.js";
 import { useTags } from "../utils/tags.js";
 import { signToken } from "../utils/tokens.js";
@@ -27,6 +26,9 @@ import { hashPassword } from "../utils/passwords.js";
 import { env } from "../config/env.js";
 import { enrichmentFields, scheduleEnrichment } from "../enrichment/handler.js";
 import { noPalette } from "../modules/colors/job.js";
+import { checkImageLink, imageFile, readDataImage, type ImageCheck } from "../modules/images/link.js";
+import { imageProblems, isDataImage, unwrapImageUrl } from "../shared/imageLinks.js";
+import { canonicalizeUrl } from "../shared/urls.js";
 import { colorSchema, readColorPage } from "../modules/colors/query.js";
 import { deleteEmbedding, scheduleEmbedding, setAiFeatures } from "../modules/search/embeddings.js";
 import { aiFeaturesOn } from "../modules/search/aiSetting.js";
@@ -40,11 +42,11 @@ import { forgetInRevisit } from "../modules/revisit/service.js";
 import { revisitSettings, revisitSettingsProjection } from "../modules/revisit/settings.js";
 import { exportTokens, revokeAllTokens } from "../modules/tokens/service.js";
 import { exportTrails, forgetInTrails, listPublicTrails } from "../modules/trails/service.js";
-import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
+import { accountDeletionLimiter, aiSettingLimiter, echoesLimiter, enrichmentLimiter, imageCheckLimiter, lookupLimiter, openedLimiter, passwordChangeLimiter, searchLimiter } from "../middlewares/rateLimits.js";
 import { contentProjection, publicContentProjection, toContentDTO, toPublicContentDTO, type PopulatedTag } from "../utils/contentDTO.js";
 import { setContentVisibility } from "../utils/visibility.js";
 import { inboxFilter, markTriaged, recordOpen } from "../utils/inbox.js";
-import { captureSchema, contentSchema, describeCapture, findSavedLinks, intentSchema, lookupSchema, saveContent } from "../utils/saveContent.js";
+import { captureSchema, contentSchema, describeCapture, findSaved, intentSchema, lookupSchema, saveCapture } from "../utils/saveContent.js";
 import { signinLimiter, signupLimiter, contentLimiter, exportLimiter } from "../middlewares/rateLimits.js";
 
 
@@ -182,8 +184,20 @@ router.post("/signin", signinLimiter, async (req, res) => {
 });
 
 router.get("/content/lookup", AuthMiddleware, lookupLimiter, async (req: CustomRequest, res) => {
-  const url = lookupSchema.parse(req.query.url);
-  res.json({ matches: await findSavedLinks(new mongoose.Types.ObjectId(req.userId), url) });
+  const hash = z.string().regex(/^[a-f\d]{64}$/).optional().parse(req.query.hash);
+  // The browser sends the hash of image data that was pasted, which has no address to look up.
+  const url = hash ? undefined : lookupSchema.parse(req.query.url);
+  res.json({ matches: await findSaved(new mongoose.Types.ObjectId(req.userId), { url, hash }) });
+});
+
+// Tells the capture form how a link would be saved. Saving checks it again, so nothing here is trusted later.
+router.post("/content/check-image", AuthMiddleware, imageCheckLimiter, async (req: CustomRequest, res) => {
+  const { link, type } = z.object({ link: lookupSchema, type: z.literal("image").optional() }).parse(req.body);
+  const { image, problem } = await checkImageLink({ link, type });
+  res.json({
+    isImage: !!image, url: image ? unwrapImageUrl(link) : null, reason: problem && imageProblems[problem],
+    matches: image ? await findSaved(new mongoose.Types.ObjectId(req.userId), { url: link, hash: image.hash }) : [],
+  });
 });
 
 router.post("/content/:contentId/enrich", AuthMiddleware, enrichmentLimiter, async (req: CustomRequest, res) => {
@@ -284,31 +298,46 @@ router.put("/user/ai-features", AuthMiddleware, aiSettingLimiter, async (req: Cu
   res.json({ aiFeaturesEnabled, message: aiFeaturesEnabled ? "AI features are on. Search by meaning will cover your saves shortly." : "AI features are off." });
 });
 
+// Image data can be pasted in place of a link or a note. It is taken out, so that it is never stored as either.
+async function readCapture(body: Record<string, unknown>, hasFile: boolean) {
+  const field = (["link", "text"] as const).find(name => typeof body[name] === "string" && isDataImage(body[name]));
+  const pasted = field && !hasFile ? await readDataImage(body[field]) : null;
+  if (!pasted?.image) {
+    // Text stays a note, as before. A link has to be an address, so say what is wrong with this one.
+    if (pasted?.problem && field === "link") throw new z.ZodError([{ code: "custom", path: ["link"], message: `This image can't be saved: ${imageProblems[pasted.problem]}.` }]);
+    return { capture: captureSchema.parse(body), pasted: null };
+  }
+  const { [field!]: _data, ...rest } = body;
+  return { capture: captureSchema.parse(rest), pasted };
+}
+
 router.post(
   "/content",
   AuthMiddleware,
   contentLimiter,
   upload.single("file"),
   async (req: CustomRequest, res: Response, next) => {
-    let uploaded: Awaited<ReturnType<typeof UploadFile>> | undefined;
     try {
-      const userId = req.userId;
-      const capture = captureSchema.parse(req.body);
       const file = req.file; // the req.file here is populated my multer
-      const described = describeCapture(capture, !!file);
+      const { capture, pasted } = await readCapture(req.body ?? {}, !!file);
+      let found: ImageCheck;
       if (file) {
+        const { type } = describeCapture(capture, true);
         const detected = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
-        if (described.type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
+        if (type !== "image" || !detected || !imageMimeTypes.has(detected.mime)) {
           throw new multer.MulterError("LIMIT_UNEXPECTED_FILE");
         }
-        uploaded = await UploadFile(file.buffer);
+        found = { image: imageFile(file.buffer, { sourceKind: capture.sourceKind ?? null }), problem: null };
+      } else {
+        // Refuse an empty capture before looking at any address.
+        if (!pasted) describeCapture(capture);
+        found = pasted ?? await checkImageLink(capture);
       }
 
-      const contentId = await saveContent(new mongoose.Types.ObjectId(userId), capture, described, uploaded);
+      const { contentId, reason } = await saveCapture(new mongoose.Types.ObjectId(req.userId), capture, found, req.log.bindings().requestId as string);
 
-      res.status(201).json({ message: "Content added.", contentId: contentId.toString() });
+      res.status(201).json({ message: reason ? `Saved as a link, because ${reason}.` : "Content added.", contentId: contentId.toString(), ...(reason ? { reason } : {}) });
     } catch (e) {
-      if (uploaded?.public_id) await deleteAsset(uploaded.public_id, uploaded.resource_type, req.log.bindings().requestId as string);
       next(e);
     }
   },
@@ -455,10 +484,12 @@ router.put(
       if (sharing !== undefined) updateData.sharing = sharing;
       if (intent !== undefined) updateData.intent = intent;
       if (why !== undefined) updateData.why = why;
-      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link imageUrl").lean() : null;
+      const previous = link !== undefined ? await ContentModel.findOne({ _id: contentId, userId: new mongoose.Types.ObjectId(userId) }).select("link imageUrl sourceUrl").lean() : null;
       const linkChanged = !!previous && link !== undefined && link !== previous.link;
       // The old thumbnail goes with the old link, and its colors with it. An uploaded image stays.
       if (linkChanged) Object.assign(updateData, enrichmentFields(link), previous.imageUrl ? {} : noPalette);
+      // Without a link of its own, a copied image is recognized by its source again.
+      if (linkChanged && !link && previous.sourceUrl) updateData.canonicalUrl = canonicalizeUrl(previous.sourceUrl);
 
       const result = await ContentModel.updateOne(
         {
